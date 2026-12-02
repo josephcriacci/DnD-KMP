@@ -129,13 +129,13 @@ fun CharacterTabContent(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                // RIGA 1: Combattimento a sinistra | Caratteristiche + Tiri Salvezza a destra
+                // RIGA 1: Combattimento a sinistra (34%) | Caratteristiche + Tiri Salvezza a destra (66%)
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
                     verticalAlignment = Alignment.Top,
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Box(modifier = Modifier.weight(0.44f)) {
+                    Box(modifier = Modifier.weight(0.34f)) {
                         CombatStatsSection(
                             sheet = sheet,
                             isCompact = false,
@@ -149,7 +149,7 @@ fun CharacterTabContent(
 
                     Column(
                         verticalArrangement = Arrangement.spacedBy(12.dp),
-                        modifier = Modifier.weight(0.56f)
+                        modifier = Modifier.weight(0.66f)
                     ) {
                         AbilitiesSection(
                             sheet = sheet,
@@ -401,39 +401,44 @@ private fun CombatStatsSection(
     onSpeedClick: () -> Unit,
     onProfClick: () -> Unit
 ) {
-    val tileSize = if (isCompact) 108.dp else 132.dp
-    val gridMaxWidth = if (isCompact) 296.dp else 360.dp
+    val containerModifier = if (isCompact) {
+        Modifier.widthIn(max = 360.dp).fillMaxWidth()
+    } else {
+        Modifier.widthIn(max = 490.dp).fillMaxWidth()
+    }
+    val labelFontSize = if (isCompact) 9.5.sp else 10.5.sp
+    val labelLineHeight = if (isCompact) 12.sp else 13.sp
 
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
         modifier = Modifier.fillMaxWidth()
     ) {
         Row(
             horizontalArrangement = Arrangement.spacedBy(14.dp),
-            modifier = Modifier.widthIn(max = gridMaxWidth).fillMaxWidth()
+            modifier = containerModifier
         ) {
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
                 modifier = Modifier
                     .weight(1f)
-                    .height(tileSize)
+                    .aspectRatio(1f)
                     .clickable(onClick = onHpClick)
                     .drawBehind { drawHeartTile(AppColors.Card, AppColors.RedAccent) }
-                    .padding(horizontal = 6.dp, vertical = 10.dp)
+                    .padding(horizontal = 8.dp, vertical = 12.dp)
             ) {
                 Text(
                     text = "${sheet.hpCurrent} / ${sheet.hpMax}",
                     color = AppColors.Text,
-                    fontSize = if (isCompact) 18.sp else 20.sp,
+                    fontSize = if (isCompact) 20.sp else 23.sp,
                     fontWeight = FontWeight.Bold
                 )
-                Spacer(Modifier.height(2.dp))
+                Spacer(Modifier.height(4.dp))
                 Text(
                     text = "PUNTI FERITA",
                     color = AppColors.RedAccent,
-                    fontSize = 8.5.sp,
+                    fontSize = labelFontSize,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = 0.5.sp
                 )
@@ -444,24 +449,24 @@ private fun CombatStatsSection(
                 verticalArrangement = Arrangement.Center,
                 modifier = Modifier
                     .weight(1f)
-                    .height(tileSize)
+                    .aspectRatio(1f)
                     .drawBehind { drawShieldTile(AppColors.Card, AppColors.Gold) }
-                    .padding(horizontal = 6.dp, vertical = 10.dp)
+                    .padding(horizontal = 8.dp, vertical = 12.dp)
             ) {
                 Text(
                     text = CharacterRules.armorClassTotal(sheet).toString(),
                     color = AppColors.Text,
-                    fontSize = if (isCompact) 23.sp else 26.sp,
+                    fontSize = if (isCompact) 26.sp else 30.sp,
                     fontWeight = FontWeight.Bold
                 )
-                Spacer(Modifier.height(2.dp))
+                Spacer(Modifier.height(4.dp))
                 Text(
                     text = "CLASSE\nARMATURA",
                     color = AppColors.Gold,
-                    fontSize = 8.5.sp,
+                    fontSize = labelFontSize,
                     fontWeight = FontWeight.Bold,
                     textAlign = TextAlign.Center,
-                    lineHeight = 11.sp,
+                    lineHeight = labelLineHeight,
                     letterSpacing = 0.5.sp
                 )
             }
@@ -469,29 +474,29 @@ private fun CombatStatsSection(
 
         Row(
             horizontalArrangement = Arrangement.spacedBy(14.dp),
-            modifier = Modifier.widthIn(max = gridMaxWidth).fillMaxWidth()
+            modifier = containerModifier
         ) {
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
                 modifier = Modifier
                     .weight(1f)
-                    .height(tileSize)
+                    .aspectRatio(1f)
                     .clickable(onClick = onInitClick)
                     .drawBehind { drawChamferedBoxTile(AppColors.Card, AppColors.Teal) }
-                    .padding(6.dp)
+                    .padding(8.dp)
             ) {
                 Text(
                     text = CharacterRules.formatModifier(CharacterRules.initiativeTotal(sheet)),
                     color = AppColors.Text,
-                    fontSize = if (isCompact) 22.sp else 25.sp,
+                    fontSize = if (isCompact) 25.sp else 28.sp,
                     fontWeight = FontWeight.Bold
                 )
-                Spacer(Modifier.height(4.dp))
+                Spacer(Modifier.height(6.dp))
                 Text(
                     text = "INIZIATIVA",
                     color = AppColors.Teal,
-                    fontSize = 8.5.sp,
+                    fontSize = labelFontSize,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = 0.5.sp
                 )
@@ -508,22 +513,22 @@ private fun CombatStatsSection(
                 verticalArrangement = Arrangement.Center,
                 modifier = Modifier
                     .weight(1f)
-                    .height(tileSize)
+                    .aspectRatio(1f)
                     .clickable(onClick = onSpeedClick)
                     .drawBehind { drawChamferedBoxTile(AppColors.Card, AppColors.Teal) }
-                    .padding(6.dp)
+                    .padding(8.dp)
             ) {
                 Text(
                     text = "$speedVal ft.",
                     color = AppColors.Text,
-                    fontSize = if (isCompact) 20.sp else 22.sp,
+                    fontSize = if (isCompact) 22.sp else 25.sp,
                     fontWeight = FontWeight.Bold
                 )
-                Spacer(Modifier.height(4.dp))
+                Spacer(Modifier.height(6.dp))
                 Text(
                     text = DnDConstants.SPEED_LABELS[movementMode],
                     color = speedAccent,
-                    fontSize = 8.5.sp,
+                    fontSize = labelFontSize,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = 0.5.sp
                 )
@@ -531,18 +536,20 @@ private fun CombatStatsSection(
         }
 
         Column(
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.widthIn(max = gridMaxWidth).fillMaxWidth()
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = containerModifier
         ) {
             ChamferedWideBar(
                 value = CharacterRules.passivePerception(sheet).toString(),
                 label = "PERCEZIONE\nPASSIVA",
-                strokeColor = AppColors.Teal
+                strokeColor = AppColors.Teal,
+                isCompact = isCompact
             )
             ChamferedWideBar(
                 value = CharacterRules.formatModifier(sheet.proficiency),
                 label = "BONUS\nCOMPETENZA",
                 strokeColor = AppColors.Gold,
+                isCompact = isCompact,
                 onClick = onProfClick
             )
         }
@@ -952,32 +959,33 @@ private fun ChamferedWideBar(
     value: String,
     label: String,
     strokeColor: Color,
+    isCompact: Boolean,
     onClick: (() -> Unit)? = null
 ) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .fillMaxWidth()
-            .height(54.dp)
+            .height(58.dp)
             .let { if (onClick != null) it.clickable(onClick = onClick) else it }
             .drawBehind { drawChamferedBoxTile(AppColors.Card, strokeColor) }
-            .padding(horizontal = 16.dp)
+            .padding(horizontal = if (isCompact) 16.dp else 20.dp)
     ) {
         Text(
             text = value,
             color = AppColors.Text,
-            fontSize = 19.sp,
+            fontSize = if (isCompact) 20.sp else 22.sp,
             fontWeight = FontWeight.Bold,
             textAlign = TextAlign.Center,
-            modifier = Modifier.width(42.dp)
+            modifier = Modifier.width(if (isCompact) 44.dp else 48.dp)
         )
-        Spacer(Modifier.width(10.dp))
+        Spacer(Modifier.width(12.dp))
         Text(
             text = label,
             color = strokeColor,
-            fontSize = 9.sp,
+            fontSize = if (isCompact) 9.5.sp else 10.5.sp,
             fontWeight = FontWeight.Bold,
-            lineHeight = 12.sp,
+            lineHeight = if (isCompact) 12.sp else 13.sp,
             letterSpacing = 0.6.sp
         )
     }
