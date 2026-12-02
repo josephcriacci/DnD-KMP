@@ -1,0 +1,178 @@
+package it.dnd.scheda
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Fill
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.unit.dp
+
+object AppColors {
+    val Bg = Color(17, 24, 27)
+    val Card = Color(27, 36, 40)
+    val CardLight = Color(36, 47, 51)
+    val CardEquipped = Color(32, 54, 56)
+    val Text = Color(243, 244, 239)
+    val Muted = Color(157, 172, 171)
+    val Teal = Color(100, 216, 198)
+    val Gold = Color(231, 184, 91)
+    val RedAccent = Color(225, 95, 95)
+}
+
+fun DrawScope.drawHeartTile(fillColor: Color, strokeColor: Color) {
+    val w = size.width
+    val h = size.height
+    val pad = 2.dp.toPx()
+
+    fun heartPath(l: Float, t: Float, r: Float, b: Float): Path {
+        val pw = r - l
+        val ph = b - t
+        val cx = l + pw * 0.5f
+        return Path().apply {
+            moveTo(cx, t + ph * 0.22f)
+            cubicTo(l + pw * 0.36f, t, l, t + ph * 0.04f, l, t + ph * 0.34f)
+            cubicTo(l, t + ph * 0.60f, l + pw * 0.25f, t + ph * 0.78f, cx, b)
+            cubicTo(l + pw * 0.75f, t + ph * 0.78f, r, t + ph * 0.60f, r, t + ph * 0.34f)
+            cubicTo(r, t + ph * 0.04f, l + pw * 0.64f, t, cx, t + ph * 0.22f)
+            close()
+        }
+    }
+
+    val outer = heartPath(pad, pad, w - pad, h - pad)
+    drawPath(outer, color = fillColor, style = Fill)
+    drawPath(outer, color = strokeColor, style = Stroke(width = 2.dp.toPx()))
+
+    val inset = 5.dp.toPx()
+    val inner = heartPath(inset, inset, w - inset, h - inset)
+    drawPath(inner, color = strokeColor.copy(alpha = 0.6f), style = Stroke(width = 1.dp.toPx()))
+}
+
+fun DrawScope.drawShieldTile(fillColor: Color, strokeColor: Color) {
+    val w = size.width
+    val h = size.height
+    val pad = 2.dp.toPx()
+
+    fun shieldPath(l: Float, t: Float, r: Float, b: Float): Path {
+        val pw = r - l
+        val ph = b - t
+        val cx = l + pw * 0.5f
+        return Path().apply {
+            moveTo(cx, t)
+            quadraticTo(l + pw * 0.72f, t + ph * 0.08f, l + pw * 0.86f, t + ph * 0.08f)
+            quadraticTo(l + pw * 0.88f, t + ph * 0.22f, r, t + ph * 0.26f)
+            cubicTo(r, t + ph * 0.64f, l + pw * 0.76f, t + ph * 0.86f, cx, b)
+            cubicTo(l + pw * 0.24f, t + ph * 0.86f, l, t + ph * 0.64f, l, t + ph * 0.26f)
+            quadraticTo(l + pw * 0.12f, t + ph * 0.22f, l + pw * 0.14f, t + ph * 0.08f)
+            quadraticTo(l + pw * 0.28f, t + ph * 0.08f, cx, t)
+            close()
+        }
+    }
+
+    val outer = shieldPath(pad, pad, w - pad, h - pad)
+    drawPath(outer, color = fillColor, style = Fill)
+    drawPath(outer, color = strokeColor, style = Stroke(width = 2.dp.toPx()))
+
+    val inset = 5.dp.toPx()
+    val inner = shieldPath(inset, inset, w - inset, h - inset)
+    drawPath(inner, color = strokeColor.copy(alpha = 0.6f), style = Stroke(width = 1.dp.toPx()))
+}
+
+fun DrawScope.drawChamferedBoxTile(fillColor: Color, strokeColor: Color) {
+    val w = size.width
+    val h = size.height
+    val pad = 2.dp.toPx()
+    val cut = 12.dp.toPx()
+
+    val path = Path().apply {
+        moveTo(pad + cut, pad)
+        lineTo(w - pad - cut, pad)
+        lineTo(w - pad, pad + cut)
+        lineTo(w - pad, h - pad - cut)
+        lineTo(w - pad - cut, h - pad)
+        lineTo(pad + cut, h - pad)
+        lineTo(pad, h - pad - cut)
+        lineTo(pad, pad + cut)
+        close()
+    }
+
+    drawPath(path, color = fillColor, style = Fill)
+    drawPath(path, color = strokeColor, style = Stroke(width = 2.dp.toPx()))
+
+    val innerPad = pad + 4.dp.toPx()
+    drawRoundRect(
+        color = strokeColor.copy(alpha = 0.55f),
+        topLeft = Offset(innerPad, innerPad),
+        size = Size(w - innerPad * 2, h - innerPad * 2),
+        cornerRadius = CornerRadius(14.dp.toPx(), 14.dp.toPx()),
+        style = Stroke(width = 1.dp.toPx())
+    )
+}
+
+@Composable
+fun NavIconCanvas(page: Int, color: Color, selected: Boolean, modifier: Modifier = Modifier.size(24.dp)) {
+    Canvas(modifier = modifier) {
+        val w = size.width
+        val h = size.height
+        val stroke = Stroke(
+            width = 2.dp.toPx(),
+            cap = StrokeCap.Round,
+            join = StrokeJoin.Round
+        )
+
+        when (page) {
+            0 -> { // Personaggio
+                drawCircle(
+                    color = color,
+                    radius = w * 0.17f,
+                    center = Offset(w * 0.50f, h * 0.30f),
+                    style = stroke
+                )
+                val body = Path().apply {
+                    moveTo(w * 0.18f, h * 0.84f)
+                    cubicTo(w * 0.18f, h * 0.56f, w * 0.82f, h * 0.56f, w * 0.82f, h * 0.84f)
+                }
+                drawPath(body, color = color, style = stroke)
+            }
+            1 -> { // Equipaggiamento (Spada e Scudo)
+                drawLine(color, Offset(w * 0.16f, h * 0.84f), Offset(w * 0.82f, h * 0.18f), 2.dp.toPx(), StrokeCap.Round)
+                drawLine(color, Offset(w * 0.22f, h * 0.60f), Offset(w * 0.40f, h * 0.78f), 2.dp.toPx(), StrokeCap.Round)
+
+                val shield = Path().apply {
+                    moveTo(w * 0.64f, h * 0.38f)
+                    lineTo(w * 0.86f, h * 0.44f)
+                    cubicTo(w * 0.86f, h * 0.68f, w * 0.76f, h * 0.82f, w * 0.64f, h * 0.88f)
+                    cubicTo(w * 0.52f, h * 0.82f, w * 0.42f, h * 0.68f, w * 0.42f, h * 0.44f)
+                    close()
+                }
+                drawPath(shield, color = if (selected) AppColors.CardLight else AppColors.Card, style = Fill)
+                drawPath(shield, color = color, style = stroke)
+            }
+            2 -> { // Capacità (Punto esclamativo)
+                drawLine(color, Offset(w * 0.50f, h * 0.18f), Offset(w * 0.50f, h * 0.62f), 2.dp.toPx(), StrokeCap.Round)
+                drawCircle(color = color, radius = 2.dp.toPx(), center = Offset(w * 0.50f, h * 0.80f), style = Fill)
+            }
+            3 -> { // Incantesimi (Libro aperto)
+                val book = Path().apply {
+                    moveTo(w * 0.50f, h * 0.30f)
+                    quadraticTo(w * 0.32f, h * 0.22f, w * 0.12f, h * 0.28f)
+                    lineTo(w * 0.12f, h * 0.76f)
+                    quadraticTo(w * 0.32f, h * 0.70f, w * 0.50f, h * 0.78f)
+                    quadraticTo(w * 0.68f, h * 0.70f, w * 0.88f, h * 0.76f)
+                    lineTo(w * 0.88f, h * 0.28f)
+                    quadraticTo(w * 0.68f, h * 0.22f, w * 0.50f, h * 0.30f)
+                    lineTo(w * 0.50f, h * 0.78f)
+                }
+                drawPath(book, color = color, style = stroke)
+            }
+        }
+    }
+}

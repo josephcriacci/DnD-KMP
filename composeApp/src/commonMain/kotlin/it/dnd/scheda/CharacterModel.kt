@@ -1,0 +1,666 @@
+package it.dnd.scheda
+
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import java.text.Collator
+import java.util.Locale
+import java.util.UUID
+import kotlin.math.floor
+
+object DnDConstants {
+    val HIT_DIE_SIZES = listOf(6, 8, 10, 12)
+    val HIT_DIE_LABELS = listOf("d6", "d8", "d10", "d12")
+    val CASTING_ABILITY_LABELS = listOf("Intelligenza", "Saggezza", "Carisma")
+    val CASTING_ABILITY_KEYS = listOf("int", "sag", "car")
+
+    val SPELL_LEVEL_LABELS = listOf(
+        "Trucchetto", "1° livello", "2° livello", "3° livello", "4° livello",
+        "5° livello", "6° livello", "7° livello", "8° livello", "9° livello"
+    )
+
+    val SPELL_SCHOOLS = listOf(
+        "Abiurazione", "Ammaliamento", "Divinazione", "Evocazione",
+        "Illusione", "Invocazione", "Necromanzia", "Trasmutazione"
+    )
+
+    val ABILITY_KEYS = listOf("for", "des", "cos", "int", "sag", "car")
+    val ABILITY_NAMES = listOf(
+        "Forza", "Destrezza", "Costituzione", "Intelligenza", "Saggezza", "Carisma"
+    )
+
+    val SKILL_NAMES = listOf(
+        "Acrobazia", "Addestrare Animali", "Arcano", "Atletica", "Furtività",
+        "Indagare", "Inganno", "Intimidire", "Intrattenere", "Intuizione",
+        "Medicina", "Natura", "Percezione", "Persuasione", "Rapidità di mano",
+        "Religione", "Sopravvivenza", "Storia"
+    )
+
+    val SKILL_ABILITIES = listOf(
+        "des", "sag", "int", "for", "des", "int", "car", "car", "car", "sag",
+        "sag", "int", "sag", "car", "des", "int", "sag", "int"
+    )
+
+    val DAMAGE_TYPES = listOf(
+        "Contundente", "Tagliente", "Perforante", "Acido", "Freddo", "Fuoco",
+        "Forza", "Fulmine", "Necrotico", "Veleno", "Psichico", "Radiante", "Tuono"
+    )
+
+    val WEAPON_CATEGORIES = listOf("Semplice", "Da guerra")
+    val ARMOR_CATEGORIES = listOf("Leggera", "Media", "Pesante")
+    val WEAPON_TYPES = listOf("Mischia", "Distanza")
+    val DEX_CAP_LABELS = listOf("Nessun limite", "+0", "+1", "+2", "+3", "+4", "+5", "+6")
+    val ARMOR_PROFICIENCY_CATEGORIES = listOf("Leggera", "Media", "Pesante", "Scudi")
+
+    val ABILITY_RECHARGES = listOf("Riposo breve", "Riposo lungo", "Mai")
+    val FEATURE_CATEGORIES = listOf("Capacità di Classe", "Tratto Razziale", "Misc")
+
+    val FEATURE_USE_SCALING_LABELS = listOf(
+        "Nessuno (solo valore fisso)",
+        "+ Modificatore Forza",
+        "+ Modificatore Destrezza",
+        "+ Modificatore Costituzione",
+        "+ Modificatore Intelligenza",
+        "+ Modificatore Saggezza",
+        "+ Modificatore Carisma",
+        "+ Livello personaggio",
+        "+ Metà livello personaggio (arrotondato per difetto)"
+    )
+    val FEATURE_USE_SCALING_KEYS = listOf(
+        "none", "for", "des", "cos", "int", "sag", "car", "level", "half_level"
+    )
+
+    val COIN_KEYS = listOf("bronze", "silver", "electrum", "gold", "platinum")
+    val COIN_NAMES = listOf("Bronzo", "Argento", "Electrum", "Oro", "Platino")
+    val SPEED_KEYS = listOf("speed", "swimSpeed", "flySpeed")
+    val SPEED_LABELS = listOf("VELOCITÀ · TERRA", "VELOCITÀ · ACQUA", "VELOCITÀ · VOLO")
+}
+
+@Serializable
+data class SpellSlot(
+    val max: Int = 0,
+    val used: Int = 0
+)
+
+@Serializable
+data class ExtraDamage(
+    val dice: String = "",
+    val damageType: String = "Nessuno"
+)
+
+@Serializable
+data class EquipmentItem(
+    val id: String = UUID.randomUUID().toString(),
+    val name: String = "Oggetto",
+    val type: String = "Altro", // "Arma", "Armatura", "Scudo", "Consumabile", "Altro"
+    // Campi Arma
+    val category: String = "Semplice",
+    val attackType: String = "Mischia",
+    val twoHanded: Boolean = false,
+    val properties: String = "",
+    val reach: String = "",
+    val range: String = "",
+    val dice: String = "",
+    val damageAbility: String = "Forza",
+    val attackAbility: String = "Forza",
+    val damageType: String = "Nessuno",
+    val attackBonus: Int = 0,
+    val damageBonus: Int = 0,
+    val extraDamage: List<ExtraDamage> = emptyList(),
+    // Campi Armatura / Scudo
+    val maxDexBonus: Int = -1,
+    val armorBase: Int = 11,
+    val armorClass: Int = 0,
+    val equipped: Boolean = false,
+    val manualProficient: Boolean = false,
+    // Campi Comuni / Consumabili / Misc
+    val weight: Int = 0,
+    val quantity: Int = 1,
+    val usesPerUnit: Int = 1,
+    val currentUnitUsed: Int = 0,
+    val description: String = ""
+)
+
+@Serializable
+data class FeatureItem(
+    val id: String = UUID.randomUUID().toString(),
+    val name: String = "Capacità",
+    val category: String = "Capacità di Classe",
+    val description: String = "",
+    val isPassive: Boolean = false,
+    val unlimitedUses: Boolean = true,
+    val baseUses: Int = 1,
+    val useScaling: String = "none",
+    val maxUses: Int = 0,
+    val used: Int = 0,
+    val recharge: String = "Riposo lungo"
+)
+
+@Serializable
+data class SpellItem(
+    val id: String = UUID.randomUUID().toString(),
+    val name: String = "Incantesimo",
+    val level: Int = 0,
+    val school: String = "Abiurazione",
+    val concentration: Boolean = false,
+    val ritual: Boolean = false,
+    val description: String = "",
+    val prepared: Boolean = false,
+    val cantripKnown: Boolean = false
+)
+
+@Serializable
+data class CharacterSheet(
+    val id: String = UUID.randomUUID().toString(),
+    val schemaVersion: Int = 11,
+    val name: String = "Nuovo personaggio",
+    val className: String = "",
+    val level: Int = 1,
+    val proficiency: Int = 2,
+    val speed: Int = 30,
+    val swimSpeed: Int = 0,
+    val flySpeed: Int = 0,
+    val initiativeBonus: Int = 0,
+    val portraitUri: String = "",
+    val portraitBase64: String = "",
+    val isSpellcaster: Boolean = false,
+    val castingAbility: String = "int",
+    val preparedSpellLimit: Int = 0,
+    val cantripLimit: Int = 0,
+    val hpMax: Int = 10,
+    val hpCurrent: Int = 10,
+    val hitDie: Int = 8,
+    val hitDiceUsed: Int = 0,
+    val bronze: Int = 0,
+    val silver: Int = 0,
+    val electrum: Int = 0,
+    val gold: Int = 0,
+    val platinum: Int = 0,
+    val stats: Map<String, Int> = DnDConstants.ABILITY_KEYS.associateWith { 10 },
+    val saves: Map<String, Boolean> = DnDConstants.ABILITY_KEYS.associateWith { false },
+    val skills: Map<String, Int> = (0 until DnDConstants.SKILL_NAMES.size).associate { it.toString() to 0 },
+    val weaponProficiencies: Map<String, Boolean> = DnDConstants.WEAPON_CATEGORIES.associateWith { false },
+    val armorProficiencies: Map<String, Boolean> = DnDConstants.ARMOR_PROFICIENCY_CATEGORIES.associateWith { false },
+    val slots: Map<String, SpellSlot> = (1..9).associate { it.toString() to SpellSlot() },
+    val spells: List<SpellItem> = emptyList(),
+    val equipment: List<EquipmentItem> = emptyList(),
+    val features: List<FeatureItem> = emptyList()
+)
+
+// ==================== LOGICA DI GIOCO E CALCOLI ====================
+
+object CharacterRules {
+    fun modifier(score: Int): Int = floor((score - 10) / 2.0).toInt()
+
+    fun formatModifier(value: Int): String = if (value >= 0) "+$value" else value.toString()
+
+    fun abilityName(key: String): String {
+        val idx = DnDConstants.ABILITY_KEYS.indexOf(key)
+        return if (idx >= 0) DnDConstants.ABILITY_NAMES[idx] else key
+    }
+
+    fun abilityModifierByName(sheet: CharacterSheet, name: String): Int {
+        val idx = DnDConstants.ABILITY_NAMES.indexOf(name)
+        if (idx < 0) return 0
+        val key = DnDConstants.ABILITY_KEYS[idx]
+        return modifier(sheet.stats[key] ?: 10)
+    }
+
+    fun skillProficiencyLevel(sheet: CharacterSheet, index: Int): Int {
+        return (sheet.skills[index.toString()] ?: 0).coerceIn(0, 3)
+    }
+
+    fun skillProficiencyBonus(level: Int, proficiencyBonus: Int): Int = when (level) {
+        1 -> proficiencyBonus / 2
+        2 -> proficiencyBonus
+        3 -> proficiencyBonus * 2
+        else -> 0
+    }
+
+    fun skillBonus(sheet: CharacterSheet, index: Int): Int {
+        val abilityKey = DnDConstants.SKILL_ABILITIES[index]
+        val baseMod = modifier(sheet.stats[abilityKey] ?: 10)
+        val level = skillProficiencyLevel(sheet, index)
+        return baseMod + skillProficiencyBonus(level, sheet.proficiency)
+    }
+
+    fun savingThrowBonus(sheet: CharacterSheet, abilityKey: String): Int {
+        val baseMod = modifier(sheet.stats[abilityKey] ?: 10)
+        val prof = if (sheet.saves[abilityKey] == true) sheet.proficiency else 0
+        return baseMod + prof
+    }
+
+    fun passivePerception(sheet: CharacterSheet): Int {
+        val perceptionIndex = 12 // "Percezione"
+        return 10 + skillBonus(sheet, perceptionIndex)
+    }
+
+    fun initiativeTotal(sheet: CharacterSheet): Int {
+        return modifier(sheet.stats["des"] ?: 10) + sheet.initiativeBonus
+    }
+
+    fun defaultDexterityCap(category: String): Int = when (category) {
+        "Media" -> 2
+        "Pesante" -> 0
+        else -> -1
+    }
+
+    fun defaultArmorBase(category: String): Int = when (category) {
+        "Media" -> 13
+        "Pesante" -> 16
+        "Leggera" -> 11
+        else -> 0
+    }
+
+    fun isDefensiveType(type: String): Boolean = type == "Armatura" || type == "Scudo"
+
+    fun isWeaponProficient(sheet: CharacterSheet, item: EquipmentItem): Boolean {
+        return (sheet.weaponProficiencies[item.category] == true) || item.manualProficient
+    }
+
+    fun isArmorProficient(sheet: CharacterSheet, item: EquipmentItem): Boolean {
+        val cat = if (item.type == "Scudo" || item.category == "Scudo") "Scudi" else item.category
+        return (sheet.armorProficiencies[cat] == true) || item.manualProficient
+    }
+
+    fun armorClassTotal(sheet: CharacterSheet): Int {
+        var armorBase = 10
+        val dexMod = modifier(sheet.stats["des"] ?: 10)
+        var dexCap = -1
+        var shieldBonus = 0
+        var armorExtraBonus = 0
+        var hasArmor = false
+
+        for (item in sheet.equipment) {
+            if (!isDefensiveType(item.type) || !item.equipped) continue
+            if (item.type == "Armatura") {
+                val base = if (item.armorBase > 0) item.armorBase else defaultArmorBase(item.category)
+                if (!hasArmor || base > armorBase) {
+                    armorBase = base
+                    dexCap = item.maxDexBonus
+                    hasArmor = true
+                }
+                armorExtraBonus += item.armorClass
+            } else if (item.type == "Scudo") {
+                shieldBonus += item.armorClass
+            }
+        }
+        val effectiveDex = if (dexCap < 0) dexMod else minOf(dexMod, dexCap)
+        return armorBase + effectiveDex + shieldBonus + armorExtraBonus
+    }
+
+    fun totalEquipmentWeight(sheet: CharacterSheet): Long {
+        var total = 0L
+        for (item in sheet.equipment) {
+            val qty = if (item.type == "Altro" || item.type == "Consumabile") {
+                maxOf(0, item.quantity).toLong()
+            } else {
+                1L
+            }
+            total += maxOf(0, item.weight).toLong() * qty
+        }
+        return total
+    }
+
+    fun consumableTotalUses(item: EquipmentItem): Int {
+        val qty = maxOf(0, item.quantity)
+        if (qty <= 0) return 0
+        val usesPerUnit = maxOf(1, item.usesPerUnit)
+        val currentUsed = item.currentUnitUsed.coerceIn(0, usesPerUnit - 1)
+        return (qty * usesPerUnit) - currentUsed
+    }
+
+    fun useConsumable(item: EquipmentItem): EquipmentItem {
+        val qty = maxOf(0, item.quantity)
+        if (qty <= 0) return item
+        val usesPerUnit = maxOf(1, item.usesPerUnit)
+        var nextUsed = item.currentUnitUsed.coerceIn(0, usesPerUnit - 1) + 1
+        var nextQty = qty
+        if (nextUsed >= usesPerUnit) {
+            nextQty = maxOf(0, qty - 1)
+            nextUsed = 0
+        }
+        return item.copy(quantity = nextQty, currentUnitUsed = nextUsed)
+    }
+
+    fun featureMaxUses(sheet: CharacterSheet, feature: FeatureItem): Int {
+        if (feature.isPassive || feature.unlimitedUses) return 0
+        val base = maxOf(0, feature.baseUses)
+        val bonus = when (feature.useScaling) {
+            "none" -> 0
+            "level" -> sheet.level.coerceIn(1, 20)
+            "half_level" -> sheet.level.coerceIn(1, 20) / 2
+            else -> modifier(sheet.stats[feature.useScaling] ?: 10)
+        }
+        return maxOf(1, base + bonus)
+    }
+
+    fun hitDiceAvailable(sheet: CharacterSheet): Int {
+        val lvl = sheet.level.coerceIn(1, 20)
+        return maxOf(0, lvl - sheet.hitDiceUsed)
+    }
+
+    fun completeShortRest(sheet: CharacterSheet, diceToSpend: Int): CharacterSheet {
+        val spent = diceToSpend.coerceIn(0, hitDiceAvailable(sheet))
+        val updatedFeatures = sheet.features.map { f ->
+            if (f.recharge == "Riposo breve" && featureMaxUses(sheet, f) > 0) {
+                f.copy(used = 0)
+            } else f
+        }
+        return sheet.copy(
+            hitDiceUsed = sheet.hitDiceUsed + spent,
+            features = updatedFeatures
+        )
+    }
+
+    fun completeLongRest(sheet: CharacterSheet): CharacterSheet {
+        val resetSlots = sheet.slots.mapValues { (_, slot) -> slot.copy(used = 0) }
+        val resetFeatures = sheet.features.map { f ->
+            if ((f.recharge == "Riposo lungo" || f.recharge == "Riposo breve") && featureMaxUses(sheet, f) > 0) {
+                f.copy(used = 0)
+            } else f
+        }
+        return sheet.copy(
+            hpCurrent = sheet.hpMax,
+            hitDiceUsed = 0,
+            slots = resetSlots,
+            features = resetFeatures
+        )
+    }
+
+    fun equipmentSummary(sheet: CharacterSheet, item: EquipmentItem): String {
+        if (item.type == "Arma") {
+            val atkBonus = (if (isWeaponProficient(sheet, item)) sheet.proficiency else 0) +
+                abilityModifierByName(sheet, item.attackAbility) + item.attackBonus
+            val dmgBonus = abilityModifierByName(sheet, item.damageAbility) + item.damageBonus
+            val damageStr = if (item.dice.isBlank()) "—"
+            else item.dice.trim() + (if (dmgBonus == 0) "" else formatModifier(dmgBonus))
+
+            val props = buildList {
+                if (item.properties.isNotBlank()) add(item.properties.trim())
+                if (item.twoHanded) add("A due mani")
+                add(item.category)
+                add(item.attackType)
+            }.joinToString(", ")
+
+            val rangeStr = (if (item.attackType == "Distanza") item.range else item.reach)
+                .trim().ifEmpty { "—" }
+
+            return buildString {
+                append("Attacco: ").append(formatModifier(atkBonus))
+                append("\nDanno: ").append(damageStr)
+                append("\nTipo: ").append(item.damageType)
+                append("\nProprietà: ").append(props)
+                append("\nPortata: ").append(rangeStr)
+                for (extra in item.extraDamage) {
+                    if (extra.dice.isNotBlank()) {
+                        append("\nDanno aggiuntivo: ").append(extra.dice.trim())
+                        if (extra.damageType != "Nessuno") {
+                            append(" · ").append(extra.damageType)
+                        }
+                    }
+                }
+            }
+        }
+        if (isDefensiveType(item.type)) {
+            return buildString {
+                append(item.category)
+                if (item.type == "Armatura") {
+                    append(" · CA base ").append(item.armorBase)
+                    append(" · DES max ").append(
+                        if (item.maxDexBonus < 0) "illimitata" else formatModifier(item.maxDexBonus)
+                    )
+                }
+                if (item.armorClass != 0) {
+                    append(" · Bonus CA ").append(formatModifier(item.armorClass))
+                }
+            }
+        }
+        return item.type
+    }
+
+    fun sortByItalianName(names: List<String>): List<Int> {
+        val collator = Collator.getInstance(Locale.ITALIAN).apply {
+            strength = Collator.PRIMARY
+        }
+        return names.indices.sortedWith { a, b -> collator.compare(names[a], names[b]) }
+    }
+}
+
+// ==================== SERIALIZZAZIONE E COMPATIBILITÀ VECCHI JSON ====================
+
+object SheetSerializer {
+    val json = Json {
+        ignoreUnknownKeys = true
+        encodeDefaults = true
+        prettyPrint = true
+    }
+
+    fun encodeRoster(characters: List<CharacterSheet>): String = json.encodeToString(characters)
+
+    fun decodeRoster(raw: String): List<CharacterSheet> {
+        if (raw.isBlank()) return emptyList()
+        return runCatching {
+            val array = json.parseToJsonElement(raw).jsonArray
+            array.mapNotNull { element ->
+                runCatching { parseCharacterElement(element.jsonObject) }.getOrNull()
+            }
+        }.getOrDefault(emptyList())
+    }
+
+    fun encodeSingle(sheet: CharacterSheet): String = json.encodeToString(sheet)
+
+    fun decodeSingle(raw: String): CharacterSheet? {
+        return runCatching {
+            val obj = json.parseToJsonElement(raw).jsonObject
+            parseCharacterElement(obj)
+        }.getOrNull()
+    }
+
+    /**
+     * Legge sia i nuovi JSON Kotlin sia tutti i vecchi JSON salvati/esportati dall'app Java (schema 1..10).
+     */
+    private fun parseCharacterElement(obj: JsonObject): CharacterSheet {
+        // Se è già nel formato Kotlin moderno, decodifica direttamente garantendo un ID valido
+        if (obj.intOrDefault("schemaVersion", 1) >= 11) {
+            val decoded = json.decodeFromJsonElement(CharacterSheet.serializer(), obj)
+            return if (decoded.id.isBlank()) decoded.copy(id = UUID.randomUUID().toString()) else decoded
+        }
+
+        // Migrazione dai vecchi JSON Java (schema 1..10)
+        val statsObj = obj["stats"] as? JsonObject
+        val statsMap = DnDConstants.ABILITY_KEYS.associateWith { key ->
+            statsObj.intOrDefault(key, 10)
+        }
+
+        val savesObj = obj["saves"] as? JsonObject
+        val savesMap = DnDConstants.ABILITY_KEYS.associateWith { key ->
+            savesObj.boolOrDefault(key, false)
+        }
+
+        val skillsObj = obj["skills"] as? JsonObject
+        val skillsMap = (0 until DnDConstants.SKILL_NAMES.size).associate { idx ->
+            val rawVal = skillsObj?.get(idx.toString()) as? JsonPrimitive
+            val level = when {
+                rawVal == null -> 0
+                rawVal.booleanOrNull != null -> if (rawVal.booleanOrNull == true) 2 else 0
+                rawVal.intOrNull != null -> rawVal.intOrNull!!.coerceIn(0, 3)
+                else -> 0
+            }
+            idx.toString() to level
+        }
+
+        val wProfObj = obj["weaponProficiencies"] as? JsonObject
+        val weaponProfMap = DnDConstants.WEAPON_CATEGORIES.associateWith { cat ->
+            wProfObj.boolOrDefault(cat, false)
+        }
+
+        val aProfObj = obj["armorProficiencies"] as? JsonObject
+        val armorProfMap = DnDConstants.ARMOR_PROFICIENCY_CATEGORIES.associateWith { cat ->
+            aProfObj.boolOrDefault(cat, false)
+        }
+
+        val slotsObj = obj["slots"] as? JsonObject
+        val slotsMap = (1..9).associate { lvl ->
+            val sObj = slotsObj?.get(lvl.toString()) as? JsonObject
+            lvl.toString() to SpellSlot(
+                max = sObj.intOrDefault("max", 0),
+                used = sObj.intOrDefault("used", 0)
+            )
+        }
+
+        val spellsList = (obj["spells"] as? JsonArray)?.mapNotNull { el ->
+            val s = el as? JsonObject ?: return@mapNotNull null
+            val lvl = s.intOrDefault("level", 0).coerceIn(0, 9)
+            val prep = s.boolOrDefault("prepared", false)
+            SpellItem(
+                id = s.stringOrDefault("id", UUID.randomUUID().toString()),
+                name = s.stringOrDefault("name", "Incantesimo"),
+                level = lvl,
+                school = s.stringOrDefault("school", DnDConstants.SPELL_SCHOOLS[0]),
+                concentration = s.boolOrDefault("concentration", false),
+                ritual = s.boolOrDefault("ritual", false),
+                description = s.stringOrDefault("description", ""),
+                prepared = lvl > 0 && prep,
+                cantripKnown = lvl == 0 && s.boolOrDefault("cantripKnown", prep)
+            )
+        } ?: emptyList()
+
+        val equipmentList = (obj["equipment"] as? JsonArray)?.mapNotNull { el ->
+            val e = el as? JsonObject ?: return@mapNotNull null
+            val type = e.stringOrDefault("type", "Altro")
+            val category = e.stringOrDefault(
+                "category",
+                if (type == "Scudo") "Scudo"
+                else if (type == "Armatura") DnDConstants.ARMOR_CATEGORIES[0]
+                else DnDConstants.WEAPON_CATEGORIES[0]
+            )
+            val extraDmg = (e["extraDamage"] as? JsonArray)?.mapNotNull { ex ->
+                val exObj = ex as? JsonObject ?: return@mapNotNull null
+                ExtraDamage(
+                    dice = exObj.stringOrDefault("dice", ""),
+                    damageType = exObj.stringOrDefault("damageType", "Nessuno")
+                )
+            } ?: emptyList()
+
+            EquipmentItem(
+                id = e.stringOrDefault("id", UUID.randomUUID().toString()),
+                name = e.stringOrDefault("name", "Oggetto"),
+                type = type,
+                category = category,
+                attackType = e.stringOrDefault("attackType", "Mischia"),
+                twoHanded = e.boolOrDefault("twoHanded", false),
+                properties = e.stringOrDefault("properties", ""),
+                reach = e.stringOrDefault("reach", ""),
+                range = e.stringOrDefault("range", e.stringOrDefault("reach", "")),
+                dice = e.stringOrDefault("dice", ""),
+                damageAbility = e.stringOrDefault("damageAbility", e.stringOrDefault("ability", "Forza")),
+                attackAbility = e.stringOrDefault("attackAbility", e.stringOrDefault("ability", "Forza")),
+                damageType = e.stringOrDefault("damageType", "Nessuno"),
+                attackBonus = e.intOrDefault("attackBonus", e.intOrDefault("bonus", 0)),
+                damageBonus = e.intOrDefault("damageBonus", e.intOrDefault("bonus", 0)),
+                extraDamage = extraDmg,
+                maxDexBonus = e.intOrDefault("maxDexBonus", CharacterRules.defaultDexterityCap(category)),
+                armorBase = e.intOrDefault("armorBase", CharacterRules.defaultArmorBase(category)),
+                armorClass = e.intOrDefault("armorClass", 0) + e.intOrDefault("bonus", 0),
+                equipped = e.boolOrDefault("equipped", false),
+                manualProficient = e.boolOrDefault("manualProficient", e.boolOrDefault("proficient", false)),
+                weight = e.intOrDefault("weight", 0),
+                quantity = e.intOrDefault("quantity", 1),
+                usesPerUnit = maxOf(1, e.intOrDefault("usesPerUnit", 1)),
+                currentUnitUsed = maxOf(0, e.intOrDefault("currentUnitUsed", 0)),
+                description = e.stringOrDefault("description", "")
+            )
+        } ?: emptyList()
+
+        val featuresList = (obj["features"] as? JsonArray)?.mapNotNull { el ->
+            val f = el as? JsonObject ?: return@mapNotNull null
+            val legacyMax = f.intOrDefault("maxUses", 0)
+            val savedCat = f.stringOrDefault("category", "")
+            val validCat = if (savedCat in DnDConstants.FEATURE_CATEGORIES) savedCat else "Misc"
+            FeatureItem(
+                id = f.stringOrDefault("id", UUID.randomUUID().toString()),
+                name = f.stringOrDefault("name", "Capacità"),
+                category = validCat,
+                description = f.stringOrDefault("description", ""),
+                isPassive = f.boolOrDefault("isPassive", false),
+                unlimitedUses = if (f.containsKey("unlimitedUses")) {
+                    f.boolOrDefault("unlimitedUses", true)
+                } else {
+                    legacyMax <= 0
+                },
+                baseUses = if (f.containsKey("baseUses")) {
+                    f.intOrDefault("baseUses", 1)
+                } else {
+                    maxOf(1, legacyMax)
+                },
+                useScaling = f.stringOrDefault("useScaling", "none"),
+                maxUses = legacyMax,
+                used = f.intOrDefault("used", 0),
+                recharge = f.stringOrDefault("recharge", "Riposo lungo")
+            )
+        } ?: emptyList()
+
+        return CharacterSheet(
+            id = obj.stringOrDefault("id", "").ifBlank { UUID.randomUUID().toString() },
+            schemaVersion = 11,
+            name = obj.stringOrDefault("name", "Personaggio"),
+            className = obj.stringOrDefault("className", ""),
+            level = obj.intOrDefault("level", 1).coerceIn(1, 20),
+            proficiency = obj.intOrDefault("proficiency", 2),
+            speed = obj.intOrDefault("speed", 30),
+            swimSpeed = obj.intOrDefault("swimSpeed", 0),
+            flySpeed = obj.intOrDefault("flySpeed", 0),
+            initiativeBonus = obj.intOrDefault("initiativeBonus", 0),
+            portraitUri = obj.stringOrDefault("portraitUri", ""),
+            portraitBase64 = obj.stringOrDefault("portraitBase64", ""),
+            isSpellcaster = obj.boolOrDefault("isSpellcaster", false),
+            castingAbility = obj.stringOrDefault("castingAbility", "int"),
+            preparedSpellLimit = obj.intOrDefault("preparedSpellLimit", 0),
+            cantripLimit = obj.intOrDefault("cantripLimit", 0),
+            hpMax = obj.intOrDefault("hpMax", 10),
+            hpCurrent = obj.intOrDefault("hpCurrent", 10),
+            hitDie = obj.intOrDefault("hitDie", 8),
+            hitDiceUsed = obj.intOrDefault("hitDiceUsed", 0),
+            bronze = obj.intOrDefault("bronze", 0),
+            silver = obj.intOrDefault("silver", 0),
+            electrum = obj.intOrDefault("electrum", 0),
+            gold = obj.intOrDefault("gold", 0),
+            platinum = obj.intOrDefault("platinum", 0),
+            stats = statsMap,
+            saves = savesMap,
+            skills = skillsMap,
+            weaponProficiencies = weaponProfMap,
+            armorProficiencies = armorProfMap,
+            slots = slotsMap,
+            spells = spellsList,
+            equipment = equipmentList,
+            features = featuresList
+        )
+    }
+
+    private fun JsonObject?.intOrDefault(key: String, default: Int): Int {
+        val p = this?.get(key) as? JsonPrimitive ?: return default
+        return p.intOrNull ?: default
+    }
+
+    private fun JsonObject?.boolOrDefault(key: String, default: Boolean): Boolean {
+        val p = this?.get(key) as? JsonPrimitive ?: return default
+        return p.booleanOrNull ?: default
+    }
+
+    private fun JsonObject?.stringOrDefault(key: String, default: String): String {
+        val p = this?.get(key) as? JsonPrimitive ?: return default
+        return p.contentOrNull ?: default
+    }
+}

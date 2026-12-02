@@ -1,0 +1,18 @@
+package it.dnd.scheda
+
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.ImageBitmap
+
+interface PlatformBridge {
+    fun loadCharacters(): List<CharacterSheet>
+    fun saveCharacters(characters: List<CharacterSheet>)
+    fun pickPortraitImage(onSelected: (uriOrPath: String) -> Unit)
+    fun decodePortrait(uriOrPath: String): ImageBitmap?
+    fun encodePortraitToBase64(uriOrPath: String): String?
+    fun saveBase64Portrait(base64Data: String): String?
+    fun exportJsonFile(suggestedFileName: String, jsonContent: String, onResult: (String) -> Unit)
+    fun importJsonFile(onLoaded: (jsonContent: String) -> Unit, onError: (String) -> Unit)
+}
+
+@Composable
+expect fun rememberPlatformBridge(): PlatformBridge
