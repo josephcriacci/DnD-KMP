@@ -125,7 +125,7 @@ fun CharacterSheetScreen(
                         .fillMaxSize()
                         .padding(innerPadding)
                         .verticalScroll(rememberScrollState())
-                        .padding(horizontal = 16.dp, vertical = 14.dp)
+                        .padding(horizontal = 16.dp, vertical = 12.dp)
                 ) {
                     CharacterHeaderSection(
                         sheet = sheet,
@@ -134,7 +134,7 @@ fun CharacterSheetScreen(
                         onBack = onBackToRoster,
                         onEdit = { showEditProfile = true }
                     )
-                    Spacer(Modifier.height(14.dp))
+                    Spacer(Modifier.height(12.dp))
                     when (selectedTab) {
                         0 -> CharacterTabContent(sheet, onUpdateSheet)
                         1 -> EquipmentTabContent(sheet, onUpdateSheet)
@@ -176,16 +176,16 @@ private fun CharacterHeaderSection(
             letterSpacing = 1.4.sp
         )
 
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(6.dp))
 
         SmallActionButton(
             label = "‹ PERSONAGGI",
             color = AppColors.Teal,
             onClick = onBack,
-            height = 38.dp
+            height = 36.dp
         )
 
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(12.dp))
 
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -194,13 +194,13 @@ private fun CharacterHeaderSection(
             CharacterPortrait(
                 uriOrPath = sheet.portraitUri,
                 bridge = bridge,
-                size = 68.dp
+                size = 62.dp
             )
-            Spacer(Modifier.width(14.dp))
+            Spacer(Modifier.width(12.dp))
             Text(
                 text = sheet.name.ifBlank { "Personaggio" },
                 color = AppColors.Text,
-                fontSize = 26.sp,
+                fontSize = 24.sp,
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier.weight(1f)
             )
@@ -209,7 +209,7 @@ private fun CharacterHeaderSection(
                 label = "MODIFICA",
                 color = AppColors.Teal,
                 onClick = onEdit,
-                height = 44.dp
+                height = 40.dp
             )
         }
 
@@ -222,16 +222,16 @@ private fun CharacterHeaderSection(
         Text(
             text = subtitle,
             color = AppColors.Muted,
-            fontSize = 15.sp,
-            modifier = Modifier.padding(top = 8.dp)
+            fontSize = 14.sp,
+            modifier = Modifier.padding(top = 6.dp)
         )
 
         Text(
             text = currentTabTitle,
             color = AppColors.Gold,
-            fontSize = 18.sp,
+            fontSize = 17.sp,
             fontWeight = FontWeight.SemiBold,
-            modifier = Modifier.padding(top = 12.dp)
+            modifier = Modifier.padding(top = 10.dp)
         )
     }
 }

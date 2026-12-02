@@ -27,188 +27,198 @@ fun CharacterListScreen(
 ) {
     var characterToDelete by remember { mutableStateOf<CharacterSheet?>(null) }
 
-    Column(
+    BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
             .background(AppColors.Bg)
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp, vertical = 22.dp)
     ) {
-        Box(
+        val isCompactPhone = maxWidth < 420.dp
+
+        Column(
             modifier = Modifier
-                .widthIn(max = 1400.dp)
-                .align(Alignment.CenterHorizontally)
-                .fillMaxWidth()
+                .fillMaxSize()
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp, vertical = 16.dp)
         ) {
-            Column {
-                Text(
-                    text = "AVVENTURE • 5E 2014",
-                    color = AppColors.Teal,
-                    fontSize = 12.sp,
-                    letterSpacing = 1.4.sp
-                )
-                Text(
-                    text = "I tuoi personaggi",
-                    color = AppColors.Text,
-                    fontSize = 28.sp,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(top = 6.dp)
-                )
-                Text(
-                    text = "Schede salvate su questo dispositivo.",
-                    color = AppColors.Muted,
-                    fontSize = 14.sp,
-                    modifier = Modifier.padding(top = 4.dp, bottom = 16.dp)
-                )
-
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    modifier = Modifier
-                        .widthIn(max = 680.dp)
-                        .fillMaxWidth()
-                        .padding(bottom = 18.dp)
-                ) {
-                    SmallActionButton(
-                        label = "+ NUOVO PERSONAGGIO",
+            Box(
+                modifier = Modifier
+                    .widthIn(max = 1400.dp)
+                    .align(Alignment.CenterHorizontally)
+                    .fillMaxWidth()
+            ) {
+                Column {
+                    Text(
+                        text = "AVVENTURE • 5E 2014",
                         color = AppColors.Teal,
-                        onClick = onCreateCharacter,
-                        modifier = Modifier.weight(1f),
-                        height = 50.dp
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 1.4.sp
                     )
-                    SmallActionButton(
-                        label = "IMPORTA JSON",
+                    Text(
+                        text = "I tuoi personaggi",
+                        color = AppColors.Text,
+                        fontSize = 26.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(top = 4.dp)
+                    )
+                    Text(
+                        text = "Schede salvate su questo dispositivo.",
                         color = AppColors.Muted,
-                        onClick = {
-                            bridge.importJsonFile(
-                                onLoaded = { rawJson ->
-                                    val decoded = SheetSerializer.decodeSingle(rawJson)
-                                    if (decoded == null) {
-                                        onShowMessage("File JSON non valido o formato non supportato.")
-                                    } else {
-                                        val savedPortrait = if (decoded.portraitBase64.isNotBlank()) {
-                                            bridge.saveBase64Portrait(decoded.portraitBase64).orEmpty()
-                                        } else {
-                                            decoded.portraitUri
-                                        }
-                                        val imported = decoded.copy(
-                                            id = UUID.randomUUID().toString(),
-                                            portraitUri = savedPortrait,
-                                            portraitBase64 = ""
-                                        )
-                                        onImportCharacter(imported)
-                                        onShowMessage("Personaggio importato.")
-                                    }
-                                },
-                                onError = onShowMessage
-                            )
-                        },
-                        modifier = Modifier.weight(1f),
-                        height = 50.dp
+                        fontSize = 14.sp,
+                        modifier = Modifier.padding(top = 4.dp, bottom = 14.dp)
                     )
-                }
 
-                if (characters.isEmpty()) {
-                    SectionCard(title = "NESSUNA SCHEDA", icon = "✦", accent = AppColors.Gold) {
-                        Text(
-                            text = "Crea un personaggio per iniziare.",
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier
+                            .widthIn(max = 680.dp)
+                            .fillMaxWidth()
+                            .padding(bottom = 16.dp)
+                    ) {
+                        SmallActionButton(
+                            label = if (isCompactPhone) "+ NUOVO" else "+ NUOVO PERSONAGGIO",
+                            color = AppColors.Teal,
+                            onClick = onCreateCharacter,
+                            modifier = Modifier.weight(1f),
+                            height = 46.dp
+                        )
+                        SmallActionButton(
+                            label = "IMPORTA JSON",
                             color = AppColors.Muted,
-                            fontSize = 15.sp
+                            onClick = {
+                                bridge.importJsonFile(
+                                    onLoaded = { rawJson ->
+                                        val decoded = SheetSerializer.decodeSingle(rawJson)
+                                        if (decoded == null) {
+                                            onShowMessage("File JSON non valido o formato non supportato.")
+                                        } else {
+                                            val savedPortrait = if (decoded.portraitBase64.isNotBlank()) {
+                                                bridge.saveBase64Portrait(decoded.portraitBase64).orEmpty()
+                                            } else {
+                                                decoded.portraitUri
+                                            }
+                                            val imported = decoded.copy(
+                                                id = UUID.randomUUID().toString(),
+                                                portraitUri = savedPortrait,
+                                                portraitBase64 = ""
+                                            )
+                                            onImportCharacter(imported)
+                                            onShowMessage("Personaggio importato.")
+                                        }
+                                    },
+                                    onError = onShowMessage
+                                )
+                            },
+                            modifier = Modifier.weight(1f),
+                            height = 46.dp
                         )
                     }
-                } else {
-                    val characterBlocks = characters.map { character ->
-                        val block: @Composable () -> Unit = {
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .background(AppColors.Card, RoundedCornerShape(16.dp))
-                                    .clickable { onOpenCharacter(character) }
-                                    .padding(horizontal = 16.dp, vertical = 12.dp)
-                            ) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    CharacterPortrait(
-                                        uriOrPath = character.portraitUri,
-                                        bridge = bridge,
-                                        size = 56.dp
-                                    )
-                                    Spacer(Modifier.width(12.dp))
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            text = character.name.ifBlank { "Personaggio" },
-                                            color = AppColors.Text,
-                                            fontSize = 18.sp,
-                                            fontWeight = FontWeight.Bold
+
+                    if (characters.isEmpty()) {
+                        SectionCard(title = "NESSUNA SCHEDA", icon = "✦", accent = AppColors.Gold) {
+                            Text(
+                                text = "Crea un personaggio per iniziare.",
+                                color = AppColors.Muted,
+                                fontSize = 15.sp
+                            )
+                        }
+                    } else {
+                        val characterBlocks = characters.map { character ->
+                            val block: @Composable () -> Unit = {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .background(AppColors.Card, RoundedCornerShape(16.dp))
+                                        .clickable { onOpenCharacter(character) }
+                                        .padding(horizontal = 14.dp, vertical = 12.dp)
+                                ) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        CharacterPortrait(
+                                            uriOrPath = character.portraitUri,
+                                            bridge = bridge,
+                                            size = 54.dp
                                         )
-                                        val summary = buildString {
-                                            if (character.className.isNotBlank()) {
-                                                append(character.className.trim()).append("  ·  ")
+                                        Spacer(Modifier.width(12.dp))
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = character.name.ifBlank { "Personaggio" },
+                                                color = AppColors.Text,
+                                                fontSize = 18.sp,
+                                                fontWeight = FontWeight.Bold
+                                            )
+                                            val summary = buildString {
+                                                if (character.className.isNotBlank()) {
+                                                    append(character.className.trim()).append("  ·  ")
+                                                }
+                                                append("Livello ").append(character.level)
                                             }
-                                            append("Livello ").append(character.level)
+                                            Text(
+                                                text = summary,
+                                                color = AppColors.Muted,
+                                                fontSize = 13.sp
+                                            )
                                         }
-                                        Text(
-                                            text = summary,
+                                    }
+
+                                    Spacer(Modifier.height(10.dp))
+
+                                    Row(
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        SmallActionButton(
+                                            label = "APRI",
+                                            color = AppColors.Teal,
+                                            onClick = { onOpenCharacter(character) },
+                                            modifier = Modifier.weight(1f),
+                                            height = 40.dp
+                                        )
+                                        SmallActionButton(
+                                            label = if (isCompactPhone) "ESPORTA" else "ESPORTA JSON",
                                             color = AppColors.Muted,
-                                            fontSize = 13.sp
+                                            onClick = {
+                                                val b64 = if (character.portraitUri.isNotBlank()) {
+                                                    bridge.encodePortraitToBase64(character.portraitUri).orEmpty()
+                                                } else {
+                                                    ""
+                                                }
+                                                val exportObj = character.copy(
+                                                    portraitUri = "",
+                                                    portraitBase64 = b64
+                                                )
+                                                val safeName = character.name.trim()
+                                                    .replace(Regex("[^A-Za-z0-9_-]"), "_")
+                                                    .ifBlank { "personaggio" }
+                                                bridge.exportJsonFile(
+                                                    suggestedFileName = "$safeName.json",
+                                                    jsonContent = SheetSerializer.encodeSingle(exportObj),
+                                                    onResult = onShowMessage
+                                                )
+                                            },
+                                            modifier = Modifier.weight(1f),
+                                            height = 40.dp
+                                        )
+                                        SmallActionButton(
+                                            label = "×",
+                                            color = AppColors.Muted,
+                                            onClick = { characterToDelete = character },
+                                            modifier = Modifier.width(42.dp),
+                                            height = 40.dp
                                         )
                                     }
                                 }
-
-                                Spacer(Modifier.height(10.dp))
-
-                                Row(
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    SmallActionButton(
-                                        label = "APRI",
-                                        color = AppColors.Teal,
-                                        onClick = { onOpenCharacter(character) },
-                                        modifier = Modifier.weight(1f),
-                                        height = 42.dp
-                                    )
-                                    SmallActionButton(
-                                        label = "ESPORTA JSON",
-                                        color = AppColors.Muted,
-                                        onClick = {
-                                            val b64 = if (character.portraitUri.isNotBlank()) {
-                                                bridge.encodePortraitToBase64(character.portraitUri).orEmpty()
-                                            } else {
-                                                ""
-                                            }
-                                            val exportObj = character.copy(
-                                                portraitUri = "",
-                                                portraitBase64 = b64
-                                            )
-                                            val safeName = character.name.trim()
-                                                .replace(Regex("[^A-Za-z0-9_-]"), "_")
-                                                .ifBlank { "personaggio" }
-                                            bridge.exportJsonFile(
-                                                suggestedFileName = "$safeName.json",
-                                                jsonContent = SheetSerializer.encodeSingle(exportObj),
-                                                onResult = onShowMessage
-                                            )
-                                        },
-                                        modifier = Modifier.weight(1f),
-                                        height = 42.dp
-                                    )
-                                    SmallActionButton(
-                                        label = "×",
-                                        color = AppColors.Muted,
-                                        onClick = { characterToDelete = character },
-                                        modifier = Modifier.width(44.dp),
-                                        height = 42.dp
-                                    )
-                                }
                             }
+                            block
                         }
-                        block
-                    }
 
-                    AdaptiveMasonryColumns(
-                        maxDesktopColumns = 3,
-                        blocks = characterBlocks
-                    )
+                        AdaptiveMasonryColumns(
+                            maxDesktopColumns = 3,
+                            blocks = characterBlocks
+                        )
+                    }
                 }
             }
         }
