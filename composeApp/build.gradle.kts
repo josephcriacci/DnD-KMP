@@ -35,7 +35,7 @@ kotlin {
             implementation("androidx.activity:activity-compose:1.9.3")
             implementation("androidx.core:core-ktx:1.13.1")
         }
-        
+
         desktopMain.dependencies {
             implementation(compose.desktop.currentOs)
         }
@@ -66,6 +66,10 @@ android {
     }
 }
 
+compose.resources {
+    packageOfResClass = "it.dnd.scheda.resources"
+}
+
 compose.desktop {
     application {
         mainClass = "it.dnd.scheda.MainKt"
@@ -74,6 +78,13 @@ compose.desktop {
             targetFormats(TargetFormat.Dmg, TargetFormat.Msi, TargetFormat.Exe, TargetFormat.Deb, TargetFormat.AppImage)
             packageName = "DnD-Scheda"
             packageVersion = "1.0.0"
+
+            windows {
+                iconFile.set(project.file("icons/icon.ico"))
+            }
+            linux {
+                iconFile.set(project.file("icons/icon.png"))
+            }
         }
     }
 }

@@ -15,10 +15,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.util.UUID
+import androidx.compose.ui.text.style.TextAlign
 
 // ==================== TAB INCANTESIMI ====================
 
@@ -382,7 +382,7 @@ fun SpellsTabContent(
 
     if (showEditSlotsDialog) {
         var tempMaxSlots by remember {
-            mutableStateOf((1..9).associate { it to (sheet.slots[it.toString()]?.max ?: 0) })
+            mutableStateOf((1..9).associateWith { sheet.slots[it.toString()]?.max ?: 0 })
         }
         FormDialog(
             title = "Slot incantesimo",
@@ -611,6 +611,7 @@ fun EditCharacterProfileDialog(
     var name by remember { mutableStateOf(sheet.name) }
     var className by remember { mutableStateOf(sheet.className) }
     var level by remember { mutableIntStateOf(sheet.level) }
+    var hpMax by remember { mutableIntStateOf(sheet.hpMax) }
     var speed by remember { mutableIntStateOf(sheet.speed) }
     var swimSpeed by remember { mutableIntStateOf(sheet.swimSpeed) }
     var flySpeed by remember { mutableIntStateOf(sheet.flySpeed) }
@@ -632,11 +633,19 @@ fun EditCharacterProfileDialog(
         onDismiss = onDismiss,
         onSave = {
             val safeLevel = level.coerceIn(1, 20)
+            val safeHpMax = hpMax.coerceIn(1, 9999)
+            val safeHpCurrent = if (sheet.hpCurrent >= sheet.hpMax) {
+                safeHpMax
+            } else {
+                sheet.hpCurrent.coerceIn(0, safeHpMax)
+            }
             onSave(
                 sheet.copy(
                     name = name.trim().ifBlank { "Personaggio" },
                     className = className.trim(),
                     level = safeLevel,
+                    hpMax = safeHpMax,
+                    hpCurrent = safeHpCurrent,
                     speed = speed.coerceIn(0, 1000),
                     swimSpeed = swimSpeed.coerceIn(0, 1000),
                     flySpeed = flySpeed.coerceIn(0, 1000),
@@ -678,6 +687,7 @@ fun EditCharacterProfileDialog(
         AppTextField("Nome personaggio", name, { name = it })
         AppTextField("Classe (facoltativa)", className, { className = it })
         AppIntField("Livello", level, { level = it })
+        AppIntField("Punti ferita massimi", hpMax, { hpMax = it })
         AppIntField("Velocità a terra (piedi)", speed, { speed = it })
         AppIntField("Velocità in acqua (piedi)", swimSpeed, { swimSpeed = it })
         AppIntField("Velocità di volo (piedi)", flySpeed, { flySpeed = it })
