@@ -194,7 +194,12 @@ data class CharacterSheet(
     val slots: Map<String, SpellSlot> = (1..9).associate { it.toString() to SpellSlot() },
     val spells: List<SpellItem> = emptyList(),
     val equipment: List<EquipmentItem> = emptyList(),
-    val features: List<FeatureItem> = emptyList()
+    val features: List<FeatureItem> = emptyList(),
+    val inspiration: Boolean = false,
+    val conditions: List<String> = emptyList(),
+    val tempHp: Int = 0,
+    val tempAcBonus: Int = 0,
+    val tempAcNote: String = ""
 )
 
 // ==================== LOGICA DI GIOCO E CALCOLI ====================
@@ -372,6 +377,7 @@ object CharacterRules {
         }
         return sheet.copy(
             hpCurrent = sheet.hpMax,
+            tempHp = 0,
             hitDiceUsed = 0,
             slots = resetSlots,
             features = resetFeatures

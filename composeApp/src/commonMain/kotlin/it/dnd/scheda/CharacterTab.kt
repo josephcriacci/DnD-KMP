@@ -4,6 +4,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
@@ -14,14 +15,117 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.text.Collator
 import java.util.Locale
+
+private data class ConditionInfo(
+    val name: String,
+    val effect: String
+)
+
+private val DND_CONDITIONS = listOf(
+    ConditionInfo(
+        name = "Accecato",
+        effect = "• Una creatura accecata non può vedere e fallisce automaticamente qualsiasi prova di caratteristica che richieda la vista.\n" +
+            "• I tiri per colpire contro la creatura hanno vantaggio, mentre i tiri per colpire della creatura hanno svantaggio."
+    ),
+    ConditionInfo(
+        name = "Affascinato",
+        effect = "• Una creatura affascinata non può attaccare chi l'ha affascinata né bersagliarlo con capacità o effetti magici nocivi.\n" +
+            "• Chi l'ha affascinata ha vantaggio a qualsiasi prova di caratteristica per interagire socialmente con la creatura."
+    ),
+    ConditionInfo(
+        name = "Afferrato",
+        effect = "• La velocità di una creatura afferrata diventa 0 e non può beneficiare di alcun bonus alla sua velocità.\n" +
+            "• La condizione termina se chi afferra è incapacitato.\n" +
+            "• La condizione termina inoltre se un effetto rimuove la creatura afferrata dalla portata di chi l'afferra o dall'effetto che la trattiene."
+    ),
+    ConditionInfo(
+        name = "Assordato",
+        effect = "• Una creatura assordata non può sentire e fallisce automaticamente qualsiasi prova di caratteristica che richieda l'udito."
+    ),
+    ConditionInfo(
+        name = "Avvelenato",
+        effect = "• Una creatura avvelenata ha svantaggio ai tiri per colpire e alle prove di caratteristica."
+    ),
+    ConditionInfo(
+        name = "Incapacitato",
+        effect = "• Una creatura incapacitata non può effettuare azioni né reazioni."
+    ),
+    ConditionInfo(
+        name = "Indebolimento",
+        effect = "L'indebolimento si misura in 6 livelli cumulativi (ogni livello applica anche gli effetti dei livelli precedenti):\n" +
+            "• Livello 1: Svantaggio alle prove di caratteristica.\n" +
+            "• Livello 2: Velocità dimezzata.\n" +
+            "• Livello 3: Svantaggio ai tiri per colpire e ai tiri salvezza.\n" +
+            "• Livello 4: Punti ferita massimi dimezzati.\n" +
+            "• Livello 5: Velocità ridotta a 0.\n" +
+            "• Livello 6: Morte.\n\n" +
+            "Un riposo lungo riduce di 1 il livello di indebolimento, purché la creatura abbia mangiato e bevuto."
+    ),
+    ConditionInfo(
+        name = "Invisibile",
+        effect = "• Una creatura invisibile è impossibile da vedere senza l'ausilio della magia o di un senso speciale. Ai fini di nascondersi, la creatura è considerata pesantemente oscurata. La sua posizione può essere individuata da qualsiasi rumore che produce o dalle tracce che lascia.\n" +
+            "• I tiri per colpire contro la creatura hanno svantaggio, mentre i tiri per colpire della creatura hanno vantaggio."
+    ),
+    ConditionInfo(
+        name = "Paralizzato",
+        effect = "• Una creatura paralizzata è incapacitata (non può effettuare azioni né reazioni) e non può muoversi né parlare.\n" +
+            "• La creatura fallisce automaticamente i tiri salvezza su Forza e Destrezza.\n" +
+            "• I tiri per colpire contro la creatura hanno vantaggio.\n" +
+            "• Qualsiasi attacco che colpisce la creatura è un colpo critico se l'attaccante si trova entro 1,5 metri (5 piedi) dalla creatura."
+    ),
+    ConditionInfo(
+        name = "Pietrificato",
+        effect = "• Una creatura pietrificata viene trasformata, insieme a qualsiasi oggetto non magico che indossa o trasporta, in una sostanza solida inanimata (solitamente pietra). Il suo peso aumenta di dieci volte e cessa di invecchiare.\n" +
+            "• La creatura è incapacitata, non può muoversi né parlare ed è inconsapevole di ciò che la circonda.\n" +
+            "• I tiri per colpire contro la creatura hanno vantaggio.\n" +
+            "• La creatura fallisce automaticamente i tiri salvezza su Forza e Destrezza.\n" +
+            "• La creatura ha resistenza a tutti i danni.\n" +
+            "• La creatura è immune al veleno e alle malattie (veleni o malattie già presenti nel suo organismo vengono sospesi, non neutralizzati)."
+    ),
+    ConditionInfo(
+        name = "Privo di sensi",
+        effect = "• Una creatura priva di sensi è incapacitata, non può muoversi né parlare ed è inconsapevole di ciò che la circonda.\n" +
+            "• La creatura lascia cadere tutto ciò che sta tenendo in mano e cade prona.\n" +
+            "• La creatura fallisce automaticamente i tiri salvezza su Forza e Destrezza.\n" +
+            "• I tiri per colpire contro la creatura hanno vantaggio.\n" +
+            "• Qualsiasi attacco che colpisce la creatura è un colpo critico se l'attaccante si trova entro 1,5 metri (5 piedi) dalla creatura."
+    ),
+    ConditionInfo(
+        name = "Prono",
+        effect = "• L'unica opzione di movimento di una creatura prona è strisciare, a meno che non si alzi in piedi ponendo così fine alla condizione.\n" +
+            "• La creatura ha svantaggio ai tiri per colpire.\n" +
+            "• Un tiro per colpire contro la creatura ha vantaggio se l'attaccante si trova entro 1,5 metri (5 piedi) dalla creatura. Altrimenti, il tiro per colpire ha svantaggio."
+    ),
+    ConditionInfo(
+        name = "Spaventato",
+        effect = "• Una creatura spaventata ha svantaggio alle prove di caratteristica e ai tiri per colpire mentre la fonte della sua paura è nella sua linea di vista.\n" +
+            "• La creatura non può avvicinarsi volontariamente alla fonte della sua paura."
+    ),
+    ConditionInfo(
+        name = "Stordito",
+        effect = "• Una creatura stordita è incapacitata (non può effettuare azioni né reazioni), non può muoversi e può parlare solo a fatica.\n" +
+            "• La creatura fallisce automaticamente i tiri salvezza su Forza e Destrezza.\n" +
+            "• I tiri per colpire contro la creatura hanno vantaggio."
+    ),
+    ConditionInfo(
+        name = "Trattenuto",
+        effect = "• La velocità di una creatura trattenuta diventa 0 e non può beneficiare di alcun bonus alla sua velocità.\n" +
+            "• I tiri per colpire contro la creatura hanno vantaggio, mentre i tiri per colpire della creatura hanno svantaggio.\n" +
+            "• La creatura ha svantaggio ai tiri salvezza su Destrezza."
+    )
+)
 
 @Composable
 fun CharacterTabContent(
@@ -29,11 +133,13 @@ fun CharacterTabContent(
     onUpdateSheet: (CharacterSheet) -> Unit
 ) {
     var showHpModal by remember { mutableStateOf(false) }
+    var showTempAcDialog by remember { mutableStateOf(false) }
     var showEditStatsDialog by remember { mutableStateOf(false) }
     var movementMode by remember { mutableIntStateOf(0) } // 0 = Terra, 1 = Acqua, 2 = Volo
     var showEditSpeedsDialog by remember { mutableStateOf(false) }
     var showEditInitDialog by remember { mutableStateOf(false) }
     var showEditProfDialog by remember { mutableStateOf(false) }
+    var showConditionsDialog by remember { mutableStateOf(false) }
 
     var isEditingSavingThrows by remember { mutableStateOf(false) }
     var tempSavingThrows by remember { mutableStateOf(sheet.saves) }
@@ -65,9 +171,14 @@ fun CharacterTabContent(
                     isCompact = true,
                     movementMode = movementMode,
                     onHpClick = { showHpModal = true },
+                    onAcClick = { showTempAcDialog = true },
                     onInitClick = { showEditInitDialog = true },
                     onSpeedClick = { movementMode = (movementMode + 1) % 3 },
-                    onProfClick = { showEditProfDialog = true }
+                    onConditionsClick = { showConditionsDialog = true },
+                    onProfClick = { showEditProfDialog = true },
+                    onInspirationClick = {
+                        onUpdateSheet(sheet.copy(inspiration = !sheet.inspiration))
+                    }
                 )
 
                 AbilitiesSection(
@@ -141,9 +252,14 @@ fun CharacterTabContent(
                             isCompact = false,
                             movementMode = movementMode,
                             onHpClick = { showHpModal = true },
+                            onAcClick = { showTempAcDialog = true },
                             onInitClick = { showEditInitDialog = true },
                             onSpeedClick = { movementMode = (movementMode + 1) % 3 },
-                            onProfClick = { showEditProfDialog = true }
+                            onConditionsClick = { showConditionsDialog = true },
+                            onProfClick = { showEditProfDialog = true },
+                            onInspirationClick = {
+                                onUpdateSheet(sheet.copy(inspiration = !sheet.inspiration))
+                            }
                         )
                     }
 
@@ -217,11 +333,54 @@ fun CharacterTabContent(
         HpDamageOrHealDialog(
             hpCurrent = sheet.hpCurrent,
             hpMax = sheet.hpMax,
+            tempHp = sheet.tempHp,
             onDismiss = { showHpModal = false },
-            onApplyDelta = { delta ->
-                val nextHp = (sheet.hpCurrent + delta).coerceIn(0, sheet.hpMax)
+            onApplyDamage = { damage ->
+                val absorbed = minOf(sheet.tempHp, damage)
+                val leftoverDamage = damage - absorbed
+                val nextTempHp = sheet.tempHp - absorbed
+                val nextHp = (sheet.hpCurrent - leftoverDamage).coerceIn(0, sheet.hpMax)
+                onUpdateSheet(sheet.copy(hpCurrent = nextHp, tempHp = nextTempHp))
+                showHpModal = false
+            },
+            onApplyHeal = { heal ->
+                val nextHp = (sheet.hpCurrent + heal).coerceIn(0, sheet.hpMax)
                 onUpdateSheet(sheet.copy(hpCurrent = nextHp))
                 showHpModal = false
+            },
+            onSetTempHp = { newTemp ->
+                onUpdateSheet(sheet.copy(tempHp = maxOf(0, newTemp)))
+                showHpModal = false
+            }
+        )
+    }
+
+    if (showTempAcDialog) {
+        val baseAc = CharacterRules.armorClassTotal(sheet) - sheet.tempAcBonus
+        TempAcDialog(
+            baseAc = baseAc,
+            currentBonus = sheet.tempAcBonus,
+            currentNote = sheet.tempAcNote,
+            onDismiss = { showTempAcDialog = false },
+            onSave = { bonus, note ->
+                onUpdateSheet(
+                    sheet.copy(
+                        tempAcBonus = bonus,
+                        tempAcNote = if (bonus == 0) "" else note
+                    )
+                )
+                showTempAcDialog = false
+            }
+        )
+    }
+
+    if (showConditionsDialog) {
+        ConditionsSelectionDialog(
+            activeConditions = sheet.conditions,
+            onDismiss = { showConditionsDialog = false },
+            onSave = { selected ->
+                onUpdateSheet(sheet.copy(conditions = selected))
+                showConditionsDialog = false
             }
         )
     }
@@ -397,9 +556,12 @@ private fun CombatStatsSection(
     isCompact: Boolean,
     movementMode: Int,
     onHpClick: () -> Unit,
+    onAcClick: () -> Unit,
     onInitClick: () -> Unit,
     onSpeedClick: () -> Unit,
-    onProfClick: () -> Unit
+    onConditionsClick: () -> Unit,
+    onProfClick: () -> Unit,
+    onInspirationClick: () -> Unit
 ) {
     val containerModifier = if (isCompact) {
         Modifier.widthIn(max = 360.dp).fillMaxWidth()
@@ -408,12 +570,14 @@ private fun CombatStatsSection(
     }
     val labelFontSize = if (isCompact) 9.5.sp else 10.5.sp
     val labelLineHeight = if (isCompact) 12.sp else 13.sp
+    val middleBarHeight = if (isCompact) 76.dp else 84.dp
 
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(12.dp),
         modifier = Modifier.fillMaxWidth()
     ) {
+        // RIGA 1: Punti Ferita (Cuore) + Classe Armatura (Scudo)
         Row(
             horizontalArrangement = Arrangement.spacedBy(14.dp),
             modifier = containerModifier
@@ -431,10 +595,23 @@ private fun CombatStatsSection(
                 Text(
                     text = "${sheet.hpCurrent} / ${sheet.hpMax}",
                     color = AppColors.Text,
-                    fontSize = if (isCompact) 20.sp else 23.sp,
+                    fontSize = if (sheet.tempHp > 0) {
+                        if (isCompact) 18.sp else 21.sp
+                    } else {
+                        if (isCompact) 20.sp else 23.sp
+                    },
                     fontWeight = FontWeight.Bold
                 )
-                Spacer(Modifier.height(4.dp))
+                if (sheet.tempHp > 0) {
+                    Text(
+                        text = "+${sheet.tempHp} TEMP",
+                        color = AppColors.Teal,
+                        fontSize = if (isCompact) 10.sp else 11.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 0.4.sp
+                    )
+                }
+                Spacer(Modifier.height(3.dp))
                 Text(
                     text = "PUNTI FERITA",
                     color = AppColors.RedAccent,
@@ -450,16 +627,37 @@ private fun CombatStatsSection(
                 modifier = Modifier
                     .weight(1f)
                     .aspectRatio(1f)
+                    .clickable(onClick = onAcClick)
                     .drawBehind { drawShieldTile(AppColors.Card, AppColors.Gold) }
                     .padding(horizontal = 8.dp, vertical = 12.dp)
             ) {
                 Text(
                     text = CharacterRules.armorClassTotal(sheet).toString(),
                     color = AppColors.Text,
-                    fontSize = if (isCompact) 26.sp else 30.sp,
+                    fontSize = if (sheet.tempAcBonus != 0) {
+                        if (isCompact) 23.sp else 27.sp
+                    } else {
+                        if (isCompact) 26.sp else 30.sp
+                    },
                     fontWeight = FontWeight.Bold
                 )
-                Spacer(Modifier.height(4.dp))
+                if (sheet.tempAcBonus != 0) {
+                    val modText = CharacterRules.formatModifier(sheet.tempAcBonus)
+                    val badgeText = if (sheet.tempAcNote.isNotBlank()) {
+                        "$modText ${sheet.tempAcNote}"
+                    } else {
+                        "$modText temp."
+                    }
+                    Text(
+                        text = badgeText,
+                        color = if (sheet.tempAcBonus > 0) AppColors.Teal else AppColors.RedAccent,
+                        fontSize = if (isCompact) 9.5.sp else 10.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                Spacer(Modifier.height(3.dp))
                 Text(
                     text = "CLASSE\nARMATURA",
                     color = AppColors.Gold,
@@ -472,6 +670,7 @@ private fun CombatStatsSection(
             }
         }
 
+        // RIGA 2: Iniziativa + Velocità
         Row(
             horizontalArrangement = Arrangement.spacedBy(14.dp),
             modifier = containerModifier
@@ -535,23 +734,132 @@ private fun CombatStatsSection(
             }
         }
 
-        Column(
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+        // RIGA 3: Percezione Passiva + Condizioni (cliccabile)
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
             modifier = containerModifier
         ) {
-            ChamferedWideBar(
-                value = CharacterRules.passivePerception(sheet).toString(),
-                label = "PERCEZIONE\nPASSIVA",
-                strokeColor = AppColors.Teal,
-                isCompact = isCompact
-            )
-            ChamferedWideBar(
-                value = CharacterRules.formatModifier(sheet.proficiency),
-                label = "BONUS\nCOMPETENZA",
-                strokeColor = AppColors.Gold,
-                isCompact = isCompact,
-                onClick = onProfClick
-            )
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
+                modifier = Modifier
+                    .weight(1f)
+                    .height(middleBarHeight)
+                    .drawBehind { drawChamferedBoxTile(AppColors.Card, AppColors.Teal) }
+                    .padding(horizontal = 8.dp, vertical = 6.dp)
+            ) {
+                Text(
+                    text = CharacterRules.passivePerception(sheet).toString(),
+                    color = AppColors.Text,
+                    fontSize = if (isCompact) 21.sp else 24.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = "PERCEZIONE\nPASSIVA",
+                    color = AppColors.Teal,
+                    fontSize = labelFontSize,
+                    fontWeight = FontWeight.Bold,
+                    textAlign = TextAlign.Center,
+                    lineHeight = labelLineHeight,
+                    letterSpacing = 0.5.sp
+                )
+            }
+
+            val activeCount = sheet.conditions.size
+            val condAccent = if (activeCount > 0) AppColors.RedAccent else AppColors.Gold
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
+                modifier = Modifier
+                    .weight(1f)
+                    .height(middleBarHeight)
+                    .clickable(onClick = onConditionsClick)
+                    .drawBehind { drawChamferedBoxTile(AppColors.Card, condAccent) }
+                    .padding(horizontal = 8.dp, vertical = 6.dp)
+            ) {
+                Text(
+                    text = activeCount.toString(),
+                    color = if (activeCount > 0) AppColors.RedAccent else AppColors.Text,
+                    fontSize = if (isCompact) 21.sp else 24.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = "CONDIZIONI",
+                    color = condAccent,
+                    fontSize = labelFontSize,
+                    fontWeight = FontWeight.Bold,
+                    textAlign = TextAlign.Center,
+                    letterSpacing = 0.5.sp
+                )
+            }
+        }
+
+        // RIGA 4: Bonus Competenza (Cerchio) + Ispirazione (Cerchio)
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            modifier = containerModifier
+        ) {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
+                modifier = Modifier
+                    .weight(1f)
+                    .aspectRatio(1f)
+                    .clip(CircleShape)
+                    .clickable(onClick = onProfClick)
+                    .drawBehind { drawCircleTile(AppColors.Card, AppColors.Gold) }
+                    .padding(10.dp)
+            ) {
+                Text(
+                    text = CharacterRules.formatModifier(sheet.proficiency),
+                    color = AppColors.Text,
+                    fontSize = if (isCompact) 24.sp else 28.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = "BONUS\nCOMPETENZA",
+                    color = AppColors.Gold,
+                    fontSize = labelFontSize,
+                    fontWeight = FontWeight.Bold,
+                    textAlign = TextAlign.Center,
+                    lineHeight = labelLineHeight,
+                    letterSpacing = 0.5.sp
+                )
+            }
+
+            val hasInspiration = sheet.inspiration
+            val inspAccent = if (hasInspiration) AppColors.Teal else AppColors.Muted
+            val inspFill = if (hasInspiration) AppColors.CardEquipped else AppColors.Card
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
+                modifier = Modifier
+                    .weight(1f)
+                    .aspectRatio(1f)
+                    .clip(CircleShape)
+                    .clickable(onClick = onInspirationClick)
+                    .drawBehind { drawCircleTile(inspFill, inspAccent) }
+                    .padding(10.dp)
+            ) {
+                Text(
+                    text = if (hasInspiration) "✦" else "✧",
+                    color = if (hasInspiration) AppColors.Teal else AppColors.Muted,
+                    fontSize = if (isCompact) 26.sp else 30.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = "ISPIRAZIONE",
+                    color = inspAccent,
+                    fontSize = labelFontSize,
+                    fontWeight = FontWeight.Bold,
+                    textAlign = TextAlign.Center,
+                    letterSpacing = 0.5.sp
+                )
+            }
         }
     }
 }
@@ -945,7 +1253,122 @@ private fun RestsSection(
     }
 }
 
+// ==================== DIALOGO CONDIZIONI ====================
+
+@Composable
+private fun ConditionsSelectionDialog(
+    activeConditions: List<String>,
+    onDismiss: () -> Unit,
+    onSave: (List<String>) -> Unit
+) {
+    var selectedConditions by remember { mutableStateOf(activeConditions.toSet()) }
+    var inspectCondition by remember { mutableStateOf<ConditionInfo?>(null) }
+
+    FormDialog(
+        title = "Condizioni",
+        onDismiss = onDismiss,
+        onSave = {
+            val ordered = DND_CONDITIONS
+                .map { it.name }
+                .filter { it in selectedConditions }
+            onSave(ordered)
+        }
+    ) {
+        Text(
+            text = "Seleziona le condizioni attive sul personaggio (${selectedConditions.size}):",
+            color = AppColors.Muted,
+            fontSize = 13.sp,
+            modifier = Modifier.padding(bottom = 8.dp)
+        )
+
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            DND_CONDITIONS.forEach { condition ->
+                val isSelected = condition.name in selectedConditions
+
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = if (isSelected) AppColors.CardEquipped else AppColors.CardLight,
+                    border = if (isSelected) BorderStroke(1.dp, AppColors.RedAccent) else null,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable {
+                            selectedConditions = if (isSelected) {
+                                selectedConditions - condition.name
+                            } else {
+                                selectedConditions + condition.name
+                            }
+                        }
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)
+                    ) {
+                        Checkbox(
+                            checked = isSelected,
+                            onCheckedChange = { checked ->
+                                selectedConditions = if (checked) {
+                                    selectedConditions + condition.name
+                                } else {
+                                    selectedConditions - condition.name
+                                }
+                            },
+                            colors = CheckboxDefaults.colors(
+                                checkedColor = AppColors.RedAccent,
+                                uncheckedColor = AppColors.Muted,
+                                checkmarkColor = AppColors.Bg
+                            )
+                        )
+
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = condition.name,
+                                color = if (isSelected) AppColors.RedAccent else AppColors.Text,
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = "Mostra tutto",
+                                color = AppColors.Teal,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier
+                                    .clickable { inspectCondition = condition }
+                                    .padding(top = 2.dp, bottom = 2.dp)
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    inspectCondition?.let { cond ->
+        DetailsOverlayDialog(
+            title = cond.name,
+            subtitle = if (cond.name in selectedConditions) "Condizione attiva" else "Condizione · D&D 5e 2014",
+            metadata = emptyList(),
+            description = cond.effect,
+            onDismiss = { inspectCondition = null }
+        )
+    }
+}
+
 // ==================== HELPER ====================
+
+private fun DrawScope.drawCircleTile(fillColor: Color, strokeColor: Color) {
+    val radius = size.minDimension / 2f
+    drawCircle(color = fillColor, radius = radius)
+    drawCircle(
+        color = strokeColor,
+        radius = radius - 1.dp.toPx(),
+        style = Stroke(width = 2.dp.toPx())
+    )
+    drawCircle(
+        color = strokeColor.copy(alpha = 0.35f),
+        radius = radius - 4.5.dp.toPx(),
+        style = Stroke(width = 1.dp.toPx())
+    )
+}
 
 private fun skillsForAbilitySorted(abilityKey: String): List<Int> {
     val collator = Collator.getInstance(Locale.ITALIAN)
@@ -955,48 +1378,14 @@ private fun skillsForAbilitySorted(abilityKey: String): List<Int> {
 }
 
 @Composable
-private fun ChamferedWideBar(
-    value: String,
-    label: String,
-    strokeColor: Color,
-    isCompact: Boolean,
-    onClick: (() -> Unit)? = null
-) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(58.dp)
-            .let { if (onClick != null) it.clickable(onClick = onClick) else it }
-            .drawBehind { drawChamferedBoxTile(AppColors.Card, strokeColor) }
-            .padding(horizontal = if (isCompact) 16.dp else 20.dp)
-    ) {
-        Text(
-            text = value,
-            color = AppColors.Text,
-            fontSize = if (isCompact) 20.sp else 22.sp,
-            fontWeight = FontWeight.Bold,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.width(if (isCompact) 44.dp else 48.dp)
-        )
-        Spacer(Modifier.width(12.dp))
-        Text(
-            text = label,
-            color = strokeColor,
-            fontSize = if (isCompact) 9.5.sp else 10.5.sp,
-            fontWeight = FontWeight.Bold,
-            lineHeight = if (isCompact) 12.sp else 13.sp,
-            letterSpacing = 0.6.sp
-        )
-    }
-}
-
-@Composable
 private fun HpDamageOrHealDialog(
     hpCurrent: Int,
     hpMax: Int,
+    tempHp: Int,
     onDismiss: () -> Unit,
-    onApplyDelta: (Int) -> Unit
+    onApplyDamage: (Int) -> Unit,
+    onApplyHeal: (Int) -> Unit,
+    onSetTempHp: (Int) -> Unit
 ) {
     var amountText by remember { mutableStateOf("1") }
 
@@ -1005,45 +1394,212 @@ private fun HpDamageOrHealDialog(
         containerColor = AppColors.Card,
         title = {
             Text(
-                text = "Danni o Guarigione",
+                text = "Punti Ferita",
                 color = AppColors.Text,
                 fontWeight = FontWeight.Bold
             )
         },
         text = {
-            Column {
-                Text(
-                    text = "Attuali: $hpCurrent / $hpMax",
-                    color = AppColors.Muted,
-                    fontSize = 13.sp,
-                    modifier = Modifier.padding(bottom = 8.dp)
-                )
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        text = "Attuali: $hpCurrent / $hpMax",
+                        color = AppColors.Muted,
+                        fontSize = 13.sp
+                    )
+                    Text(
+                        text = "Temporanei: $tempHp",
+                        color = if (tempHp > 0) AppColors.Teal else AppColors.Muted,
+                        fontSize = 13.sp,
+                        fontWeight = if (tempHp > 0) FontWeight.Bold else FontWeight.Normal
+                    )
+                }
+
                 AppTextField(
                     label = "Quantità",
                     value = amountText,
                     onValueChange = { amountText = it },
                     isNumber = true
                 )
+
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    SmallActionButton(
+                        label = "DANNI (−)",
+                        color = AppColors.RedAccent,
+                        onClick = {
+                            val amount = maxOf(0, amountText.trim().toIntOrNull() ?: 0)
+                            onApplyDamage(amount)
+                        },
+                        modifier = Modifier.weight(1f),
+                        height = 42.dp
+                    )
+                    SmallActionButton(
+                        label = "GUARISCI (+)",
+                        color = AppColors.Teal,
+                        onClick = {
+                            val amount = maxOf(0, amountText.trim().toIntOrNull() ?: 0)
+                            onApplyHeal(amount)
+                        },
+                        modifier = Modifier.weight(1f),
+                        height = 42.dp
+                    )
+                }
+
+                SmallActionButton(
+                    label = "IMPOSTA PF TEMPORANEI",
+                    color = AppColors.Gold,
+                    onClick = {
+                        val amount = maxOf(0, amountText.trim().toIntOrNull() ?: 0)
+                        onSetTempHp(amount)
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    height = 42.dp
+                )
+
+                if (tempHp > 0) {
+                    SmallActionButton(
+                        label = "AZZERA PF TEMPORANEI",
+                        color = AppColors.Muted,
+                        onClick = { onSetTempHp(0) },
+                        modifier = Modifier.fillMaxWidth(),
+                        height = 38.dp
+                    )
+                }
             }
         },
         confirmButton = {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                TextButton(onClick = onDismiss) {
-                    Text("ANNULLA", color = AppColors.Muted)
-                }
-                TextButton(onClick = {
-                    val amount = maxOf(0, amountText.trim().toIntOrNull() ?: 0)
-                    onApplyDelta(-amount)
-                }) {
-                    Text("DANNI (−)", color = AppColors.Gold, fontWeight = FontWeight.Bold)
-                }
-                TextButton(onClick = {
-                    val amount = maxOf(0, amountText.trim().toIntOrNull() ?: 0)
-                    onApplyDelta(amount)
-                }) {
-                    Text("GUARISCI (+)", color = AppColors.Teal, fontWeight = FontWeight.Bold)
-                }
+            TextButton(onClick = onDismiss) {
+                Text("CHIUDI", color = AppColors.Muted)
             }
         }
     )
+}
+
+@Composable
+private fun TempAcDialog(
+    baseAc: Int,
+    currentBonus: Int,
+    currentNote: String,
+    onDismiss: () -> Unit,
+    onSave: (Int, String) -> Unit
+) {
+    var bonus by remember { mutableIntStateOf(currentBonus) }
+    var note by remember { mutableStateOf(currentNote) }
+
+    FormDialog(
+        title = "Modifica temporanea CA",
+        onDismiss = onDismiss,
+        onSave = { onSave(bonus.coerceIn(-20, 30), note.trim()) }
+    ) {
+        Text(
+            text = "CA base: $baseAc  ·  CA totale: ${baseAc + bonus}",
+            color = AppColors.Text,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.padding(bottom = 8.dp)
+        )
+
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(AppColors.CardLight, RoundedCornerShape(12.dp))
+                .padding(horizontal = 12.dp, vertical = 10.dp)
+        ) {
+            Text(
+                text = "Modificatore temporaneo",
+                color = AppColors.Text,
+                fontSize = 13.sp,
+                modifier = Modifier.weight(1f)
+            )
+            StepIconButton("−", AppColors.Muted, size = 34.dp, onClick = {
+                if (bonus > -20) bonus--
+            })
+            Text(
+                text = CharacterRules.formatModifier(bonus),
+                color = when {
+                    bonus > 0 -> AppColors.Teal
+                    bonus < 0 -> AppColors.RedAccent
+                    else -> AppColors.Text
+                },
+                fontSize = 17.sp,
+                fontWeight = FontWeight.Bold,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.width(52.dp)
+            )
+            StepIconButton("+", AppColors.Gold, size = 34.dp, onClick = {
+                if (bonus < 30) bonus++
+            })
+        }
+
+        Spacer(Modifier.height(10.dp))
+        Text(
+            text = "EFFETTI RAPIDI",
+            color = AppColors.Gold,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.padding(bottom = 6.dp)
+        )
+
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp)
+        ) {
+            SmallActionButton(
+                label = "+2 Scudo della fede",
+                color = AppColors.Teal,
+                onClick = {
+                    bonus = 2
+                    note = "Scudo della fede"
+                },
+                modifier = Modifier.weight(1f),
+                height = 38.dp
+            )
+            SmallActionButton(
+                label = "+5 Scudo",
+                color = AppColors.Teal,
+                onClick = {
+                    bonus = 5
+                    note = "Scudo"
+                },
+                modifier = Modifier.weight(1f),
+                height = 38.dp
+            )
+        }
+
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp)
+        ) {
+            SmallActionButton(
+                label = "+2 Mezza copertura",
+                color = AppColors.Gold,
+                onClick = {
+                    bonus = 2
+                    note = "Mezza copertura"
+                },
+                modifier = Modifier.weight(1f),
+                height = 38.dp
+            )
+            SmallActionButton(
+                label = "Azzera (0)",
+                color = AppColors.Muted,
+                onClick = {
+                    bonus = 0
+                    note = ""
+                },
+                modifier = Modifier.weight(1f),
+                height = 38.dp
+            )
+        }
+
+        AppTextField(
+            label = "Nota (facoltativa, es. Scudo della fede)",
+            value = note,
+            onValueChange = { note = it }
+        )
+    }
 }
