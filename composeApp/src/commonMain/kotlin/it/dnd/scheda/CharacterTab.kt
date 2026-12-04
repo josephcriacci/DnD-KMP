@@ -400,7 +400,7 @@ fun CharacterTabContent(
                     label = DnDConstants.ABILITY_NAMES[idx],
                     value = tempStats[key] ?: 10,
                     onValueChange = { v ->
-                        tempStats = tempStats.toMutableMap().apply { put(key, v.coerceIn(1, 30)) }
+                        tempStats = tempStats.toMutableMap().apply { put(key, v.coerceIn(1, 50)) }
                     }
                 )
             }
@@ -1449,7 +1449,7 @@ private fun HpDamageOrHealDialog(
                 }
 
                 SmallActionButton(
-                    label = "IMPOSTA PF TEMPORANEI",
+                    label = "AGGIUNGI COME PF TEMPORANEI",
                     color = AppColors.Gold,
                     onClick = {
                         val amount = maxOf(0, amountText.trim().toIntOrNull() ?: 0)
@@ -1558,12 +1558,13 @@ private fun TempAcDialog(
                 modifier = Modifier.weight(1f),
                 height = 38.dp
             )
+            
             SmallActionButton(
-                label = "+5 Scudo",
+                label = "+2 Mezza copertura",
                 color = AppColors.Teal,
                 onClick = {
-                    bonus = 5
-                    note = "Scudo"
+                    bonus = 2
+                    note = "Mezza copertura"
                 },
                 modifier = Modifier.weight(1f),
                 height = 38.dp
@@ -1575,11 +1576,11 @@ private fun TempAcDialog(
             modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp)
         ) {
             SmallActionButton(
-                label = "+2 Mezza copertura",
+                label = "+5 Scudo",
                 color = AppColors.Gold,
                 onClick = {
-                    bonus = 2
-                    note = "Mezza copertura"
+                    bonus = 5
+                    note = "Scudo"
                 },
                 modifier = Modifier.weight(1f),
                 height = 38.dp

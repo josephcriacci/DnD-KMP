@@ -19,8 +19,8 @@ import java.util.UUID
 import kotlin.math.floor
 
 object DnDConstants {
-    val HIT_DIE_SIZES = listOf(6, 8, 10, 12)
-    val HIT_DIE_LABELS = listOf("d6", "d8", "d10", "d12")
+    val HIT_DIE_SIZES = listOf(6, 8, 10, 12, 20)
+    val HIT_DIE_LABELS = listOf("d6", "d8", "d10", "d12", "d20")
     val CASTING_ABILITY_LABELS = listOf("Intelligenza", "Saggezza", "Carisma")
     val CASTING_ABILITY_KEYS = listOf("int", "sag", "car")
 

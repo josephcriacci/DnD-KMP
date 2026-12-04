@@ -169,7 +169,7 @@ private fun CharacterHeaderSection(
 ) {
     Column(modifier = Modifier.fillMaxWidth()) {
         Text(
-            text = "AVVENTURE • 5E 2014",
+            text = "ADVENTURE • 5E 2014",
             color = AppColors.Teal,
             fontSize = 11.sp,
             fontWeight = FontWeight.Bold,

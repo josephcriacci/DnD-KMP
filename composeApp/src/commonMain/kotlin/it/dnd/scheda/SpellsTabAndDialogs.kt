@@ -616,7 +616,7 @@ fun EditCharacterProfileDialog(
     var swimSpeed by remember { mutableIntStateOf(sheet.swimSpeed) }
     var flySpeed by remember { mutableIntStateOf(sheet.flySpeed) }
     var hitDieIdx by remember {
-        mutableIntStateOf(DnDConstants.HIT_DIE_SIZES.indexOf(sheet.hitDie).coerceAtLeast(1))
+        mutableIntStateOf(DnDConstants.HIT_DIE_SIZES.indexOf(sheet.hitDie).coerceAtLeast(0))
     }
     var portraitUri by remember { mutableStateOf(sheet.portraitUri) }
 
