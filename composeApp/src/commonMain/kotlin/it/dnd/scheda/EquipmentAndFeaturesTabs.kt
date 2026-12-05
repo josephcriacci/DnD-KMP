@@ -172,7 +172,7 @@ fun EquipmentTabContent(
                         )
                     }
 
-                    SectionCard(title = "ARMATURE E SCUDI", icon = "⬡", accent = AppColors.Gold) {
+                    SectionCard(title = "ARMATURE E SCUDI", icon = "⛨", accent = AppColors.Gold) {
                         if (sortedDefense.isNotEmpty()) {
                             Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(bottom = 10.dp)) {
                                 sortedDefense.forEach { idx ->
@@ -375,7 +375,7 @@ private fun EquipmentCardRow(
                     modifier = Modifier.size(34.dp)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
-                        Text("🛡", fontSize = 15.sp)
+                        Text("✓", fontSize = 15.sp)
                     }
                 }
                 Spacer(Modifier.width(4.dp))

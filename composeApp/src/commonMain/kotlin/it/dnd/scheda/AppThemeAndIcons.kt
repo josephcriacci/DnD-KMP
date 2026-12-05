@@ -156,9 +156,23 @@ fun NavIconCanvas(page: Int, color: Color, selected: Boolean, modifier: Modifier
                 drawPath(shield, color = if (selected) AppColors.CardLight else AppColors.Card, style = Fill)
                 drawPath(shield, color = color, style = stroke)
             }
-            2 -> { // Capacità (Punto esclamativo)
-                drawLine(color, Offset(w * 0.50f, h * 0.18f), Offset(w * 0.50f, h * 0.62f), 2.dp.toPx(), StrokeCap.Round)
-                drawCircle(color = color, radius = 2.dp.toPx(), center = Offset(w * 0.50f, h * 0.80f), style = Fill)
+            2 -> { // Capacità (Albero dei talenti)
+                val stroke = 2.dp.toPx()
+                val nodeRadius = 3.dp.toPx()
+                val rootCenter = Offset(w * 0.50f, h * 0.78f)
+                val leftCenter = Offset(w * 0.25f, h * 0.26f)
+                val rightCenter = Offset(w * 0.75f, h * 0.26f)
+                val fork = Offset(w * 0.50f, h * 0.52f)
+
+                // Rami di collegamento
+                drawLine(color, Offset(w * 0.50f, h * 0.67f), fork, stroke, StrokeCap.Round)
+                drawLine(color, fork, Offset(w * 0.31f, h * 0.34f), stroke, StrokeCap.Round)
+                drawLine(color, fork, Offset(w * 0.69f, h * 0.34f), stroke, StrokeCap.Round)
+
+                // Nodi
+                drawCircle(color, radius = nodeRadius, center = rootCenter, style = Stroke(width = stroke))
+                drawCircle(color, radius = nodeRadius, center = leftCenter, style = Stroke(width = stroke))
+                drawCircle(color, radius = nodeRadius, center = rightCenter, style = Stroke(width = stroke))
             }
             3 -> { // Incantesimi (Libro aperto)
                 val book = Path().apply {
