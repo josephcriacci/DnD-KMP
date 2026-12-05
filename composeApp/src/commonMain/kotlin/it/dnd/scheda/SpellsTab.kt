@@ -1,0 +1,670 @@
+package it.dnd.scheda
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CheckboxDefaults
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import java.util.UUID
+
+// ==================== TAB INCANTESIMI ====================
+
+@Composable
+fun SpellsTabContent(
+    sheet: CharacterSheet,
+    onUpdateSheet: (CharacterSheet) -> Unit
+) {
+    if (!sheet.isSpellcaster) {
+        NotASpellcasterCard()
+        return
+    }
+
+    var editingSpell by remember { mutableStateOf<Pair<Int, SpellItem>?>(null) }
+    var inspectSpell by remember { mutableStateOf<SpellItem?>(null) }
+    var showEditSlotsDialog by remember { mutableStateOf(false) }
+
+    val sortedIndicesByLevel = remember(sheet.spells) {
+        (0..9).associateWith { lvl ->
+            val levelIndices = sheet.spells.indices.filter { sheet.spells[it].level == lvl }
+            CharacterRules.sortByItalianName(levelIndices.map { sheet.spells[it].name })
+                .map { levelIndices[it] }
+        }.filterValues { it.isNotEmpty() }
+    }
+
+    AdaptiveMasonryColumns(
+        maxDesktopColumns = 2,
+        blocks = listOf(
+            // COLONNA 1: Statistiche Incantesimi + Slot Incantesimo
+            {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    SpellStatsCard(sheet = sheet)
+                    SpellSlotsCard(
+                        slots = sheet.slots,
+                        onEditSlots = { showEditSlotsDialog = true },
+                        onUpdateSlot = { level, updatedSlot ->
+                            val next = sheet.slots.toMutableMap().apply { put(level.toString(), updatedSlot) }
+                            onUpdateSheet(sheet.copy(slots = next))
+                        }
+                    )
+                }
+            },
+            // COLONNA 2: Incantesimi Conosciuti (Grimorio)
+            {
+                SpellbookCard(
+                    sheet = sheet,
+                    sortedIndicesByLevel = sortedIndicesByLevel,
+                    onUpdateSheet = onUpdateSheet,
+                    onAddSpell = { editingSpell = -1 to SpellItem() },
+                    onEditSpell = { idx, spell -> editingSpell = idx to spell },
+                    onDeleteSpell = { idx ->
+                        val copy = sheet.spells.toMutableList().apply { removeAt(idx) }
+                        onUpdateSheet(sheet.copy(spells = copy))
+                    },
+                    onInspectSpell = { inspectSpell = it }
+                )
+            }
+        )
+    )
+
+    if (showEditSlotsDialog) {
+        EditSpellSlotsDialog(
+            currentSlots = sheet.slots,
+            onDismiss = { showEditSlotsDialog = false },
+            onSave = { nextSlots ->
+                onUpdateSheet(sheet.copy(slots = nextSlots))
+                showEditSlotsDialog = false
+            }
+        )
+    }
+
+    editingSpell?.let { (index, spell) ->
+        SpellFormDialog(
+            initialSpell = spell,
+            isNew = index < 0,
+            onDismiss = { editingSpell = null },
+            onSave = { saved ->
+                val list = sheet.spells.toMutableList()
+                if (index < 0) list.add(saved) else list[index] = saved
+                onUpdateSheet(sheet.copy(spells = list))
+                editingSpell = null
+            }
+        )
+    }
+
+    inspectSpell?.let { spell ->
+        SpellDetailsDialog(spell = spell, onDismiss = { inspectSpell = null })
+    }
+}
+
+// ==================== SEZIONI PRINCIPALI ====================
+
+@Composable
+private fun NotASpellcasterCard() {
+    SectionCard(title = "INCANTESIMI", icon = "✧", accent = AppColors.Teal) {
+        Text(
+            text = "Questo personaggio non è impostato come incantatore.\nAttiva \"Incantatore di incantesimi\" da Modifica personaggio per gestire slot, trucchetti e grimorio.",
+            color = AppColors.Muted,
+            fontSize = 14.sp,
+            lineHeight = 20.sp
+        )
+    }
+}
+
+@Composable
+private fun SpellStatsCard(sheet: CharacterSheet) {
+    val abilityKey = sheet.castingAbility.ifBlank { "int" }
+    val abilityMod = CharacterRules.modifier(sheet.stats[abilityKey] ?: 10)
+    val spellDc = 8 + sheet.proficiency + abilityMod
+    val spellAtk = sheet.proficiency + abilityMod
+
+    SectionCard(title = "STATISTICHE INCANTESIMI", icon = "✧", accent = AppColors.Teal) {
+        Text(
+            text = "Caratteristica: ${CharacterRules.abilityName(abilityKey)}\n" +
+                "Tiro per colpire: ${CharacterRules.formatModifier(spellAtk)}\n" +
+                "CD: $spellDc",
+            color = AppColors.Text,
+            fontSize = 14.sp,
+            lineHeight = 22.sp
+        )
+    }
+}
+
+@Composable
+private fun SpellSlotsCard(
+    slots: Map<String, SpellSlot>,
+    onEditSlots: () -> Unit,
+    onUpdateSlot: (level: Int, updated: SpellSlot) -> Unit
+) {
+    SectionCard(
+        title = "SLOT INCANTESIMO",
+        icon = "✧",
+        accent = AppColors.Gold,
+        actionLabel = "MODIFICA",
+        actionColor = AppColors.Gold,
+        onAction = onEditSlots
+    ) {
+        Text(
+            text = "Tocca − per usare uno slot e + per ripristinarlo.",
+            color = AppColors.Muted,
+            fontSize = 12.sp,
+            modifier = Modifier.padding(bottom = 8.dp)
+        )
+
+        for (row in 0 until 3) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier.fillMaxWidth().padding(bottom = if (row < 2) 8.dp else 0.dp)
+            ) {
+                for (col in 0 until 3) {
+                    val lvl = row * 3 + col + 1
+                    val slot = slots[lvl.toString()] ?: SpellSlot()
+                    SpellSlotCell(
+                        level = lvl,
+                        slot = slot,
+                        onUpdate = { onUpdateSlot(lvl, it) },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SpellSlotCell(
+    level: Int,
+    slot: SpellSlot,
+    onUpdate: (SpellSlot) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val max = maxOf(0, slot.max)
+    val used = slot.used.coerceIn(0, max)
+    val remaining = max - used
+
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = modifier
+            .background(AppColors.CardLight, RoundedCornerShape(12.dp))
+            .padding(horizontal = 4.dp, vertical = 6.dp)
+    ) {
+        Text(
+            text = remaining.toString(),
+            color = AppColors.Teal,
+            fontSize = 23.sp,
+            fontWeight = FontWeight.Bold
+        )
+        Text(
+            text = "${level}° livello",
+            color = AppColors.Muted,
+            fontSize = 10.sp,
+            modifier = Modifier.padding(bottom = 4.dp)
+        )
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(3.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            SlotStepButton(
+                symbol = "−",
+                color = AppColors.Muted,
+                onClick = { if (max > 0 && used < max) onUpdate(SpellSlot(max = max, used = used + 1)) },
+                modifier = Modifier.weight(1f)
+            )
+            SlotStepButton(
+                symbol = "+",
+                color = AppColors.Teal,
+                onClick = { if (max > 0 && used > 0) onUpdate(SpellSlot(max = max, used = used - 1)) },
+                modifier = Modifier.weight(1f)
+            )
+        }
+    }
+}
+
+@Composable
+private fun SlotStepButton(
+    symbol: String,
+    color: Color,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(8.dp),
+        color = AppColors.Card,
+        modifier = modifier.height(28.dp)
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Text(symbol, color = color, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+        }
+    }
+}
+
+@Composable
+private fun SpellbookCard(
+    sheet: CharacterSheet,
+    sortedIndicesByLevel: Map<Int, List<Int>>,
+    onUpdateSheet: (CharacterSheet) -> Unit,
+    onAddSpell: () -> Unit,
+    onEditSpell: (Int, SpellItem) -> Unit,
+    onDeleteSpell: (Int) -> Unit,
+    onInspectSpell: (SpellItem) -> Unit
+) {
+    var expandedLevels by remember { mutableStateOf(setOf<Int>()) }
+    var isEditingPrepared by remember { mutableStateOf(false) }
+    var tempCantripLimit by remember { mutableIntStateOf(sheet.cantripLimit.coerceIn(0, 99)) }
+    var tempPreparedLimit by remember { mutableIntStateOf(sheet.preparedSpellLimit.coerceIn(0, 99)) }
+    var tempSelectedIndices by remember { mutableStateOf(setOf<Int>()) }
+
+    val currentCantripsCount = if (isEditingPrepared) {
+        tempSelectedIndices.count { idx -> sheet.spells.getOrNull(idx)?.level == 0 }
+    } else {
+        sheet.spells.count { it.level == 0 && it.cantripKnown }
+    }
+    val currentPreparedCount = if (isEditingPrepared) {
+        tempSelectedIndices.count { idx -> (sheet.spells.getOrNull(idx)?.level ?: 0) > 0 }
+    } else {
+        sheet.spells.count { it.level > 0 && it.prepared }
+    }
+
+    val displayCantripLimit = if (isEditingPrepared) tempCantripLimit else sheet.cantripLimit
+    val displayPreparedLimit = if (isEditingPrepared) tempPreparedLimit else sheet.preparedSpellLimit
+
+    SectionCard(
+        title = "INCANTESIMI CONOSCIUTI",
+        icon = "✧",
+        accent = AppColors.Teal,
+        actionLabel = if (isEditingPrepared) "SALVA" else "MODIFICA",
+        actionColor = if (isEditingPrepared) AppColors.Gold else AppColors.Teal,
+        onAction = {
+            if (!isEditingPrepared) {
+                tempCantripLimit = sheet.cantripLimit.coerceIn(0, 99)
+                tempPreparedLimit = sheet.preparedSpellLimit.coerceIn(0, 99)
+                tempSelectedIndices = sheet.spells.indices.filter { idx ->
+                    val sp = sheet.spells[idx]
+                    if (sp.level == 0) sp.cantripKnown else sp.prepared
+                }.toSet()
+                isEditingPrepared = true
+            } else if (currentCantripsCount <= tempCantripLimit && currentPreparedCount <= tempPreparedLimit) {
+                val updatedSpells = sheet.spells.mapIndexed { idx, sp ->
+                    val sel = idx in tempSelectedIndices
+                    if (sp.level == 0) sp.copy(cantripKnown = sel, prepared = false)
+                    else sp.copy(prepared = sel, cantripKnown = false)
+                }
+                onUpdateSheet(
+                    sheet.copy(
+                        cantripLimit = tempCantripLimit,
+                        preparedSpellLimit = tempPreparedLimit,
+                        spells = updatedSpells
+                    )
+                )
+                isEditingPrepared = false
+            }
+        }
+    ) {
+        Text(
+            text = "Trucchetti: $currentCantripsCount / $displayCantripLimit  ·  Incantesimi preparati: $currentPreparedCount / $displayPreparedLimit",
+            color = AppColors.Text,
+            fontSize = 14.sp,
+            modifier = Modifier.padding(bottom = 10.dp)
+        )
+
+        if (isEditingPrepared) {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 12.dp)
+                    .background(AppColors.CardLight, RoundedCornerShape(12.dp))
+                    .padding(horizontal = 12.dp, vertical = 10.dp)
+            ) {
+                LimitStepperRow(
+                    label = "Max Trucchetti",
+                    value = tempCantripLimit,
+                    accent = AppColors.Teal,
+                    onValueChange = { tempCantripLimit = it }
+                )
+                LimitStepperRow(
+                    label = "Max Incantesimi preparati",
+                    value = tempPreparedLimit,
+                    accent = AppColors.Gold,
+                    onValueChange = { tempPreparedLimit = it }
+                )
+            }
+        }
+
+        if (sheet.spells.isEmpty()) {
+            Text(
+                text = "Nessun incantesimo aggiunto.",
+                color = AppColors.Muted,
+                fontSize = 13.sp,
+                modifier = Modifier.padding(bottom = 8.dp)
+            )
+        } else {
+            sortedIndicesByLevel.forEach { (lvl, sortedIndices) ->
+                val isExpanded = lvl in expandedLevels
+                val levelLabel = DnDConstants.SPELL_LEVEL_LABELS[lvl].uppercase()
+                val headerText = "${if (isExpanded) "▾  " else "▸  "}$levelLabel (${sortedIndices.size})"
+
+                Column(modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(44.dp)
+                            .background(AppColors.CardLight, RoundedCornerShape(10.dp))
+                            .clickable {
+                                expandedLevels = if (isExpanded) expandedLevels - lvl else expandedLevels + lvl
+                            }
+                            .padding(horizontal = 10.dp)
+                    ) {
+                        Text(
+                            text = headerText,
+                            color = AppColors.Gold,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+
+                    if (isExpanded) {
+                        Column(
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.padding(top = 6.dp)
+                        ) {
+                            sortedIndices.forEach { idx ->
+                                val spell = sheet.spells[idx]
+                                val isCantrip = spell.level == 0
+                                val isSelected = if (isEditingPrepared) {
+                                    idx in tempSelectedIndices
+                                } else {
+                                    if (isCantrip) spell.cantripKnown else spell.prepared
+                                }
+
+                                SpellCardItem(
+                                    spell = spell,
+                                    isSelected = isSelected,
+                                    isEditingPrepared = isEditingPrepared,
+                                    onToggleChecked = { checked ->
+                                        val currentCount = if (isCantrip) currentCantripsCount else currentPreparedCount
+                                        val maxAllowed = if (isCantrip) tempCantripLimit else tempPreparedLimit
+                                        if (!checked) {
+                                            tempSelectedIndices = tempSelectedIndices - idx
+                                        } else if (currentCount < maxAllowed) {
+                                            tempSelectedIndices = tempSelectedIndices + idx
+                                        }
+                                    },
+                                    onEdit = { onEditSpell(idx, spell) },
+                                    onDelete = { onDeleteSpell(idx) },
+                                    onInspect = { onInspectSpell(spell) }
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        if (!isEditingPrepared) {
+            Spacer(Modifier.height(4.dp))
+            SmallActionButton(
+                label = "+ AGGIUNGI INCANTESIMO",
+                color = AppColors.Teal,
+                onClick = onAddSpell,
+                modifier = Modifier.fillMaxWidth(),
+                height = 48.dp
+            )
+        }
+    }
+}
+
+@Composable
+private fun LimitStepperRow(
+    label: String,
+    value: Int,
+    accent: Color,
+    onValueChange: (Int) -> Unit
+) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(label, color = AppColors.Text, fontSize = 13.sp, modifier = Modifier.weight(1f))
+        StepIconButton("−", AppColors.Muted, size = 34.dp, onClick = {
+            if (value > 0) onValueChange(value - 1)
+        })
+        Text(
+            text = value.toString(),
+            color = accent,
+            fontSize = 16.sp,
+            fontWeight = FontWeight.Bold,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.width(44.dp)
+        )
+        StepIconButton("+", accent, size = 34.dp, onClick = {
+            if (value < 99) onValueChange(value + 1)
+        })
+    }
+}
+
+@Composable
+private fun SpellCardItem(
+    spell: SpellItem,
+    isSelected: Boolean,
+    isEditingPrepared: Boolean,
+    onToggleChecked: (Boolean) -> Unit,
+    onEdit: () -> Unit,
+    onDelete: () -> Unit,
+    onInspect: () -> Unit
+) {
+    val isCantrip = spell.level == 0
+    val highlighted = !isEditingPrepared && isSelected
+
+    Surface(
+        shape = RoundedCornerShape(14.dp),
+        color = if (highlighted) AppColors.CardEquipped else AppColors.CardLight,
+        border = if (highlighted) BorderStroke(1.dp, AppColors.Teal) else null,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (isEditingPrepared) {
+                    Checkbox(
+                        checked = isSelected,
+                        onCheckedChange = onToggleChecked,
+                        colors = CheckboxDefaults.colors(
+                            checkedColor = AppColors.Teal,
+                            uncheckedColor = AppColors.Muted,
+                            checkmarkColor = AppColors.Bg
+                        )
+                    )
+                }
+
+                Text(
+                    text = spell.name,
+                    color = if (highlighted) AppColors.Teal else AppColors.Text,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.weight(1f)
+                )
+
+                if (spell.concentration) {
+                    SpellTagBadge("C", AppColors.Gold)
+                    Spacer(Modifier.width(6.dp))
+                }
+                if (spell.ritual) {
+                    SpellTagBadge("R", AppColors.Teal)
+                    Spacer(Modifier.width(6.dp))
+                }
+
+                if (!isEditingPrepared) {
+                    ItemOptionsMenu(onEdit = onEdit, onDelete = onDelete)
+                }
+            }
+
+            if (spell.school.isNotBlank()) {
+                Text(
+                    text = spell.school,
+                    color = AppColors.Muted,
+                    fontSize = 12.sp,
+                    modifier = Modifier.padding(top = 2.dp)
+                )
+            }
+
+            if (highlighted) {
+                Text(
+                    text = if (isCantrip) "★ CONOSCIUTO" else "★ PREPARATO",
+                    color = AppColors.Teal,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(top = 4.dp)
+                )
+            }
+
+            if (spell.description.isNotBlank()) {
+                Text(
+                    text = "Mostra tutto",
+                    color = AppColors.Teal,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier
+                        .clickable(onClick = onInspect)
+                        .padding(top = 6.dp)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SpellTagBadge(letter: String, accent: Color) {
+    Surface(
+        shape = RoundedCornerShape(6.dp),
+        color = accent.copy(alpha = 0.16f),
+        border = BorderStroke(1.dp, accent),
+        modifier = Modifier.size(24.dp)
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Text(
+                text = letter,
+                color = accent,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold
+            )
+        }
+    }
+}
+
+// ==================== DIALOGHI INCANTESIMI ====================
+
+@Composable
+private fun EditSpellSlotsDialog(
+    currentSlots: Map<String, SpellSlot>,
+    onDismiss: () -> Unit,
+    onSave: (Map<String, SpellSlot>) -> Unit
+) {
+    var tempMaxSlots by remember {
+        mutableStateOf((1..9).associateWith { currentSlots[it.toString()]?.max ?: 0 })
+    }
+
+    FormDialog(
+        title = "Slot incantesimo",
+        onDismiss = onDismiss,
+        onSave = {
+            val nextSlots = (1..9).associate { lvl ->
+                val newMax = maxOf(0, tempMaxSlots[lvl] ?: 0)
+                val oldUsed = currentSlots[lvl.toString()]?.used ?: 0
+                lvl.toString() to SpellSlot(max = newMax, used = oldUsed.coerceIn(0, newMax))
+            }
+            onSave(nextSlots)
+        }
+    ) {
+        for (lvl in 1..9) {
+            AppIntField(
+                label = "Slot di livello $lvl",
+                value = tempMaxSlots[lvl] ?: 0,
+                onValueChange = { v ->
+                    tempMaxSlots = tempMaxSlots.toMutableMap().apply { put(lvl, v.coerceIn(0, 99)) }
+                }
+            )
+        }
+    }
+}
+
+@Composable
+private fun SpellFormDialog(
+    initialSpell: SpellItem,
+    isNew: Boolean,
+    onDismiss: () -> Unit,
+    onSave: (SpellItem) -> Unit
+) {
+    var name by remember { mutableStateOf(initialSpell.name) }
+    var levelIdx by remember { mutableIntStateOf(initialSpell.level.coerceIn(0, 9)) }
+    var schoolIdx by remember {
+        mutableIntStateOf(DnDConstants.SPELL_SCHOOLS.indexOf(initialSpell.school).coerceAtLeast(0))
+    }
+    var concentration by remember { mutableStateOf(initialSpell.concentration) }
+    var ritual by remember { mutableStateOf(initialSpell.ritual) }
+    var description by remember { mutableStateOf(initialSpell.description) }
+
+    val wasSelected = if (initialSpell.level == 0) initialSpell.cantripKnown else initialSpell.prepared
+
+    FormDialog(
+        title = if (isNew) "Nuovo incantesimo" else "Modifica incantesimo",
+        onDismiss = onDismiss,
+        onSave = {
+            onSave(
+                initialSpell.copy(
+                    id = initialSpell.id.ifBlank { UUID.randomUUID().toString() },
+                    name = name.trim().ifBlank { "Incantesimo" },
+                    level = levelIdx,
+                    school = DnDConstants.SPELL_SCHOOLS[schoolIdx],
+                    concentration = concentration,
+                    ritual = ritual,
+                    cantripKnown = levelIdx == 0 && wasSelected,
+                    prepared = levelIdx > 0 && wasSelected,
+                    description = description.trim()
+                )
+            )
+        }
+    ) {
+        AppTextField("Nome", name, { name = it })
+        DropdownSelector("Livello", DnDConstants.SPELL_LEVEL_LABELS, levelIdx, { levelIdx = it })
+        DropdownSelector("Scuola di magia", DnDConstants.SPELL_SCHOOLS, schoolIdx, { schoolIdx = it })
+        AppCheckRow("Richiede concentrazione", concentration, { concentration = it })
+        AppCheckRow("Lanciabile come rituale", ritual, { ritual = it })
+        AppTextField("Descrizione", description, { description = it }, singleLine = false, minLines = 3)
+    }
+}
+
+@Composable
+private fun SpellDetailsDialog(
+    spell: SpellItem,
+    onDismiss: () -> Unit
+) {
+    val lvlLabel = DnDConstants.SPELL_LEVEL_LABELS.getOrElse(spell.level) { "Trucchetto" }
+    val meta = buildList {
+        if (spell.concentration) add("Concentrazione" to "Sì")
+        if (spell.level == 0 && spell.cantripKnown) add("Stato" to "Conosciuto")
+        if (spell.level > 0 && spell.prepared) add("Stato" to "Preparato")
+    }
+    val subtitle = buildString {
+        append(lvlLabel)
+        if (spell.school.isNotBlank()) append(" · ").append(spell.school)
+        if (spell.ritual) append(" (Rituale)")
+    }
+
+    DetailsOverlayDialog(
+        title = spell.name,
+        subtitle = subtitle,
+        metadata = meta,
+        description = spell.description,
+        onDismiss = onDismiss
+    )
+}

@@ -817,3 +817,102 @@ object SheetSerializer {
         return p.contentOrNull ?: default
     }
 }
+
+data class ConditionInfo(
+    val name: String,
+    val effect: String
+)
+
+val DND_CONDITIONS = listOf(
+    ConditionInfo(
+        name = "Accecato",
+        effect = "• Una creatura accecata non può vedere e fallisce automaticamente qualsiasi prova di caratteristica che richieda la vista.\n" +
+            "• I tiri per colpire contro la creatura hanno vantaggio, mentre i tiri per colpire della creatura hanno svantaggio."
+    ),
+    ConditionInfo(
+        name = "Affascinato",
+        effect = "• Una creatura affascinata non può attaccare chi l'ha affascinata né bersagliarlo con capacità o effetti magici nocivi.\n" +
+            "• Chi l'ha affascinata ha vantaggio a qualsiasi prova di caratteristica per interagire socialmente con la creatura."
+    ),
+    ConditionInfo(
+        name = "Afferrato",
+        effect = "• La velocità di una creatura afferrata diventa 0 e non può beneficiare di alcun bonus alla sua velocità.\n" +
+            "• La condizione termina se chi afferra è incapacitato.\n" +
+            "• La condizione termina inoltre se un effetto rimuove la creatura afferrata dalla portata di chi l'afferra o dall'effetto che la trattiene."
+    ),
+    ConditionInfo(
+        name = "Assordato",
+        effect = "• Una creatura assordata non può sentire e fallisce automaticamente qualsiasi prova di caratteristica che richieda l'udito."
+    ),
+    ConditionInfo(
+        name = "Avvelenato",
+        effect = "• Una creatura avvelenata ha svantaggio ai tiri per colpire e alle prove di caratteristica."
+    ),
+    ConditionInfo(
+        name = "Incapacitato",
+        effect = "• Una creatura incapacitata non può effettuare azioni né reazioni."
+    ),
+    ConditionInfo(
+        name = "Indebolimento",
+        effect = "L'indebolimento si misura in 6 livelli cumulativi (ogni livello applica anche gli effetti dei livelli precedenti):\n" +
+            "• Livello 1: Svantaggio alle prove di caratteristica.\n" +
+            "• Livello 2: Velocità dimezzata.\n" +
+            "• Livello 3: Svantaggio ai tiri per colpire e ai tiri salvezza.\n" +
+            "• Livello 4: Punti ferita massimi dimezzati.\n" +
+            "• Livello 5: Velocità ridotta a 0.\n" +
+            "• Livello 6: Morte.\n\n" +
+            "Un riposo lungo riduce di 1 il livello di indebolimento, purché la creatura abbia mangiato e bevuto."
+    ),
+    ConditionInfo(
+        name = "Invisibile",
+        effect = "• Una creatura invisibile è impossibile da vedere senza l'ausilio della magia o di un senso speciale. Ai fini di nascondersi, la creatura è considerata pesantemente oscurata. La sua posizione può essere individuata da qualsiasi rumore che produce o dalle tracce che lascia.\n" +
+            "• I tiri per colpire contro la creatura hanno svantaggio, mentre i tiri per colpire della creatura hanno vantaggio."
+    ),
+    ConditionInfo(
+        name = "Paralizzato",
+        effect = "• Una creatura paralizzata è incapacitata (non può effettuare azioni né reazioni) e non può muoversi né parlare.\n" +
+            "• La creatura fallisce automaticamente i tiri salvezza su Forza e Destrezza.\n" +
+            "• I tiri per colpire contro la creatura hanno vantaggio.\n" +
+            "• Qualsiasi attacco che colpisce la creatura è un colpo critico se l'attaccante si trova entro 1,5 metri (5 piedi) dalla creatura."
+    ),
+    ConditionInfo(
+        name = "Pietrificato",
+        effect = "• Una creatura pietrificata viene trasformata, insieme a qualsiasi oggetto non magico che indossa o trasporta, in una sostanza solida inanimata (solitamente pietra). Il suo peso aumenta di dieci volte e cessa di invecchiare.\n" +
+            "• La creatura è incapacitata, non può muoversi né parlare ed è inconsapevole di ciò che la circonda.\n" +
+            "• I tiri per colpire contro la creatura hanno vantaggio.\n" +
+            "• La creatura fallisce automaticamente i tiri salvezza su Forza e Destrezza.\n" +
+            "• La creatura ha resistenza a tutti i danni.\n" +
+            "• La creatura è immune al veleno e alle malattie (veleni o malattie già presenti nel suo organismo vengono sospesi, non neutralizzati)."
+    ),
+    ConditionInfo(
+        name = "Privo di sensi",
+        effect = "• Una creatura priva di sensi è incapacitata, non può muoversi né parlare ed è inconsapevole di ciò che la circonda.\n" +
+            "• La creatura lascia cadere tutto ciò che sta tenendo in mano e cade prona.\n" +
+            "• La creatura fallisce automaticamente i tiri salvezza su Forza e Destrezza.\n" +
+            "• I tiri per colpire contro la creatura hanno vantaggio.\n" +
+            "• Qualsiasi attacco che colpisce la creatura è un colpo critico se l'attaccante si trova entro 1,5 metri (5 piedi) dalla creatura."
+    ),
+    ConditionInfo(
+        name = "Prono",
+        effect = "• L'unica opzione di movimento di una creatura prona è strisciare, a meno che non si alzi in piedi ponendo così fine alla condizione.\n" +
+            "• La creatura ha svantaggio ai tiri per colpire.\n" +
+            "• Un tiro per colpire contro la creatura ha vantaggio se l'attaccante si trova entro 1,5 metri (5 piedi) dalla creatura. Altrimenti, il tiro per colpire ha svantaggio."
+    ),
+    ConditionInfo(
+        name = "Spaventato",
+        effect = "• Una creatura spaventata ha svantaggio alle prove di caratteristica e ai tiri per colpire mentre la fonte della sua paura è nella sua linea di vista.\n" +
+            "• La creatura non può avvicinarsi volontariamente alla fonte della sua paura."
+    ),
+    ConditionInfo(
+        name = "Stordito",
+        effect = "• Una creatura stordita è incapacitata (non può effettuare azioni né reazioni), non può muoversi e può parlare solo a fatica.\n" +
+            "• La creatura fallisce automaticamente i tiri salvezza su Forza e Destrezza.\n" +
+            "• I tiri per colpire contro la creatura hanno vantaggio."
+    ),
+    ConditionInfo(
+        name = "Trattenuto",
+        effect = "• La velocità di una creatura trattenuta diventa 0 e non può beneficiare di alcun bonus alla sua velocità.\n" +
+            "• I tiri per colpire contro la creatura hanno vantaggio, mentre i tiri per colpire della creatura hanno svantaggio.\n" +
+            "• La creatura ha svantaggio ai tiri salvezza su Destrezza."
+    )
+)
