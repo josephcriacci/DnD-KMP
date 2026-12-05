@@ -21,6 +21,7 @@ fun CharacterListScreen(
     bridge: PlatformBridge,
     onCreateCharacter: () -> Unit,
     onOpenCharacter: (CharacterSheet) -> Unit,
+    onOpenOptions: () -> Unit,
     onImportCharacter: (CharacterSheet) -> Unit,
     onDeleteCharacter: (String) -> Unit,
     onShowMessage: (String) -> Unit
@@ -49,20 +50,35 @@ fun CharacterListScreen(
                     .fillMaxWidth()
             ) {
                 Column {
-                    Text(
-                        text = "AVVENTURE • 5E 2014",
-                        color = AppColors.Teal,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 1.4.sp
-                    )
-                    Text(
-                        text = "I tuoi personaggi",
-                        color = AppColors.Text,
-                        fontSize = 26.sp,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(top = 4.dp)
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "AVVENTURE • 5E 2014",
+                                color = AppColors.Teal,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 1.4.sp
+                            )
+                            Text(
+                                text = "I tuoi personaggi",
+                                color = AppColors.Text,
+                                fontSize = 26.sp,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(top = 4.dp)
+                            )
+                        }
+                        Spacer(Modifier.width(8.dp))
+                        SmallActionButton(
+                            label = "⚙ OPZIONI",
+                            color = AppColors.Gold,
+                            onClick = onOpenOptions,
+                            height = 40.dp
+                        )
+                    }
+
                     Text(
                         text = "Schede salvate su questo dispositivo.",
                         color = AppColors.Muted,

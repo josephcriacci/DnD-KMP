@@ -15,10 +15,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.util.UUID
-import androidx.compose.ui.text.style.TextAlign
 
 // ==================== TAB INCANTESIMI ====================
 
@@ -605,6 +605,7 @@ private fun SpellFormDialog(
 fun EditCharacterProfileDialog(
     sheet: CharacterSheet,
     bridge: PlatformBridge,
+    distanceUnit: DistanceUnit,
     onDismiss: () -> Unit,
     onSave: (CharacterSheet) -> Unit
 ) {
@@ -612,9 +613,9 @@ fun EditCharacterProfileDialog(
     var className by remember { mutableStateOf(sheet.className) }
     var level by remember { mutableIntStateOf(sheet.level) }
     var hpMax by remember { mutableIntStateOf(sheet.hpMax) }
-    var speed by remember { mutableIntStateOf(sheet.speed) }
-    var swimSpeed by remember { mutableIntStateOf(sheet.swimSpeed) }
-    var flySpeed by remember { mutableIntStateOf(sheet.flySpeed) }
+    var speedText by remember { mutableStateOf(distanceUnit.format(sheet.speed, includeUnit = false)) }
+    var swimSpeedText by remember { mutableStateOf(distanceUnit.format(sheet.swimSpeed, includeUnit = false)) }
+    var flySpeedText by remember { mutableStateOf(distanceUnit.format(sheet.flySpeed, includeUnit = false)) }
     var hitDieIdx by remember {
         mutableIntStateOf(DnDConstants.HIT_DIE_SIZES.indexOf(sheet.hitDie).coerceAtLeast(0))
     }
@@ -639,6 +640,9 @@ fun EditCharacterProfileDialog(
             } else {
                 sheet.hpCurrent.coerceIn(0, safeHpMax)
             }
+            val walkCells = (distanceUnit.parseToCells(speedText) ?: sheet.speed).coerceIn(0, 200)
+            val swimCells = (distanceUnit.parseToCells(swimSpeedText) ?: sheet.swimSpeed).coerceIn(0, 200)
+            val flyCells = (distanceUnit.parseToCells(flySpeedText) ?: sheet.flySpeed).coerceIn(0, 200)
             onSave(
                 sheet.copy(
                     name = name.trim().ifBlank { "Personaggio" },
@@ -646,9 +650,9 @@ fun EditCharacterProfileDialog(
                     level = safeLevel,
                     hpMax = safeHpMax,
                     hpCurrent = safeHpCurrent,
-                    speed = speed.coerceIn(0, 1000),
-                    swimSpeed = swimSpeed.coerceIn(0, 1000),
-                    flySpeed = flySpeed.coerceIn(0, 1000),
+                    speed = walkCells,
+                    swimSpeed = swimCells,
+                    flySpeed = flyCells,
                     hitDie = DnDConstants.HIT_DIE_SIZES[hitDieIdx],
                     hitDiceUsed = sheet.hitDiceUsed.coerceIn(0, safeLevel),
                     portraitUri = portraitUri,
@@ -688,9 +692,9 @@ fun EditCharacterProfileDialog(
         AppTextField("Classe (facoltativa)", className, { className = it })
         AppIntField("Livello", level, { level = it })
         AppIntField("Punti ferita massimi", hpMax, { hpMax = it })
-        AppIntField("Velocità a terra (piedi)", speed, { speed = it })
-        AppIntField("Velocità in acqua (piedi)", swimSpeed, { swimSpeed = it })
-        AppIntField("Velocità di volo (piedi)", flySpeed, { flySpeed = it })
+        AppTextField("Velocità a terra (${distanceUnit.shortLabel})", speedText, { speedText = it })
+        AppTextField("Velocità in acqua (${distanceUnit.shortLabel})", swimSpeedText, { swimSpeedText = it })
+        AppTextField("Velocità di volo (${distanceUnit.shortLabel})", flySpeedText, { flySpeedText = it })
         DropdownSelector("Dado vita", DnDConstants.HIT_DIE_LABELS, hitDieIdx, { hitDieIdx = it })
         AppCheckRow("Incantatore di incantesimi", isSpellcaster, { isSpellcaster = it })
         if (isSpellcaster) {

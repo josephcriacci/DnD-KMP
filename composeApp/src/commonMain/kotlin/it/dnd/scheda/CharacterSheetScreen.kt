@@ -16,6 +16,7 @@ import androidx.compose.ui.unit.sp
 fun CharacterSheetScreen(
     sheet: CharacterSheet,
     bridge: PlatformBridge,
+    distanceUnit: DistanceUnit,
     onUpdateSheet: (CharacterSheet) -> Unit,
     onBackToRoster: () -> Unit
 ) {
@@ -83,8 +84,8 @@ fun CharacterSheetScreen(
                             )
                             Spacer(Modifier.height(14.dp))
                             when (selectedTab) {
-                                0 -> CharacterTabContent(sheet, onUpdateSheet)
-                                1 -> EquipmentTabContent(sheet, onUpdateSheet)
+                                0 -> CharacterTabContent(sheet, distanceUnit, onUpdateSheet)
+                                1 -> EquipmentTabContent(sheet, distanceUnit, onUpdateSheet)
                                 2 -> FeaturesTabContent(sheet, onUpdateSheet)
                                 3 -> SpellsTabContent(sheet, onUpdateSheet)
                             }
@@ -136,8 +137,8 @@ fun CharacterSheetScreen(
                     )
                     Spacer(Modifier.height(12.dp))
                     when (selectedTab) {
-                        0 -> CharacterTabContent(sheet, onUpdateSheet)
-                        1 -> EquipmentTabContent(sheet, onUpdateSheet)
+                        0 -> CharacterTabContent(sheet, distanceUnit, onUpdateSheet)
+                        1 -> EquipmentTabContent(sheet, distanceUnit, onUpdateSheet)
                         2 -> FeaturesTabContent(sheet, onUpdateSheet)
                         3 -> SpellsTabContent(sheet, onUpdateSheet)
                     }
@@ -150,6 +151,7 @@ fun CharacterSheetScreen(
         EditCharacterProfileDialog(
             sheet = sheet,
             bridge = bridge,
+            distanceUnit = distanceUnit,
             onDismiss = { showEditProfile = false },
             onSave = { updated ->
                 onUpdateSheet(updated)

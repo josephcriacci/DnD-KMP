@@ -130,6 +130,7 @@ private val DND_CONDITIONS = listOf(
 @Composable
 fun CharacterTabContent(
     sheet: CharacterSheet,
+    distanceUnit: DistanceUnit,
     onUpdateSheet: (CharacterSheet) -> Unit
 ) {
     var showHpModal by remember { mutableStateOf(false) }
@@ -168,6 +169,7 @@ fun CharacterTabContent(
             ) {
                 CombatStatsSection(
                     sheet = sheet,
+                    distanceUnit = distanceUnit,
                     isCompact = true,
                     movementMode = movementMode,
                     onHpClick = { showHpModal = true },
@@ -249,6 +251,7 @@ fun CharacterTabContent(
                     Box(modifier = Modifier.weight(0.34f)) {
                         CombatStatsSection(
                             sheet = sheet,
+                            distanceUnit = distanceUnit,
                             isCompact = false,
                             movementMode = movementMode,
                             onHpClick = { showHpModal = true },
@@ -356,7 +359,7 @@ fun CharacterTabContent(
     }
 
     if (showTempAcDialog) {
-        val baseAc = CharacterRules.armorClassTotal(sheet) - sheet.tempAcBonus
+        val baseAc = CharacterRules.armorClassBase(sheet)
         TempAcDialog(
             baseAc = baseAc,
             currentBonus = sheet.tempAcBonus,
@@ -436,26 +439,29 @@ fun CharacterTabContent(
     }
 
     if (showEditSpeedsDialog) {
-        var walk by remember { mutableIntStateOf(sheet.speed) }
-        var swim by remember { mutableIntStateOf(sheet.swimSpeed) }
-        var fly by remember { mutableIntStateOf(sheet.flySpeed) }
+        var walkText by remember { mutableStateOf(distanceUnit.format(sheet.speed, includeUnit = false)) }
+        var swimText by remember { mutableStateOf(distanceUnit.format(sheet.swimSpeed, includeUnit = false)) }
+        var flyText by remember { mutableStateOf(distanceUnit.format(sheet.flySpeed, includeUnit = false)) }
         FormDialog(
-            title = "Velocità di movimento",
+            title = "Velocità di movimento (${distanceUnit.label.lowercase(Locale.ITALIAN)})",
             onDismiss = { showEditSpeedsDialog = false },
             onSave = {
+                val walkCells = (distanceUnit.parseToCells(walkText) ?: sheet.speed).coerceIn(0, 200)
+                val swimCells = (distanceUnit.parseToCells(swimText) ?: sheet.swimSpeed).coerceIn(0, 200)
+                val flyCells = (distanceUnit.parseToCells(flyText) ?: sheet.flySpeed).coerceIn(0, 200)
                 onUpdateSheet(
                     sheet.copy(
-                        speed = walk.coerceIn(0, 1000),
-                        swimSpeed = swim.coerceIn(0, 1000),
-                        flySpeed = fly.coerceIn(0, 1000)
+                        speed = walkCells,
+                        swimSpeed = swimCells,
+                        flySpeed = flyCells
                     )
                 )
                 showEditSpeedsDialog = false
             }
         ) {
-            AppIntField("Velocità a terra (piedi)", walk, { walk = it })
-            AppIntField("Velocità in acqua / nuoto (piedi)", swim, { swim = it })
-            AppIntField("Velocità di volo (piedi)", fly, { fly = it })
+            AppTextField("Velocità a terra (${distanceUnit.shortLabel})", walkText, { walkText = it })
+            AppTextField("Velocità in acqua / nuoto (${distanceUnit.shortLabel})", swimText, { swimText = it })
+            AppTextField("Velocità di volo (${distanceUnit.shortLabel})", flyText, { flyText = it })
         }
     }
 
@@ -553,6 +559,7 @@ fun CharacterTabContent(
 @Composable
 private fun CombatStatsSection(
     sheet: CharacterSheet,
+    distanceUnit: DistanceUnit,
     isCompact: Boolean,
     movementMode: Int,
     onHpClick: () -> Unit,
@@ -571,6 +578,17 @@ private fun CombatStatsSection(
     val labelFontSize = if (isCompact) 9.5.sp else 10.5.sp
     val labelLineHeight = if (isCompact) 12.sp else 13.sp
     val middleBarHeight = if (isCompact) 76.dp else 84.dp
+    
+    val baseAc = CharacterRules.armorClassBase(sheet)
+    val tempAcBonus = sheet.tempAcBonus
+    val totalAc = CharacterRules.armorClassTotal(sheet) //baseAc + tempAcBonus
+    val hasTempMod = tempAcBonus != 0
+
+    val acColor = when {
+        tempAcBonus > 0 -> AppColors.Green //Color(0xFF4CAF50) // Verde per buff (es. Scudo)
+        tempAcBonus < 0 -> AppColors.RedAccent //Color(0xFFEF5350) // Rosso per eventuali malus
+        else -> AppColors.Text
+    }
 
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -621,6 +639,8 @@ private fun CombatStatsSection(
                 )
             }
 
+
+
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
@@ -632,27 +652,21 @@ private fun CombatStatsSection(
                     .padding(horizontal = 8.dp, vertical = 12.dp)
             ) {
                 Text(
-                    text = CharacterRules.armorClassTotal(sheet).toString(),
-                    color = AppColors.Text,
-                    fontSize = if (sheet.tempAcBonus != 0) {
+                    text = totalAc.toString(),
+                    color = acColor,
+                    fontSize = if (hasTempMod) {
                         if (isCompact) 23.sp else 27.sp
                     } else {
                         if (isCompact) 26.sp else 30.sp
                     },
                     fontWeight = FontWeight.Bold
                 )
-                if (sheet.tempAcBonus != 0) {
-                    val modText = CharacterRules.formatModifier(sheet.tempAcBonus)
-                    val badgeText = if (sheet.tempAcNote.isNotBlank()) {
-                        "$modText ${sheet.tempAcNote}"
-                    } else {
-                        "$modText temp."
-                    }
+                if (hasTempMod) {
                     Text(
-                        text = badgeText,
-                        color = if (sheet.tempAcBonus > 0) AppColors.Teal else AppColors.RedAccent,
+                        text = "Base $baseAc",
+                        color = AppColors.Muted,
                         fontSize = if (isCompact) 9.5.sp else 10.5.sp,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.Medium,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -701,7 +715,7 @@ private fun CombatStatsSection(
                 )
             }
 
-            val speedVal = when (movementMode) {
+            val speedCells = when (movementMode) {
                 0 -> sheet.speed
                 1 -> sheet.swimSpeed
                 else -> sheet.flySpeed
@@ -718,10 +732,11 @@ private fun CombatStatsSection(
                     .padding(8.dp)
             ) {
                 Text(
-                    text = "$speedVal ft.",
+                    text = distanceUnit.format(speedCells),
                     color = AppColors.Text,
-                    fontSize = if (isCompact) 22.sp else 25.sp,
-                    fontWeight = FontWeight.Bold
+                    fontSize = if (isCompact) 20.sp else 23.sp,
+                    fontWeight = FontWeight.Bold,
+                    textAlign = TextAlign.Center
                 )
                 Spacer(Modifier.height(6.dp))
                 Text(
@@ -1024,8 +1039,6 @@ private fun SkillsSection(
         }
 
         if (twoColumns) {
-            // Colonna sinistra: FOR (1), DES (3), INT (5) = 9 abilità
-            // Colonna destra: SAG (5), CAR (4) = 9 abilità
             Row(
                 horizontalArrangement = Arrangement.spacedBy(24.dp),
                 verticalAlignment = Alignment.Top,
@@ -1558,7 +1571,7 @@ private fun TempAcDialog(
                 modifier = Modifier.weight(1f),
                 height = 38.dp
             )
-            
+
             SmallActionButton(
                 label = "+2 Mezza copertura",
                 color = AppColors.Teal,

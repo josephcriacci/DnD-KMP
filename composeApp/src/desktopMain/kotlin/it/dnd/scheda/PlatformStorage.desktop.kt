@@ -20,6 +20,7 @@ actual fun rememberPlatformBridge(): PlatformBridge {
         val appDir = File(System.getProperty("user.home"), ".dnd_scheda").apply { mkdirs() }
         val portraitsDir = File(appDir, "portraits").apply { mkdirs() }
         val rosterFile = File(appDir, "characters.json")
+        val settingsFile = File(appDir, "settings.json")
 
         object : PlatformBridge {
             override fun loadCharacters(): List<CharacterSheet> {
@@ -33,6 +34,22 @@ actual fun rememberPlatformBridge(): PlatformBridge {
                 runCatching {
                     rosterFile.writeText(
                         SheetSerializer.encodeRoster(characters),
+                        StandardCharsets.UTF_8
+                    )
+                }
+            }
+            
+            override fun loadSettings(): AppSettings {
+                if (!settingsFile.exists()) return AppSettings()
+                return runCatching {
+                    SettingsSerializer.decode(settingsFile.readText(StandardCharsets.UTF_8))
+                }.getOrDefault(AppSettings())
+            }
+
+            override fun saveSettings(settings: AppSettings) {
+                runCatching {
+                    settingsFile.writeText(
+                        SettingsSerializer.encode(settings),
                         StandardCharsets.UTF_8
                     )
                 }

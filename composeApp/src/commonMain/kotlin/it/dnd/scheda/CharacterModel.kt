@@ -4,7 +4,6 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
@@ -12,11 +11,92 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
 import java.text.Collator
 import java.util.Locale
 import java.util.UUID
 import kotlin.math.floor
+import kotlin.math.roundToInt
+
+@Serializable
+enum class DistanceUnit(
+    val label: String,
+    val shortLabel: String,
+    val perCell: Double
+) {
+    CELLS("Celle", "celle", 1.0),
+    METERS("Metri", "m", 1.5),
+    FEET("Piedi", "ft", 5.0);
+
+    fun format(cells: Int, includeUnit: Boolean = true): String {
+        val safeCells = maxOf(0, cells)
+        val value = safeCells * perCell
+        val formattedNumber = formatNumber(value)
+        return if (includeUnit) {
+            val unitText = if (this == CELLS && safeCells == 1) "cella" else shortLabel
+            "$formattedNumber $unitText"
+        } else {
+            formattedNumber
+        }
+    }
+
+    fun parseToCells(input: String): Int? {
+        val normalized = input.trim().replace(",", ".").toDoubleOrNull() ?: return null
+        if (normalized <= 0.0) return 0
+        return (normalized / perCell).roundToInt()
+    }
+
+    /**
+     * Converte una stringa memorizzata come numero di celle (es. "1" o "16/64")
+     * nella rappresentazione nell'unità di misura selezionata.
+     */
+    fun formatCellRangeString(rawCells: String, includeUnit: Boolean = true): String {
+        val trimmed = rawCells.trim()
+        if (trimmed.isEmpty()) return ""
+        val parts = trimmed.split("/").map { it.trim() }
+        val cellValues = parts.map { it.toIntOrNull() }
+        if (cellValues.any { it == null }) {
+            return trimmed
+        }
+        val formattedParts = cellValues.map { format(it!!, includeUnit = false) }
+        val joined = formattedParts.joinToString("/")
+        if (!includeUnit) return joined
+        val singleOneCell = this == CELLS && cellValues.size == 1 && cellValues[0] == 1
+        val unitText = if (singleOneCell) "cella" else shortLabel
+        return "$joined $unitText"
+    }
+
+    /**
+     * Converte l'input dell'utente nell'unità attiva (es. "1,5", "30", "24/96")
+     * in una stringa di celle da memorizzare internamente (es. "1", "6", "16/64").
+     */
+    fun parseRangeStringToCells(input: String): String {
+        val trimmed = input.trim()
+        if (trimmed.isEmpty()) return ""
+        val cleaned = trimmed
+            .replace(Regex("(?i)\\b(celle|cella|metri|metro|piedi|piede|ft\\.?|m)\\b"), "")
+            .trim()
+        val parts = cleaned.split("/").map { it.trim() }
+        val parsedCells = parts.map { parseToCells(it) }
+        if (parsedCells.any { it == null }) {
+            return trimmed
+        }
+        return parsedCells.joinToString("/") { it.toString() }
+    }
+
+    private fun formatNumber(value: Double): String {
+        val rounded = (value * 10.0).roundToInt() / 10.0
+        return if (rounded % 1.0 == 0.0) {
+            rounded.toInt().toString()
+        } else {
+            String.format(Locale.ITALIAN, "%.1f", rounded)
+        }
+    }
+}
+
+@Serializable
+data class AppSettings(
+    val distanceUnit: DistanceUnit = DistanceUnit.FEET
+)
 
 object DnDConstants {
     val HIT_DIE_SIZES = listOf(6, 8, 10, 12, 20)
@@ -103,7 +183,7 @@ data class EquipmentItem(
     val id: String = UUID.randomUUID().toString(),
     val name: String = "Oggetto",
     val type: String = "Altro", // "Arma", "Armatura", "Scudo", "Consumabile", "Altro"
-    // Campi Arma
+    // Campi Arma (reach e range salvati internamente come numero di celle, es. "1" o "16/64")
     val category: String = "Semplice",
     val attackType: String = "Mischia",
     val twoHanded: Boolean = false,
@@ -162,12 +242,13 @@ data class SpellItem(
 @Serializable
 data class CharacterSheet(
     val id: String = UUID.randomUUID().toString(),
-    val schemaVersion: Int = 11,
+    val schemaVersion: Int = 12,
     val name: String = "Nuovo personaggio",
     val className: String = "",
     val level: Int = 1,
     val proficiency: Int = 2,
-    val speed: Int = 30,
+    // Velocità memorizzate internamente in celle (1 cella = 5 ft = 1,5 m; 6 celle = 30 ft = 9 m)
+    val speed: Int = 6,
     val swimSpeed: Int = 0,
     val flySpeed: Int = 0,
     val initiativeBonus: Int = 0,
@@ -278,7 +359,7 @@ object CharacterRules {
         return (sheet.armorProficiencies[cat] == true) || item.manualProficient
     }
 
-    fun armorClassTotal(sheet: CharacterSheet): Int {
+    fun armorClassBase(sheet: CharacterSheet): Int {
         var armorBase = 10
         val dexMod = modifier(sheet.stats["des"] ?: 10)
         var dexCap = -1
@@ -302,6 +383,10 @@ object CharacterRules {
         }
         val effectiveDex = if (dexCap < 0) dexMod else minOf(dexMod, dexCap)
         return armorBase + effectiveDex + shieldBonus + armorExtraBonus
+    }
+
+    fun armorClassTotal(sheet: CharacterSheet): Int {
+        return armorClassBase(sheet) + sheet.tempAcBonus
     }
 
     fun totalEquipmentWeight(sheet: CharacterSheet): Long {
@@ -384,7 +469,11 @@ object CharacterRules {
         )
     }
 
-    fun equipmentSummary(sheet: CharacterSheet, item: EquipmentItem): String {
+    fun equipmentSummary(
+        sheet: CharacterSheet,
+        item: EquipmentItem,
+        distanceUnit: DistanceUnit = DistanceUnit.FEET
+    ): String {
         if (item.type == "Arma") {
             val atkBonus = (if (isWeaponProficient(sheet, item)) sheet.proficiency else 0) +
                 abilityModifierByName(sheet, item.attackAbility) + item.attackBonus
@@ -399,15 +488,17 @@ object CharacterRules {
                 add(item.attackType)
             }.joinToString(", ")
 
-            val rangeStr = (if (item.attackType == "Distanza") item.range else item.reach)
-                .trim().ifEmpty { "—" }
+            val rawRangeCells = if (item.attackType == "Distanza") item.range else item.reach
+            val formattedRange = distanceUnit.formatCellRangeString(rawRangeCells)
+            val rangeStr = formattedRange.ifEmpty { "—" }
+            val rangeLabel = if (item.attackType == "Distanza") "Gittata" else "Portata"
 
             return buildString {
                 append("Attacco: ").append(formatModifier(atkBonus))
                 append("\nDanno: ").append(damageStr)
                 append("\nTipo: ").append(item.damageType)
                 append("\nProprietà: ").append(props)
-                append("\nPortata: ").append(rangeStr)
+                append("\n").append(rangeLabel).append(": ").append(rangeStr)
                 for (extra in item.extraDamage) {
                     if (extra.dice.isNotBlank()) {
                         append("\nDanno aggiuntivo: ").append(extra.dice.trim())
@@ -445,6 +536,17 @@ object CharacterRules {
 
 // ==================== SERIALIZZAZIONE E COMPATIBILITÀ VECCHI JSON ====================
 
+object SettingsSerializer {
+    fun encode(settings: AppSettings): String = SheetSerializer.json.encodeToString(settings)
+
+    fun decode(raw: String): AppSettings {
+        if (raw.isBlank()) return AppSettings()
+        return runCatching {
+            SheetSerializer.json.decodeFromString(AppSettings.serializer(), raw)
+        }.getOrDefault(AppSettings())
+    }
+}
+
 object SheetSerializer {
     val json = Json {
         ignoreUnknownKeys = true
@@ -474,13 +576,55 @@ object SheetSerializer {
     }
 
     /**
-     * Legge sia i nuovi JSON Kotlin sia tutti i vecchi JSON salvati/esportati dall'app Java (schema 1..10).
+     * Converte portate/gittate salvate in testo libero nei vecchi schemi (<= 11) in celle.
+     */
+    private fun migrateLegacyDistanceTextToCells(raw: String): String {
+        val trimmed = raw.trim()
+        if (trimmed.isEmpty()) return ""
+        val lower = trimmed.lowercase(Locale.ITALIAN)
+        val unit = when {
+            lower.contains("cell") -> DistanceUnit.CELLS
+            Regex("\\bm\\b|metr").containsMatchIn(lower) && !lower.contains("ft") -> DistanceUnit.METERS
+            else -> DistanceUnit.FEET
+        }
+        return unit.parseRangeStringToCells(trimmed)
+    }
+
+    private fun feetToCells(feet: Int): Int {
+        if (feet <= 0) return 0
+        return (feet / 5.0).roundToInt()
+    }
+
+    /**
+     * Legge sia i nuovi JSON Kotlin (schema 12+) sia quelli dello schema 11 e i vecchi JSON Java (schema 1..10).
      */
     private fun parseCharacterElement(obj: JsonObject): CharacterSheet {
-        // Se è già nel formato Kotlin moderno, decodifica direttamente garantendo un ID valido
-        if (obj.intOrDefault("schemaVersion", 1) >= 11) {
+        val version = obj.intOrDefault("schemaVersion", 1)
+
+        // Formato moderno con distanze già salvate in celle
+        if (version >= 12) {
             val decoded = json.decodeFromJsonElement(CharacterSheet.serializer(), obj)
             return if (decoded.id.isBlank()) decoded.copy(id = UUID.randomUUID().toString()) else decoded
+        }
+
+        // Migrazione dallo schema 11 (velocità in piedi, portate/gittate testuali) allo schema 12 (celle)
+        if (version == 11) {
+            val decoded = json.decodeFromJsonElement(CharacterSheet.serializer(), obj)
+            return decoded.copy(
+                id = decoded.id.ifBlank { UUID.randomUUID().toString() },
+                schemaVersion = 12,
+                speed = feetToCells(decoded.speed),
+                swimSpeed = feetToCells(decoded.swimSpeed),
+                flySpeed = feetToCells(decoded.flySpeed),
+                equipment = decoded.equipment.map { item ->
+                    if (item.type == "Arma") {
+                        item.copy(
+                            reach = migrateLegacyDistanceTextToCells(item.reach),
+                            range = migrateLegacyDistanceTextToCells(item.range)
+                        )
+                    } else item
+                }
+            )
         }
 
         // Migrazione dai vecchi JSON Java (schema 1..10)
@@ -559,6 +703,9 @@ object SheetSerializer {
                 )
             } ?: emptyList()
 
+            val rawReach = e.stringOrDefault("reach", "")
+            val rawRange = e.stringOrDefault("range", rawReach)
+
             EquipmentItem(
                 id = e.stringOrDefault("id", UUID.randomUUID().toString()),
                 name = e.stringOrDefault("name", "Oggetto"),
@@ -567,8 +714,8 @@ object SheetSerializer {
                 attackType = e.stringOrDefault("attackType", "Mischia"),
                 twoHanded = e.boolOrDefault("twoHanded", false),
                 properties = e.stringOrDefault("properties", ""),
-                reach = e.stringOrDefault("reach", ""),
-                range = e.stringOrDefault("range", e.stringOrDefault("reach", "")),
+                reach = if (type == "Arma") migrateLegacyDistanceTextToCells(rawReach) else rawReach,
+                range = if (type == "Arma") migrateLegacyDistanceTextToCells(rawRange) else rawRange,
                 dice = e.stringOrDefault("dice", ""),
                 damageAbility = e.stringOrDefault("damageAbility", e.stringOrDefault("ability", "Forza")),
                 attackAbility = e.stringOrDefault("attackAbility", e.stringOrDefault("ability", "Forza")),
@@ -619,14 +766,14 @@ object SheetSerializer {
 
         return CharacterSheet(
             id = obj.stringOrDefault("id", "").ifBlank { UUID.randomUUID().toString() },
-            schemaVersion = 11,
+            schemaVersion = 12,
             name = obj.stringOrDefault("name", "Personaggio"),
             className = obj.stringOrDefault("className", ""),
             level = obj.intOrDefault("level", 1).coerceIn(1, 20),
             proficiency = obj.intOrDefault("proficiency", 2),
-            speed = obj.intOrDefault("speed", 30),
-            swimSpeed = obj.intOrDefault("swimSpeed", 0),
-            flySpeed = obj.intOrDefault("flySpeed", 0),
+            speed = feetToCells(obj.intOrDefault("speed", 30)),
+            swimSpeed = feetToCells(obj.intOrDefault("swimSpeed", 0)),
+            flySpeed = feetToCells(obj.intOrDefault("flySpeed", 0)),
             initiativeBonus = obj.intOrDefault("initiativeBonus", 0),
             portraitUri = obj.stringOrDefault("portraitUri", ""),
             portraitBase64 = obj.stringOrDefault("portraitBase64", ""),

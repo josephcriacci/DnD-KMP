@@ -22,6 +22,7 @@ import java.util.UUID
 @Composable
 fun EquipmentTabContent(
     sheet: CharacterSheet,
+    distanceUnit: DistanceUnit,
     onUpdateSheet: (CharacterSheet) -> Unit
 ) {
     var editingEquipment by remember { mutableStateOf<Pair<Int, EquipmentItem>?>(null) }
@@ -112,6 +113,7 @@ fun EquipmentTabContent(
                                     EquipmentCardRow(
                                         sheet = sheet,
                                         item = item,
+                                        distanceUnit = distanceUnit,
                                         onToggleEquip = {},
                                         onUseConsumable = {
                                             val list = sheet.equipment.toMutableList()
@@ -150,6 +152,7 @@ fun EquipmentTabContent(
                                     EquipmentCardRow(
                                         sheet = sheet,
                                         item = sheet.equipment[idx],
+                                        distanceUnit = distanceUnit,
                                         onToggleEquip = {},
                                         onUseConsumable = {},
                                         onEdit = { editingEquipment = idx to sheet.equipment[idx] },
@@ -180,6 +183,7 @@ fun EquipmentTabContent(
                                     EquipmentCardRow(
                                         sheet = sheet,
                                         item = item,
+                                        distanceUnit = distanceUnit,
                                         onToggleEquip = {
                                             val list = sheet.equipment.toMutableList()
                                             list[idx] = item.copy(equipped = !item.equipped)
@@ -231,6 +235,7 @@ fun EquipmentTabContent(
                                 EquipmentCardRow(
                                     sheet = sheet,
                                     item = item,
+                                    distanceUnit = distanceUnit,
                                     onToggleEquip = {},
                                     onUseConsumable = {},
                                     onEdit = { editingEquipment = idx to item },
@@ -288,6 +293,7 @@ fun EquipmentTabContent(
     editingEquipment?.let { (index, item) ->
         EquipmentFormDialog(
             initialItem = item,
+            distanceUnit = distanceUnit,
             isNew = index < 0,
             onDismiss = { editingEquipment = null },
             onSave = { savedItem ->
@@ -325,6 +331,7 @@ fun EquipmentTabContent(
 private fun EquipmentCardRow(
     sheet: CharacterSheet,
     item: EquipmentItem,
+    distanceUnit: DistanceUnit,
     onToggleEquip: () -> Unit,
     onUseConsumable: () -> Unit,
     onEdit: () -> Unit,
@@ -385,7 +392,7 @@ private fun EquipmentCardRow(
 
         if (item.type == "Arma" || isArmorOrShield) {
             Text(
-                text = CharacterRules.equipmentSummary(sheet, item),
+                text = CharacterRules.equipmentSummary(sheet, item, distanceUnit),
                 color = AppColors.Muted,
                 fontSize = 13.sp,
                 lineHeight = 18.sp,
@@ -442,6 +449,7 @@ private fun EquipmentCardRow(
 @Composable
 private fun EquipmentFormDialog(
     initialItem: EquipmentItem,
+    distanceUnit: DistanceUnit,
     isNew: Boolean,
     onDismiss: () -> Unit,
     onSave: (EquipmentItem) -> Unit
@@ -462,8 +470,12 @@ private fun EquipmentFormDialog(
     }
     var twoHanded by remember { mutableStateOf(initialItem.twoHanded) }
     var properties by remember { mutableStateOf(initialItem.properties) }
-    var reach by remember { mutableStateOf(initialItem.reach) }
-    var range by remember { mutableStateOf(initialItem.range) }
+    var reach by remember {
+        mutableStateOf(distanceUnit.formatCellRangeString(initialItem.reach, includeUnit = false))
+    }
+    var range by remember {
+        mutableStateOf(distanceUnit.formatCellRangeString(initialItem.range, includeUnit = false))
+    }
     var dice by remember { mutableStateOf(initialItem.dice) }
     var atkAbilityIdx by remember {
         mutableIntStateOf(DnDConstants.ABILITY_NAMES.indexOf(initialItem.attackAbility).coerceAtLeast(0))
@@ -494,6 +506,17 @@ private fun EquipmentFormDialog(
 
     val selectedType = types[typeIndex]
 
+    val reachExample = when (distanceUnit) {
+        DistanceUnit.CELLS -> "es. 1 o 2"
+        DistanceUnit.METERS -> "es. 1,5 o 3"
+        DistanceUnit.FEET -> "es. 5 o 10"
+    }
+    val rangeExample = when (distanceUnit) {
+        DistanceUnit.CELLS -> "es. 16/64"
+        DistanceUnit.METERS -> "es. 24/96"
+        DistanceUnit.FEET -> "es. 80/320"
+    }
+
     FormDialog(
         title = if (isNew) "Nuovo oggetto" else "Modifica oggetto",
         onDismiss = onDismiss,
@@ -507,8 +530,8 @@ private fun EquipmentFormDialog(
                     attackType = DnDConstants.WEAPON_TYPES[weaponTypeIdx],
                     twoHanded = twoHanded,
                     properties = properties.trim(),
-                    reach = if (weaponTypeIdx == 0) reach.trim() else "",
-                    range = if (weaponTypeIdx == 1) range.trim() else "",
+                    reach = if (weaponTypeIdx == 0) distanceUnit.parseRangeStringToCells(reach) else "",
+                    range = if (weaponTypeIdx == 1) distanceUnit.parseRangeStringToCells(range) else "",
                     dice = dice.trim(),
                     attackAbility = DnDConstants.ABILITY_NAMES[atkAbilityIdx],
                     damageAbility = DnDConstants.ABILITY_NAMES[dmgAbilityIdx],
@@ -580,9 +603,9 @@ private fun EquipmentFormDialog(
                 AppCheckRow("Competenza manuale su questa arma", manualProficient, { manualProficient = it })
                 AppTextField("Proprietà (es. Leggera, Accurata)", properties, { properties = it })
                 if (weaponTypeIdx == 0) {
-                    AppTextField("Portata (es. 1,5 m / 5 ft)", reach, { reach = it })
+                    AppTextField("Portata in ${distanceUnit.shortLabel} ($reachExample)", reach, { reach = it })
                 } else {
-                    AppTextField("Gittata (es. 24/96 m)", range, { range = it })
+                    AppTextField("Gittata in ${distanceUnit.shortLabel} ($rangeExample)", range, { range = it })
                 }
                 AppTextField("Dado danno (es. 1d8)", dice, { dice = it })
                 DropdownSelector("Caratteristica tiro per colpire", DnDConstants.ABILITY_NAMES, atkAbilityIdx, { atkAbilityIdx = it })

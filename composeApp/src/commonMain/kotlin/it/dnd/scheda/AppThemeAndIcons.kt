@@ -26,6 +26,7 @@ object AppColors {
     val Teal = Color(100, 216, 198)
     val Gold = Color(231, 184, 91)
     val RedAccent = Color(225, 95, 95)
+    val Green = Color(76,175,80)
 }
 
 fun DrawScope.drawHeartTile(fillColor: Color, strokeColor: Color) {

@@ -21,11 +21,18 @@ fun DnDSchedaApp() {
     val scope = rememberCoroutineScope()
 
     var characters by remember { mutableStateOf(bridge.loadCharacters()) }
+    var settings by remember { mutableStateOf(bridge.loadSettings()) }
     var activeCharacterId by remember { mutableStateOf<String?>(null) }
+    var showOptions by remember { mutableStateOf(false) }
 
     fun persist(updatedList: List<CharacterSheet>) {
         characters = updatedList
         bridge.saveCharacters(updatedList)
+    }
+
+    fun persistSettings(updatedSettings: AppSettings) {
+        settings = updatedSettings
+        bridge.saveSettings(updatedSettings)
     }
 
     val colorScheme = darkColorScheme(
@@ -43,35 +50,47 @@ fun DnDSchedaApp() {
         Box(modifier = Modifier.fillMaxSize()) {
             val activeSheet = characters.find { it.id == activeCharacterId }
 
-            if (activeSheet != null) {
-                CharacterSheetScreen(
-                    sheet = activeSheet,
-                    bridge = bridge,
-                    onUpdateSheet = { updated ->
-                        persist(characters.map { if (it.id == updated.id) updated else it })
-                    },
-                    onBackToRoster = { activeCharacterId = null }
-                )
-            } else {
-                CharacterListScreen(
-                    characters = characters,
-                    bridge = bridge,
-                    onCreateCharacter = {
-                        val created = CharacterSheet()
-                        persist(characters + created)
-                        activeCharacterId = created.id
-                    },
-                    onOpenCharacter = { sheet -> activeCharacterId = sheet.id },
-                    onImportCharacter = { imported ->
-                        persist(characters + imported)
-                    },
-                    onDeleteCharacter = { id ->
-                        persist(characters.filterNot { it.id == id })
-                    },
-                    onShowMessage = { msg ->
-                        scope.launch { snackbarHostState.showSnackbar(msg) }
-                    }
-                )
+            when {
+                showOptions -> {
+                    OptionsScreen(
+                        settings = settings,
+                        onUpdateSettings = ::persistSettings,
+                        onBack = { showOptions = false }
+                    )
+                }
+                activeSheet != null -> {
+                    CharacterSheetScreen(
+                        sheet = activeSheet,
+                        bridge = bridge,
+                        distanceUnit = settings.distanceUnit,
+                        onUpdateSheet = { updated ->
+                            persist(characters.map { if (it.id == updated.id) updated else it })
+                        },
+                        onBackToRoster = { activeCharacterId = null }
+                    )
+                }
+                else -> {
+                    CharacterListScreen(
+                        characters = characters,
+                        bridge = bridge,
+                        onCreateCharacter = {
+                            val created = CharacterSheet()
+                            persist(characters + created)
+                            activeCharacterId = created.id
+                        },
+                        onOpenCharacter = { sheet -> activeCharacterId = sheet.id },
+                        onOpenOptions = { showOptions = true },
+                        onImportCharacter = { imported ->
+                            persist(characters + imported)
+                        },
+                        onDeleteCharacter = { id ->
+                            persist(characters.filterNot { it.id == id })
+                        },
+                        onShowMessage = { msg ->
+                            scope.launch { snackbarHostState.showSnackbar(msg) }
+                        }
+                    )
+                }
             }
 
             SnackbarHost(
@@ -87,4 +106,3 @@ fun DnDSchedaApp() {
         }
     }
 }
-

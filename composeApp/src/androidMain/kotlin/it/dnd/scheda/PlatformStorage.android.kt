@@ -118,6 +118,22 @@ actual fun rememberPlatformBridge(): PlatformBridge {
                     .putString("characters", raw)
                     .apply()
             }
+            
+            override fun loadSettings(): AppSettings {
+                val prefs = context.getSharedPreferences("app_settings", Context.MODE_PRIVATE)
+                val raw = prefs.getString("settings", null) ?: return AppSettings()
+                return runCatching {
+                    SettingsSerializer.decode(raw)
+                }.getOrDefault(AppSettings())
+            }
+
+            override fun saveSettings(settings: AppSettings) {
+                val raw = SettingsSerializer.encode(settings)
+                context.getSharedPreferences("app_settings", Context.MODE_PRIVATE)
+                    .edit()
+                    .putString("settings", raw)
+                    .apply()
+            }
 
             override fun pickPortraitImage(onSelected: (String) -> Unit) {
                 onPortraitCallback = onSelected

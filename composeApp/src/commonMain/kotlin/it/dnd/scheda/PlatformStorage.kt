@@ -12,6 +12,11 @@ interface PlatformBridge {
     fun saveBase64Portrait(base64Data: String): String?
     fun exportJsonFile(suggestedFileName: String, jsonContent: String, onResult: (String) -> Unit)
     fun importJsonFile(onLoaded: (jsonContent: String) -> Unit, onError: (String) -> Unit)
+
+    // Implementazioni di default per garantire la compilazione immediata;
+    // sovrascrivile nelle classi platform-specific (Android/Desktop) per salvare su disco.
+    fun loadSettings(): AppSettings = AppSettings()
+    fun saveSettings(settings: AppSettings) {}
 }
 
 @Composable
