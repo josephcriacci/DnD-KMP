@@ -154,7 +154,7 @@ private fun FeatureCardRow(
         val metaText = when {
             feature.isPassive -> "Passiva"
             maxUses <= 0 -> "Utilizzi illimitati · ${feature.recharge}"
-            else -> "Utilizzi: ${maxUses - used} / $maxUses · ${feature.recharge}"
+            else -> "Utilizzi Rimasti: ${maxUses - used} / $maxUses · ${feature.recharge}"
         }
         Text(
             text = metaText,
@@ -192,13 +192,13 @@ private fun FeatureCardRow(
         if (!feature.isPassive && maxUses > 0) {
             Spacer(Modifier.height(8.dp))
             val dots = buildString {
-                repeat(maxUses) { u -> append(if (u < used) "● " else "○ ") }
+                repeat(maxUses) { u -> append(if (u < maxUses - used) "●" else "○") }
             }.trim()
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                 Text(text = dots, color = AppColors.Gold, fontSize = 16.sp, modifier = Modifier.weight(1f))
-                StepIconButton("−", AppColors.Muted, size = 32.dp, onClick = { onUpdateUsed(maxOf(0, used - 1)) })
+                StepIconButton("-", AppColors.Muted, size = 36.dp, onClick = { onUpdateUsed(minOf(maxUses, used + 1)) })
                 Spacer(Modifier.width(6.dp))
-                StepIconButton("+", AppColors.Teal, size = 32.dp, onClick = { onUpdateUsed(minOf(maxUses, used + 1)) })
+                StepIconButton("+", AppColors.Teal, size = 36.dp, onClick = { onUpdateUsed(maxOf(0, used - 1)) })
             }
         }
     }
