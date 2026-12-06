@@ -27,6 +27,16 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.text.Collator
 import java.util.Locale
+import androidx.compose.foundation.border
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 
 import it.dnd.scheda.DND_CONDITIONS
 
@@ -38,7 +48,8 @@ fun CharacterTabContent(
 ) {
     var showHpModal by remember { mutableStateOf(false) }
     var showTempAcDialog by remember { mutableStateOf(false) }
-    var showEditStatsDialog by remember { mutableStateOf(false) }
+    var isEditingStats by remember { mutableStateOf(false) }
+    var tempStats by remember(sheet.id) { mutableStateOf(sheet.stats) }
     var movementMode by remember { mutableIntStateOf(0) } // 0 = Terra, 1 = Acqua, 2 = Volo
     var showEditSpeedsDialog by remember { mutableStateOf(false) }
     var showEditInitDialog by remember { mutableStateOf(false) }
@@ -88,7 +99,23 @@ fun CharacterTabContent(
 
                 AbilitiesSection(
                     sheet = sheet,
-                    onEditAll = { showEditStatsDialog = true }
+                    isEditing = isEditingStats,
+                    tempStats = tempStats,
+                    onToggleEdit = {
+                        if (!isEditingStats) {
+                            tempStats = sheet.stats
+                            isEditingStats = true
+                        } else {
+                            val sanitized = tempStats.mapValues { (_, v) -> v.coerceIn(1, 50) }
+                            onUpdateSheet(sheet.copy(stats = sanitized))
+                            isEditingStats = false
+                        }
+                    },
+                    onUpdateStat = { key, newValue ->
+                        tempStats = tempStats.toMutableMap().apply {
+                            put(key, newValue.coerceIn(1, 50))
+                        }
+                    }
                 )
 
                 SavingThrowsSection(
@@ -173,9 +200,26 @@ fun CharacterTabContent(
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                         modifier = Modifier.weight(0.66f)
                     ) {
+                        
                         AbilitiesSection(
-                            sheet = sheet,
-                            onEditAll = { showEditStatsDialog = true }
+                                sheet = sheet,
+                                isEditing = isEditingStats,
+                                tempStats = tempStats,
+                                onToggleEdit = {
+                                    if (!isEditingStats) {
+                                        tempStats = sheet.stats
+                                        isEditingStats = true
+                                    } else {
+                                        val sanitized = tempStats.mapValues { (_, v) -> v.coerceIn(1, 50) }
+                                        onUpdateSheet(sheet.copy(stats = sanitized))
+                                        isEditingStats = false
+                                    }
+                                },
+                                onUpdateStat = { key, newValue ->
+                                    tempStats = tempStats.toMutableMap().apply {
+                                        put(key, newValue.coerceIn(1, 50))
+                                    }
+                                }
                         )
 
                         SavingThrowsSection(
@@ -289,28 +333,6 @@ fun CharacterTabContent(
                 showConditionsDialog = false
             }
         )
-    }
-
-    if (showEditStatsDialog) {
-        var tempStats by remember { mutableStateOf(sheet.stats) }
-        FormDialog(
-            title = "Caratteristiche",
-            onDismiss = { showEditStatsDialog = false },
-            onSave = {
-                onUpdateSheet(sheet.copy(stats = tempStats))
-                showEditStatsDialog = false
-            }
-        ) {
-            DnDConstants.ABILITY_KEYS.forEachIndexed { idx, key ->
-                AppIntField(
-                    label = DnDConstants.ABILITY_NAMES[idx],
-                    value = tempStats[key] ?: 10,
-                    onValueChange = { v ->
-                        tempStats = tempStats.toMutableMap().apply { put(key, v.coerceIn(1, 50)) }
-                    }
-                )
-            }
-        }
     }
 
     if (showEditInitDialog) {
@@ -785,25 +807,39 @@ private fun CombatStatsSection(
 @Composable
 private fun AbilitiesSection(
     sheet: CharacterSheet,
-    onEditAll: () -> Unit
+    isEditing: Boolean,
+    tempStats: Map<String, Int>,
+    onToggleEdit: () -> Unit,
+    onUpdateStat: (String, Int) -> Unit
 ) {
+    val focusManager = LocalFocusManager.current
+
     SectionCard(
         title = "CARATTERISTICHE",
         icon = "✦",
         accent = AppColors.Gold,
-        actionLabel = "MODIFICA",
-        actionColor = AppColors.Gold,
-        onAction = onEditAll
+        actionLabel = if (isEditing) "SALVA" else "MODIFICA",
+        actionColor = if (isEditing) AppColors.Teal else AppColors.Gold,
+        onAction = {
+            if (isEditing) focusManager.clearFocus()
+            onToggleEdit()
+        }
     ) {
         for (row in 0 until 2) {
             Row(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.fillMaxWidth().padding(bottom = if (row == 0) 8.dp else 0.dp)
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = if (row == 0) 8.dp else 0.dp)
             ) {
                 for (col in 0 until 3) {
                     val idx = row * 3 + col
                     val key = DnDConstants.ABILITY_KEYS[idx]
-                    val score = sheet.stats[key] ?: 10
+                    val score = if (isEditing) {
+                        tempStats[key] ?: (sheet.stats[key] ?: 10)
+                    } else {
+                        sheet.stats[key] ?: 10
+                    }
                     val mod = CharacterRules.modifier(score)
 
                     Column(
@@ -811,29 +847,116 @@ private fun AbilitiesSection(
                         verticalArrangement = Arrangement.Center,
                         modifier = Modifier
                             .weight(1f)
-                            .heightIn(min = 98.dp)
+                            .heightIn(min = 104.dp)
                             .background(AppColors.CardLight, RoundedCornerShape(14.dp))
                             .padding(horizontal = 4.dp, vertical = 10.dp)
                     ) {
-                        Text(
-                            text = score.toString(),
-                            color = AppColors.Text,
-                            fontSize = 24.sp,
-                            fontWeight = FontWeight.Bold
-                        )
+                        if (isEditing) {
+                            var textValue by remember(key, isEditing) {
+                                mutableStateOf(score.toString())
+                            }
+
+                            LaunchedEffect(score) {
+                                if (textValue != score.toString() && textValue.isNotEmpty()) {
+                                    textValue = score.toString()
+                                }
+                            }
+
+                            BasicTextField(
+                                value = textValue,
+                                onValueChange = { raw ->
+                                    val digits = raw.filter { it.isDigit() }.take(2)
+                                    textValue = digits
+                                    digits.toIntOrNull()?.let { parsed ->
+                                        onUpdateStat(key, parsed.coerceIn(1, 50))
+                                    }
+                                },
+                                singleLine = true,
+                                textStyle = TextStyle(
+                                    color = AppColors.Text,
+                                    fontSize = 22.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    textAlign = TextAlign.Center
+                                ),
+                                cursorBrush = SolidColor(AppColors.Teal),
+                                keyboardOptions = KeyboardOptions(
+                                    keyboardType = KeyboardType.Number,
+                                    imeAction = ImeAction.Done
+                                ),
+                                keyboardActions = KeyboardActions(
+                                    onDone = { focusManager.clearFocus() }
+                                ),
+                                decorationBox = { innerTextField ->
+                                    Box(
+                                        contentAlignment = Alignment.Center,
+                                        modifier = Modifier
+                                            .widthIn(min = 52.dp)
+                                            .background(AppColors.Card, RoundedCornerShape(8.dp))
+                                            .border(
+                                                width = 1.dp,
+                                                color = AppColors.Gold.copy(alpha = 0.5f),
+                                                shape = RoundedCornerShape(8.dp)
+                                            )
+                                            .padding(horizontal = 6.dp, vertical = 2.dp)
+                                    ) {
+                                        innerTextField()
+                                    }
+                                },
+                                modifier = Modifier.onFocusChanged { focusState ->
+                                    if (!focusState.isFocused && textValue.isEmpty()) {
+                                        textValue = score.toString()
+                                    }
+                                }
+                            )
+                        } else {
+                            Text(
+                                text = score.toString(),
+                                color = AppColors.Text,
+                                fontSize = 24.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+
                         Text(
                             text = DnDConstants.ABILITY_NAMES[idx].uppercase(Locale.ITALIAN),
                             color = AppColors.Muted,
                             fontSize = 9.sp,
                             maxLines = 1,
-                            modifier = Modifier.padding(vertical = 2.dp)
+                            modifier = Modifier.padding(vertical = 4.dp)
                         )
-                        Text(
-                            text = CharacterRules.formatModifier(mod),
-                            color = AppColors.Teal,
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.Bold
-                        )
+
+                        if (isEditing) {
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                StepIconButton(
+                                    label = "−",
+                                    color = AppColors.Muted,
+                                    size = 28.dp,
+                                    onClick = {
+                                        focusManager.clearFocus()
+                                        if (score > 1) onUpdateStat(key, score - 1)
+                                    }
+                                )
+                                StepIconButton(
+                                    label = "+",
+                                    color = AppColors.Teal,
+                                    size = 28.dp,
+                                    onClick = {
+                                        focusManager.clearFocus()
+                                        if (score < 50) onUpdateStat(key, score + 1)
+                                    }
+                                )
+                            }
+                        } else {
+                            Text(
+                                text = CharacterRules.formatModifier(mod),
+                                color = AppColors.Teal,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
                     }
                 }
             }
