@@ -529,7 +529,7 @@ private fun SpellCardItem(
 
             if (spell.description.isNotBlank()) {
                 Text(
-                    text = "Mostra tutto",
+                    text = "Descrizione",
                     color = AppColors.Teal,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,

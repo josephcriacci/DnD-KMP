@@ -164,27 +164,27 @@ private fun FeatureCardRow(
         )
 
         if (feature.description.isNotBlank()) {
-            val singleLine = feature.description.replace(Regex("\\s+"), " ").trim()
-            val preview = if (singleLine.length > 60) singleLine.take(60).trimEnd() + "..." else singleLine
+            //val singleLine = feature.description.replace(Regex("\\s+"), " ").trim()
+            //val preview = if (singleLine.length > 60) singleLine.take(60).trimEnd() + "..." else singleLine
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.padding(top = 6.dp)
             ) {
-                Text(
+                /*Text(
                     text = preview,
                     color = AppColors.Muted,
                     fontSize = 12.sp,
                     fontStyle = FontStyle.Italic,
                     modifier = Modifier.weight(1f)
-                )
+                )*/
                 Text(
-                    text = "Mostra tutto",
+                    text = "Descrizione",
                     color = AppColors.Teal,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier
                         .clickable(onClick = onInspect)
-                        .padding(start = 8.dp)
+                        //.padding(start = 6.dp)
                 )
             }
         }
@@ -268,6 +268,6 @@ private fun FeatureFormDialog(
             )
         }
 
-        AppTextField("Descrizione", description, { description = it }, singleLine = false, minLines = 3)
+        AppTextField("Descrizione", description, { description = it }, singleLine = false, minLines = 10)
     }
 }
