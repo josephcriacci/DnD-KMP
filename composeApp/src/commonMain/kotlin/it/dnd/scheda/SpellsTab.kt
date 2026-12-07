@@ -31,16 +31,48 @@ fun SpellsTabContent(
         return
     }
 
+    val currentSheet by rememberUpdatedState(sheet)
+    val currentOnUpdateSheet by rememberUpdatedState(onUpdateSheet)
+
     var editingSpell by remember { mutableStateOf<Pair<Int, SpellItem>?>(null) }
     var inspectSpell by remember { mutableStateOf<SpellItem?>(null) }
     var showEditSlotsDialog by remember { mutableStateOf(false) }
 
     val sortedIndicesByLevel = remember(sheet.spells) {
         (0..9).associateWith { lvl ->
-            val levelIndices = sheet.spells.indices.filter { sheet.spells[it].level == lvl }
-            CharacterRules.sortByItalianName(levelIndices.map { sheet.spells[it].name })
-                .map { levelIndices[it] }
+            sheet.spells.sortedIndicesWhere({ it.name }) { it.level == lvl }
         }.filterValues { it.isNotEmpty() }
+    }
+
+    fun deleteSpell(index: Int, spell: SpellItem) {
+        val list = currentSheet.spells.toMutableList()
+        val targetIdx = if (spell.id.isNotBlank()) {
+            list.indexOfFirst { it.id == spell.id }
+        } else {
+            index
+        }
+        if (targetIdx in list.indices) {
+            list.removeAt(targetIdx)
+            currentOnUpdateSheet(currentSheet.copy(spells = list))
+        }
+    }
+
+    fun saveSpell(index: Int, saved: SpellItem) {
+        val normalized = saved.copy(id = saved.id.ifBlank { UUID.randomUUID().toString() })
+        val list = currentSheet.spells.toMutableList()
+        if (index < 0) {
+            list.add(normalized)
+        } else {
+            val targetIdx = if (normalized.id.isNotBlank()) {
+                list.indexOfFirst { it.id == normalized.id }.takeIf { it >= 0 } ?: index
+            } else {
+                index
+            }
+            if (targetIdx in list.indices) {
+                list[targetIdx] = normalized
+            }
+        }
+        currentOnUpdateSheet(currentSheet.copy(spells = list))
     }
 
     AdaptiveMasonryColumns(
@@ -54,8 +86,10 @@ fun SpellsTabContent(
                         slots = sheet.slots,
                         onEditSlots = { showEditSlotsDialog = true },
                         onUpdateSlot = { level, updatedSlot ->
-                            val next = sheet.slots.toMutableMap().apply { put(level.toString(), updatedSlot) }
-                            onUpdateSheet(sheet.copy(slots = next))
+                            val next = currentSheet.slots.toMutableMap().apply {
+                                put(level.toString(), updatedSlot)
+                            }
+                            currentOnUpdateSheet(currentSheet.copy(slots = next))
                         }
                     )
                 }
@@ -65,13 +99,10 @@ fun SpellsTabContent(
                 SpellbookCard(
                     sheet = sheet,
                     sortedIndicesByLevel = sortedIndicesByLevel,
-                    onUpdateSheet = onUpdateSheet,
+                    onUpdateSheet = { currentOnUpdateSheet(it) },
                     onAddSpell = { editingSpell = -1 to SpellItem() },
                     onEditSpell = { idx, spell -> editingSpell = idx to spell },
-                    onDeleteSpell = { idx ->
-                        val copy = sheet.spells.toMutableList().apply { removeAt(idx) }
-                        onUpdateSheet(sheet.copy(spells = copy))
-                    },
+                    onDeleteSpell = ::deleteSpell,
                     onInspectSpell = { inspectSpell = it }
                 )
             }
@@ -83,7 +114,7 @@ fun SpellsTabContent(
             currentSlots = sheet.slots,
             onDismiss = { showEditSlotsDialog = false },
             onSave = { nextSlots ->
-                onUpdateSheet(sheet.copy(slots = nextSlots))
+                currentOnUpdateSheet(currentSheet.copy(slots = nextSlots))
                 showEditSlotsDialog = false
             }
         )
@@ -95,9 +126,7 @@ fun SpellsTabContent(
             isNew = index < 0,
             onDismiss = { editingSpell = null },
             onSave = { saved ->
-                val list = sheet.spells.toMutableList()
-                if (index < 0) list.add(saved) else list[index] = saved
-                onUpdateSheet(sheet.copy(spells = list))
+                saveSpell(index, saved)
                 editingSpell = null
             }
         )
@@ -257,7 +286,7 @@ private fun SpellbookCard(
     onUpdateSheet: (CharacterSheet) -> Unit,
     onAddSpell: () -> Unit,
     onEditSpell: (Int, SpellItem) -> Unit,
-    onDeleteSpell: (Int) -> Unit,
+    onDeleteSpell: (Int, SpellItem) -> Unit,
     onInspectSpell: (SpellItem) -> Unit
 ) {
     var expandedLevels by remember { mutableStateOf(setOf<Int>()) }
@@ -383,30 +412,32 @@ private fun SpellbookCard(
                         ) {
                             sortedIndices.forEach { idx ->
                                 val spell = sheet.spells[idx]
-                                val isCantrip = spell.level == 0
-                                val isSelected = if (isEditingPrepared) {
-                                    idx in tempSelectedIndices
-                                } else {
-                                    if (isCantrip) spell.cantripKnown else spell.prepared
-                                }
+                                key(spell.id.ifBlank { "spell_$idx" }) {
+                                    val isCantrip = spell.level == 0
+                                    val isSelected = if (isEditingPrepared) {
+                                        idx in tempSelectedIndices
+                                    } else {
+                                        if (isCantrip) spell.cantripKnown else spell.prepared
+                                    }
 
-                                SpellCardItem(
-                                    spell = spell,
-                                    isSelected = isSelected,
-                                    isEditingPrepared = isEditingPrepared,
-                                    onToggleChecked = { checked ->
-                                        val currentCount = if (isCantrip) currentCantripsCount else currentPreparedCount
-                                        val maxAllowed = if (isCantrip) tempCantripLimit else tempPreparedLimit
-                                        if (!checked) {
-                                            tempSelectedIndices = tempSelectedIndices - idx
-                                        } else if (currentCount < maxAllowed) {
-                                            tempSelectedIndices = tempSelectedIndices + idx
-                                        }
-                                    },
-                                    onEdit = { onEditSpell(idx, spell) },
-                                    onDelete = { onDeleteSpell(idx) },
-                                    onInspect = { onInspectSpell(spell) }
-                                )
+                                    SpellCardItem(
+                                        spell = spell,
+                                        isSelected = isSelected,
+                                        isEditingPrepared = isEditingPrepared,
+                                        onToggleChecked = { checked ->
+                                            val currentCount = if (isCantrip) currentCantripsCount else currentPreparedCount
+                                            val maxAllowed = if (isCantrip) tempCantripLimit else tempPreparedLimit
+                                            if (!checked) {
+                                                tempSelectedIndices = tempSelectedIndices - idx
+                                            } else if (currentCount < maxAllowed) {
+                                                tempSelectedIndices = tempSelectedIndices + idx
+                                            }
+                                        },
+                                        onEdit = { onEditSpell(idx, spell) },
+                                        onDelete = { onDeleteSpell(idx, spell) },
+                                        onInspect = { onInspectSpell(spell) }
+                                    )
+                                }
                             }
                         }
                     }

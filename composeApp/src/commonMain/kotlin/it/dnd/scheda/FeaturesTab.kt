@@ -8,7 +8,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -19,8 +18,55 @@ fun FeaturesTabContent(
     sheet: CharacterSheet,
     onUpdateSheet: (CharacterSheet) -> Unit
 ) {
+    val currentSheet by rememberUpdatedState(sheet)
+    val currentOnUpdateSheet by rememberUpdatedState(onUpdateSheet)
+
     var editingFeature by remember { mutableStateOf<Pair<Int, FeatureItem>?>(null) }
     var inspectFeature by remember { mutableStateOf<FeatureItem?>(null) }
+
+    fun updateFeatureUsed(index: Int, feature: FeatureItem, newUsed: Int) {
+        val list = currentSheet.features.toMutableList()
+        val targetIdx = if (feature.id.isNotBlank()) {
+            list.indexOfFirst { it.id == feature.id }
+        } else {
+            index
+        }
+        if (targetIdx in list.indices) {
+            list[targetIdx] = list[targetIdx].copy(used = newUsed)
+            currentOnUpdateSheet(currentSheet.copy(features = list))
+        }
+    }
+
+    fun deleteFeature(index: Int, feature: FeatureItem) {
+        val list = currentSheet.features.toMutableList()
+        val targetIdx = if (feature.id.isNotBlank()) {
+            list.indexOfFirst { it.id == feature.id }
+        } else {
+            index
+        }
+        if (targetIdx in list.indices) {
+            list.removeAt(targetIdx)
+            currentOnUpdateSheet(currentSheet.copy(features = list))
+        }
+    }
+
+    fun saveFeature(index: Int, saved: FeatureItem) {
+        val normalized = saved.copy(id = saved.id.ifBlank { UUID.randomUUID().toString() })
+        val list = currentSheet.features.toMutableList()
+        if (index < 0) {
+            list.add(normalized)
+        } else {
+            val targetIdx = if (normalized.id.isNotBlank()) {
+                list.indexOfFirst { it.id == normalized.id }.takeIf { it >= 0 } ?: index
+            } else {
+                index
+            }
+            if (targetIdx in list.indices) {
+                list[targetIdx] = normalized
+            }
+        }
+        currentOnUpdateSheet(currentSheet.copy(features = list))
+    }
 
     val sectionIcons = listOf("⚔", "✦", "◈")
 
@@ -52,21 +98,16 @@ fun FeaturesTabContent(
                     ) {
                         sortedIndices.forEach { idx ->
                             val feature = sheet.features[idx]
-                            FeatureCardRow(
-                                sheet = sheet,
-                                feature = feature,
-                                onEdit = { editingFeature = idx to feature },
-                                onDelete = {
-                                    val copy = sheet.features.toMutableList().apply { removeAt(idx) }
-                                    onUpdateSheet(sheet.copy(features = copy))
-                                },
-                                onInspect = { inspectFeature = feature },
-                                onUpdateUsed = { newUsed ->
-                                    val copy = sheet.features.toMutableList()
-                                    copy[idx] = feature.copy(used = newUsed)
-                                    onUpdateSheet(sheet.copy(features = copy))
-                                }
-                            )
+                            key(feature.id.ifBlank { "feature_$idx" }) {
+                                FeatureCardRow(
+                                    sheet = sheet,
+                                    feature = feature,
+                                    onEdit = { editingFeature = idx to feature },
+                                    onDelete = { deleteFeature(idx, feature) },
+                                    onInspect = { inspectFeature = feature },
+                                    onUpdateUsed = { newUsed -> updateFeatureUsed(idx, feature, newUsed) }
+                                )
+                            }
                         }
                     }
                 }
@@ -90,9 +131,7 @@ fun FeaturesTabContent(
             isNew = index < 0,
             onDismiss = { editingFeature = null },
             onSave = { saved ->
-                val list = sheet.features.toMutableList()
-                if (index < 0) list.add(saved) else list[index] = saved
-                onUpdateSheet(sheet.copy(features = list))
+                saveFeature(index, saved)
                 editingFeature = null
             }
         )
@@ -164,27 +203,16 @@ private fun FeatureCardRow(
         )
 
         if (feature.description.isNotBlank()) {
-            //val singleLine = feature.description.replace(Regex("\\s+"), " ").trim()
-            //val preview = if (singleLine.length > 60) singleLine.take(60).trimEnd() + "..." else singleLine
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.padding(top = 6.dp)
             ) {
-                /*Text(
-                    text = preview,
-                    color = AppColors.Muted,
-                    fontSize = 12.sp,
-                    fontStyle = FontStyle.Italic,
-                    modifier = Modifier.weight(1f)
-                )*/
                 Text(
                     text = "Descrizione",
                     color = AppColors.Teal,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
-                    modifier = Modifier
-                        .clickable(onClick = onInspect)
-                        //.padding(start = 6.dp)
+                    modifier = Modifier.clickable(onClick = onInspect)
                 )
             }
         }

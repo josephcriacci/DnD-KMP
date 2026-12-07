@@ -15,6 +15,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import java.util.UUID
 
 // ==================== HELPER DI DOMINIO ====================
 
@@ -54,6 +55,9 @@ fun EquipmentTabContent(
     distanceUnit: DistanceUnit,
     onUpdateSheet: (CharacterSheet) -> Unit
 ) {
+    val currentSheet by rememberUpdatedState(sheet)
+    val currentOnUpdateSheet by rememberUpdatedState(onUpdateSheet)
+
     var editingEquipment by remember { mutableStateOf<Pair<Int, EquipmentItem>?>(null) }
     var inspectEquipment by remember { mutableStateOf<EquipmentItem?>(null) }
     var editingCoinKey by remember { mutableStateOf<String?>(null) }
@@ -73,15 +77,48 @@ fun EquipmentTabContent(
         }
     }
 
-    fun updateItemAt(index: Int, transform: (EquipmentItem) -> EquipmentItem) {
-        val list = sheet.equipment.toMutableList()
-        list[index] = transform(list[index])
-        onUpdateSheet(sheet.copy(equipment = list))
+    fun updateItem(index: Int, item: EquipmentItem, transform: (EquipmentItem) -> EquipmentItem) {
+        val list = currentSheet.equipment.toMutableList()
+        val targetIdx = if (item.id.isNotBlank()) {
+            list.indexOfFirst { it.id == item.id }
+        } else {
+            index
+        }
+        if (targetIdx in list.indices) {
+            list[targetIdx] = transform(list[targetIdx])
+            currentOnUpdateSheet(currentSheet.copy(equipment = list))
+        }
     }
 
-    fun deleteItemAt(index: Int) {
-        val list = sheet.equipment.toMutableList().apply { removeAt(index) }
-        onUpdateSheet(sheet.copy(equipment = list))
+    fun deleteItem(index: Int, item: EquipmentItem) {
+        val list = currentSheet.equipment.toMutableList()
+        val targetIdx = if (item.id.isNotBlank()) {
+            list.indexOfFirst { it.id == item.id }
+        } else {
+            index
+        }
+        if (targetIdx in list.indices) {
+            list.removeAt(targetIdx)
+            currentOnUpdateSheet(currentSheet.copy(equipment = list))
+        }
+    }
+
+    fun saveEquipment(index: Int, savedItem: EquipmentItem) {
+        val normalized = savedItem.copy(id = savedItem.id.ifBlank { UUID.randomUUID().toString() })
+        val list = currentSheet.equipment.toMutableList()
+        if (index < 0) {
+            list.add(normalized)
+        } else {
+            val targetIdx = if (normalized.id.isNotBlank()) {
+                list.indexOfFirst { it.id == normalized.id }.takeIf { it >= 0 } ?: index
+            } else {
+                index
+            }
+            if (targetIdx in list.indices) {
+                list[targetIdx] = normalized
+            }
+        }
+        currentOnUpdateSheet(currentSheet.copy(equipment = list))
     }
 
     AdaptiveMasonryColumns(
@@ -92,7 +129,9 @@ fun EquipmentTabContent(
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     CoinsSectionCard(
                         sheet = sheet,
-                        onUpdateCoin = { key, value -> onUpdateSheet(sheet.withCoin(key, value)) },
+                        onUpdateCoin = { key, value ->
+                            currentOnUpdateSheet(currentSheet.withCoin(key, value))
+                        },
                         onEditCoin = { editingCoinKey = it }
                     )
                     EquipmentCategorySection(
@@ -103,9 +142,11 @@ fun EquipmentTabContent(
                         indices = sortedConsumables,
                         sheet = sheet,
                         distanceUnit = distanceUnit,
-                        onUseConsumable = { idx -> updateItemAt(idx) { CharacterRules.useConsumable(it) } },
+                        onUseConsumable = { idx, item ->
+                            updateItem(idx, item) { CharacterRules.useConsumable(it) }
+                        },
                         onEdit = { idx, item -> editingEquipment = idx to item },
-                        onDelete = ::deleteItemAt,
+                        onDelete = ::deleteItem,
                         onInspect = { inspectEquipment = it },
                         onAdd = { editingEquipment = -1 to EquipmentItem(type = "Consumabile", quantity = 1, usesPerUnit = 1) }
                     )
@@ -123,7 +164,7 @@ fun EquipmentTabContent(
                         sheet = sheet,
                         distanceUnit = distanceUnit,
                         onEdit = { idx, item -> editingEquipment = idx to item },
-                        onDelete = ::deleteItemAt,
+                        onDelete = ::deleteItem,
                         onInspect = { inspectEquipment = it },
                         onAdd = { editingEquipment = -1 to EquipmentItem(type = "Arma", category = "Semplice") }
                     )
@@ -135,9 +176,11 @@ fun EquipmentTabContent(
                         indices = sortedDefense,
                         sheet = sheet,
                         distanceUnit = distanceUnit,
-                        onToggleEquip = { idx -> updateItemAt(idx) { it.copy(equipped = !it.equipped) } },
+                        onToggleEquip = { idx, item ->
+                            updateItem(idx, item) { it.copy(equipped = !it.equipped) }
+                        },
                         onEdit = { idx, item -> editingEquipment = idx to item },
-                        onDelete = ::deleteItemAt,
+                        onDelete = ::deleteItem,
                         onInspect = { inspectEquipment = it },
                         onAdd = {
                             editingEquipment = -1 to EquipmentItem(
@@ -169,7 +212,7 @@ fun EquipmentTabContent(
                         )
                     },
                     onEdit = { idx, item -> editingEquipment = idx to item },
-                    onDelete = ::deleteItemAt,
+                    onDelete = ::deleteItem,
                     onInspect = { inspectEquipment = it },
                     onAdd = { editingEquipment = -1 to EquipmentItem(type = "Altro", quantity = 1) }
                 )
@@ -185,14 +228,12 @@ fun EquipmentTabContent(
         inspectEquipment = inspectEquipment,
         onDismissCoin = { editingCoinKey = null },
         onConfirmCoin = { key, value ->
-            onUpdateSheet(sheet.withCoin(key, value))
+            currentOnUpdateSheet(currentSheet.withCoin(key, value))
             editingCoinKey = null
         },
         onDismissEquipment = { editingEquipment = null },
         onSaveEquipment = { index, savedItem ->
-            val list = sheet.equipment.toMutableList()
-            if (index < 0) list.add(savedItem) else list[index] = savedItem
-            onUpdateSheet(sheet.copy(equipment = list))
+            saveEquipment(index, savedItem)
             editingEquipment = null
         },
         onDismissInspect = { inspectEquipment = null }
@@ -249,10 +290,10 @@ private fun EquipmentCategorySection(
     sheet: CharacterSheet,
     distanceUnit: DistanceUnit,
     headerContent: (@Composable () -> Unit)? = null,
-    onToggleEquip: (Int) -> Unit = {},
-    onUseConsumable: (Int) -> Unit = {},
+    onToggleEquip: (Int, EquipmentItem) -> Unit = { _, _ -> },
+    onUseConsumable: (Int, EquipmentItem) -> Unit = { _, _ -> },
     onEdit: (Int, EquipmentItem) -> Unit,
-    onDelete: (Int) -> Unit,
+    onDelete: (Int, EquipmentItem) -> Unit,
     onInspect: (EquipmentItem) -> Unit,
     onAdd: () -> Unit
 ) {
@@ -265,16 +306,18 @@ private fun EquipmentCategorySection(
             ) {
                 indices.forEach { idx ->
                     val item = sheet.equipment[idx]
-                    EquipmentCardRow(
-                        sheet = sheet,
-                        item = item,
-                        distanceUnit = distanceUnit,
-                        onToggleEquip = { onToggleEquip(idx) },
-                        onUseConsumable = { onUseConsumable(idx) },
-                        onEdit = { onEdit(idx, item) },
-                        onDelete = { onDelete(idx) },
-                        onInspect = { onInspect(item) }
-                    )
+                    key(item.id.ifBlank { "equip_$idx" }) {
+                        EquipmentCardRow(
+                            sheet = sheet,
+                            item = item,
+                            distanceUnit = distanceUnit,
+                            onToggleEquip = { onToggleEquip(idx, item) },
+                            onUseConsumable = { onUseConsumable(idx, item) },
+                            onEdit = { onEdit(idx, item) },
+                            onDelete = { onDelete(idx, item) },
+                            onInspect = { onInspect(item) }
+                        )
+                    }
                 }
             }
         }
