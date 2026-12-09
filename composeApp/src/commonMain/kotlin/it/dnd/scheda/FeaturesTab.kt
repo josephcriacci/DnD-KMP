@@ -245,7 +245,7 @@ private fun FeatureFormDialog(
     }
     var isPassive by remember { mutableStateOf(initialFeature.isPassive) }
     var unlimitedUses by remember { mutableStateOf(initialFeature.unlimitedUses) }
-    var baseUses by remember { mutableIntStateOf(maxOf(1, initialFeature.baseUses)) }
+    var baseUses by remember { mutableIntStateOf(maxOf(0, initialFeature.baseUses)) }
     var scalingIdx by remember {
         mutableIntStateOf(DnDConstants.FEATURE_USE_SCALING_KEYS.indexOf(initialFeature.useScaling).coerceAtLeast(0))
     }

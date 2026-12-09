@@ -100,7 +100,7 @@ compose.desktop {
 
         nativeDistributions {
             targetFormats(TargetFormat.Dmg, TargetFormat.Msi, TargetFormat.Exe, TargetFormat.Deb, TargetFormat.AppImage)
-            packageName = "DnD-Scheda"
+            packageName = "Adventure - 5e Character Sheet"
             packageVersion = "1.0.0"
 
             windows {
