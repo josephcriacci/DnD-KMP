@@ -1,4 +1,4 @@
-rootProject.name = "DnD-Scheda"
+rootProject.name = "Adventure - 5e Character Sheet"
 enableFeaturePreview("TYPESAFE_PROJECT_ACCESSORS")
 
 pluginManagement {
