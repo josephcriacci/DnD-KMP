@@ -3,11 +3,11 @@
 
     <application
         android:allowBackup="true"
-        android:label="Scheda D&amp;D"
+        android:label="Adventure - 5e Character Sheet"
         android:supportsRtl="true"
         android:theme="@android:style/Theme.Material.NoActionBar"
-        android:icon="@mipmap/ic_launcher"
-        android:roundIcon="@mipmap/ic_launcher_round">
+        android:icon="@drawable/icon"
+        android:roundIcon="@drawable/icon">
         <activity
             android:name=".MainActivity"
             android:exported="true"
