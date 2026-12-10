@@ -1,16 +1,22 @@
 package it.dnd.scheda
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import java.util.Locale
 import java.util.UUID
 
 @Composable
@@ -21,8 +27,14 @@ fun FeaturesTabContent(
     val currentSheet by rememberUpdatedState(sheet)
     val currentOnUpdateSheet by rememberUpdatedState(onUpdateSheet)
 
+    var selectedCategoryIdx by remember { mutableIntStateOf(0) }
     var editingFeature by remember { mutableStateOf<Pair<Int, FeatureItem>?>(null) }
     var inspectFeature by remember { mutableStateOf<FeatureItem?>(null) }
+
+    val categories = DnDConstants.FEATURE_CATEGORIES
+    val safeCatIdx = selectedCategoryIdx.coerceIn(0, (categories.size - 1).coerceAtLeast(0))
+    val activeCategory = categories.getOrElse(safeCatIdx) { "Misc" }
+    val activeAccent = if (safeCatIdx == 0) AppColors.Gold else AppColors.Teal
 
     fun updateFeatureUsed(index: Int, feature: FeatureItem, newUsed: Int) {
         val list = currentSheet.features.toMutableList()
@@ -68,62 +80,138 @@ fun FeaturesTabContent(
         currentOnUpdateSheet(currentSheet.copy(features = list))
     }
 
-    val sectionIcons = listOf("⚔", "✦", "◈")
+    val sortedIndices = remember(sheet.features, activeCategory) {
+        sheet.features.sortedIndicesWhere({ it.name }) { feature ->
+            if (feature.category in categories) {
+                feature.category == activeCategory
+            } else {
+                activeCategory == "Misc"
+            }
+        }
+    }
 
-    val categoryBlocks = DnDConstants.FEATURE_CATEGORIES.mapIndexed { catIdx, categoryName ->
-        val block: @Composable () -> Unit = {
-            val sortedIndices = remember(sheet.features, categoryName) {
-                sheet.features.sortedIndicesWhere({ it.name }) { feature ->
-                    if (feature.category in DnDConstants.FEATURE_CATEGORIES) {
-                        feature.category == categoryName
-                    } else {
-                        categoryName == "Misc"
+    SectionCard(
+        title = "CAPACITÀ",
+        icon = "✦",
+        accent = activeAccent
+    ) {
+        // 3 Bottoni selettori categoria
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = 12.dp)
+        ) {
+            categories.forEachIndexed { idx, categoryName ->
+                val isSelected = idx == safeCatIdx
+                val btnAccent = if (idx == 0) AppColors.Gold else AppColors.Teal
+                val shortLabel = when {
+                    categoryName.contains("Classe", ignoreCase = true) -> "Classe"
+                    categoryName.contains("Razz", ignoreCase = true) -> "Razziali"
+                    else -> categoryName
+                }
+
+                Surface(
+                    onClick = { selectedCategoryIdx = idx },
+                    shape = RoundedCornerShape(10.dp),
+                    color = if (isSelected) AppColors.CardEquipped else AppColors.CardLight,
+                    border = BorderStroke(
+                        width = if (isSelected) 1.5.dp else 1.dp,
+                        color = if (isSelected) btnAccent else Color.Transparent
+                    ),
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(38.dp)
+                ) {
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(horizontal = 4.dp)
+                    ) {
+                        Text(
+                            text = shortLabel.uppercase(Locale.ITALIAN),
+                            color = if (isSelected) btnAccent else AppColors.Muted,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            textAlign = TextAlign.Center,
+                            lineHeight = 12.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
                 }
             }
-            val accent = if (catIdx == 0) AppColors.Gold else AppColors.Teal
+        }
 
-            SectionCard(title = categoryName.uppercase(), icon = sectionIcons[catIdx], accent = accent) {
-                if (sortedIndices.isEmpty()) {
-                    Text(
-                        text = "Nessuna voce in ${categoryName.lowercase()}",
-                        color = AppColors.Muted,
-                        fontSize = 13.sp,
-                        modifier = Modifier.padding(bottom = 10.dp)
-                    )
-                } else {
-                    Column(
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                        modifier = Modifier.padding(bottom = 10.dp)
-                    ) {
-                        sortedIndices.forEach { idx ->
-                            val feature = sheet.features[idx]
-                            key(feature.id.ifBlank { "feature_$idx" }) {
-                                FeatureCardRow(
-                                    sheet = sheet,
-                                    feature = feature,
-                                    onEdit = { editingFeature = idx to feature },
-                                    onDelete = { deleteFeature(idx, feature) },
-                                    onInspect = { inspectFeature = feature },
-                                    onUpdateUsed = { newUsed -> updateFeatureUsed(idx, feature, newUsed) }
-                                )
+        if (sortedIndices.isEmpty()) {
+            Text(
+                text = "Nessuna voce in ${activeCategory.lowercase(Locale.ITALIAN)}",
+                color = AppColors.Muted,
+                fontSize = 13.sp,
+                modifier = Modifier.padding(bottom = 10.dp)
+            )
+        } else {
+            BoxWithConstraints(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 10.dp)
+            ) {
+                val columns = when {
+                    maxWidth >= 980.dp -> 3
+                    maxWidth >= 560.dp -> 2
+                    else -> 1
+                }
+                val rows = sortedIndices.chunked(columns)
+
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    rows.forEach { rowIndices ->
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(IntrinsicSize.Max)
+                        ) {
+                            rowIndices.forEach { idx ->
+                                val feature = sheet.features[idx]
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .fillMaxHeight()
+                                ) {
+                                    key(feature.id.ifBlank { "feature_$idx" }) {
+                                        FeatureCardRow(
+                                            sheet = sheet,
+                                            feature = feature,
+                                            modifier = Modifier.fillMaxHeight(),
+                                            onEdit = { editingFeature = idx to feature },
+                                            onDelete = { deleteFeature(idx, feature) },
+                                            onInspect = { inspectFeature = feature },
+                                            onUpdateUsed = { newUsed -> updateFeatureUsed(idx, feature, newUsed) }
+                                        )
+                                    }
+                                }
+                            }
+                            repeat(columns - rowIndices.size) {
+                                Spacer(modifier = Modifier.weight(1f))
                             }
                         }
                     }
                 }
-                SmallActionButton(
-                    label = "+ AGGIUNGI",
-                    color = accent,
-                    onClick = { editingFeature = -1 to FeatureItem(category = categoryName) },
-                    modifier = Modifier.fillMaxWidth(),
-                    height = 42.dp
-                )
             }
         }
-        block
-    }
 
-    AdaptiveMasonryColumns(maxDesktopColumns = 3, blocks = categoryBlocks)
+        SmallActionButton(
+            label = "+ AGGIUNGI (${activeCategory.uppercase(Locale.ITALIAN)})",
+            color = activeAccent,
+            onClick = { editingFeature = -1 to FeatureItem(category = activeCategory) },
+            modifier = Modifier.fillMaxWidth(),
+            height = 42.dp
+        )
+    }
 
     editingFeature?.let { (index, feature) ->
         FeatureFormDialog(
@@ -132,6 +220,8 @@ fun FeaturesTabContent(
             onDismiss = { editingFeature = null },
             onSave = { saved ->
                 saveFeature(index, saved)
+                val savedCatIdx = categories.indexOf(saved.category)
+                if (savedCatIdx >= 0) selectedCategoryIdx = savedCatIdx
                 editingFeature = null
             }
         )
@@ -165,6 +255,7 @@ fun FeaturesTabContent(
 private fun FeatureCardRow(
     sheet: CharacterSheet,
     feature: FeatureItem,
+    modifier: Modifier = Modifier,
     onEdit: () -> Unit,
     onDelete: () -> Unit,
     onInspect: () -> Unit,
@@ -174,7 +265,7 @@ private fun FeatureCardRow(
     val used = feature.used.coerceIn(0, maxUses)
 
     Column(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .background(AppColors.CardLight, RoundedCornerShape(14.dp))
             .padding(horizontal = 12.dp, vertical = 10.dp)

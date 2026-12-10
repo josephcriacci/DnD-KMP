@@ -1,5 +1,6 @@
 package it.dnd.scheda
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -19,8 +20,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import java.util.Locale
 import java.util.UUID
 
 // ==================== HELPER DI DOMINIO ====================
@@ -53,6 +56,17 @@ internal fun <T> List<T>.sortedIndicesWhere(
         .map { matching[it] }
 }
 
+internal fun List<EquipmentItem>.sortedEquipmentIndicesWhere(
+    predicate: (EquipmentItem) -> Boolean
+): List<Int> {
+    val baseSorted = sortedIndicesWhere({ it.name }, predicate)
+    val (equipped, unequipped) = baseSorted.partition { idx ->
+        val item = this[idx]
+        (item.type == "Arma" || CharacterRules.isDefensiveType(item.type)) && item.equipped
+    }
+    return equipped + unequipped
+}
+
 // ==================== TAB EQUIPAGGIAMENTO ====================
 
 @Composable
@@ -64,22 +78,25 @@ fun EquipmentTabContent(
     val currentSheet by rememberUpdatedState(sheet)
     val currentOnUpdateSheet by rememberUpdatedState(onUpdateSheet)
 
+    var selectedTabIdx by remember { mutableIntStateOf(0) }
     var editingEquipment by remember { mutableStateOf<Pair<Int, EquipmentItem>?>(null) }
     var inspectEquipment by remember { mutableStateOf<EquipmentItem?>(null) }
     var editingCoinKey by remember { mutableStateOf<String?>(null) }
 
-    val sortedWeapons = remember(sheet.equipment) {
-        sheet.equipment.sortedIndicesWhere({ it.name }) { it.type == "Arma" }
-    }
-    val sortedDefense = remember(sheet.equipment) {
-        sheet.equipment.sortedIndicesWhere({ it.name }) { CharacterRules.isDefensiveType(it.type) }
-    }
-    val sortedConsumables = remember(sheet.equipment) {
-        sheet.equipment.sortedIndicesWhere({ it.name }) { it.type == "Consumabile" }
-    }
-    val sortedMisc = remember(sheet.equipment) {
-        sheet.equipment.sortedIndicesWhere({ it.name }) {
-            it.type != "Arma" && !CharacterRules.isDefensiveType(it.type) && it.type != "Consumabile"
+    val tabLabels = listOf("Armi", "Difesa", "Consum.", "Misc")
+    val tabAccents = listOf(AppColors.Teal, AppColors.Gold, AppColors.Teal, AppColors.Muted)
+    val activeAccent = tabAccents[selectedTabIdx]
+
+    val filteredIndices = remember(sheet.equipment, selectedTabIdx) {
+        sheet.equipment.sortedEquipmentIndicesWhere { item ->
+            when (selectedTabIdx) {
+                0 -> item.type == "Arma"
+                1 -> CharacterRules.isDefensiveType(item.type)
+                2 -> item.type == "Consumabile"
+                else -> item.type != "Arma" &&
+                        !CharacterRules.isDefensiveType(item.type) &&
+                        item.type != "Consumabile"
+            }
         }
     }
 
@@ -127,104 +144,196 @@ fun EquipmentTabContent(
         currentOnUpdateSheet(currentSheet.copy(equipment = list))
     }
 
-    AdaptiveMasonryColumns(
-        maxDesktopColumns = 3,
-        blocks = listOf(
-            // COLONNA 1: Monete + Consumabili
-            {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    CoinsSectionCard(
-                        sheet = sheet,
-                        onUpdateCoin = { key, value ->
-                            currentOnUpdateSheet(currentSheet.withCoin(key, value))
-                        },
-                        onEditCoin = { editingCoinKey = it }
-                    )
-                    EquipmentCategorySection(
-                        title = "CONSUMABILI",
-                        icon = "⚗",
-                        accent = AppColors.Teal,
-                        addLabel = "+ AGGIUNGI CONSUMABILE",
-                        indices = sortedConsumables,
-                        sheet = sheet,
-                        distanceUnit = distanceUnit,
-                        onUseConsumable = { idx, item ->
-                            updateItem(idx, item) { CharacterRules.useConsumable(it) }
-                        },
-                        onEdit = { idx, item -> editingEquipment = idx to item },
-                        onDelete = ::deleteItem,
-                        onInspect = { inspectEquipment = it },
-                        onAdd = { editingEquipment = -1 to EquipmentItem(type = "Consumabile", quantity = 1, usesPerUnit = 1) }
-                    )
-                }
-            },
-            // COLONNA 2: Armi + Armature e Scudi
-            {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    EquipmentCategorySection(
-                        title = "ARMI",
-                        icon = "⚔",
-                        accent = AppColors.Teal,
-                        addLabel = "+ AGGIUNGI ARMA",
-                        indices = sortedWeapons,
-                        sheet = sheet,
-                        distanceUnit = distanceUnit,
-                        onEdit = { idx, item -> editingEquipment = idx to item },
-                        onDelete = ::deleteItem,
-                        onInspect = { inspectEquipment = it },
-                        onAdd = { editingEquipment = -1 to EquipmentItem(type = "Arma", category = "Semplice") }
-                    )
-                    EquipmentCategorySection(
-                        title = "ARMATURE E SCUDI",
-                        icon = "⛨",
-                        accent = AppColors.Gold,
-                        addLabel = "+ AGGIUNGI ARMATURA O SCUDO",
-                        indices = sortedDefense,
-                        sheet = sheet,
-                        distanceUnit = distanceUnit,
-                        onToggleEquip = { idx, item ->
-                            updateItem(idx, item) { it.copy(equipped = !it.equipped) }
-                        },
-                        onEdit = { idx, item -> editingEquipment = idx to item },
-                        onDelete = ::deleteItem,
-                        onInspect = { inspectEquipment = it },
-                        onAdd = {
-                            editingEquipment = -1 to EquipmentItem(
-                                type = "Armatura",
-                                category = "Leggera",
-                                armorBase = 11,
-                                maxDexBonus = -1
+    val equipmentSectionBlock: @Composable () -> Unit = {
+        SectionCard(
+            title = "EQUIPAGGIAMENTO",
+            icon = "⚔",
+            accent = activeAccent
+        ) {
+            // Bottoni selettori categoria equipaggiamento
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 10.dp)
+            ) {
+                tabLabels.forEachIndexed { idx, label ->
+                    val isSelected = idx == selectedTabIdx
+                    val btnAccent = tabAccents[idx]
+
+                    Surface(
+                        onClick = { selectedTabIdx = idx },
+                        shape = RoundedCornerShape(10.dp),
+                        color = if (isSelected) AppColors.CardEquipped else AppColors.CardLight,
+                        border = BorderStroke(
+                            width = if (isSelected) 1.5.dp else 1.dp,
+                            color = if (isSelected) btnAccent else Color.Transparent
+                        ),
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(38.dp)
+                    ) {
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(horizontal = 4.dp)
+                        ) {
+                            Text(
+                                text = label.uppercase(Locale.ITALIAN),
+                                color = if (isSelected) btnAccent else AppColors.Muted,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                textAlign = TextAlign.Center,
+                                lineHeight = 12.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
-                    )
+                    }
                 }
-            },
-            // COLONNA 3: Misc
-            {
-                EquipmentCategorySection(
-                    title = "MISC",
-                    icon = "◇",
-                    accent = AppColors.Muted,
-                    addLabel = "+ AGGIUNGI MISC",
-                    indices = sortedMisc,
-                    sheet = sheet,
-                    distanceUnit = distanceUnit,
-                    headerContent = {
-                        Text(
-                            text = "Peso totale equipaggiamento: ${CharacterRules.totalEquipmentWeight(sheet)} lb",
-                            color = AppColors.Muted,
-                            fontSize = 13.sp,
-                            modifier = Modifier.padding(bottom = 10.dp)
-                        )
-                    },
-                    onEdit = { idx, item -> editingEquipment = idx to item },
-                    onDelete = ::deleteItem,
-                    onInspect = { inspectEquipment = it },
-                    onAdd = { editingEquipment = -1 to EquipmentItem(type = "Altro", quantity = 1) }
-                )
             }
+
+            Text(
+                text = "Peso totale equipaggiamento: ${CharacterRules.totalEquipmentWeight(sheet)} lb",
+                color = AppColors.Muted,
+                fontSize = 12.sp,
+                modifier = Modifier.padding(bottom = 10.dp)
+            )
+
+            if (filteredIndices.isEmpty()) {
+                val emptyLabel = when (selectedTabIdx) {
+                    0 -> "Nessuna arma"
+                    1 -> "Nessuna armatura o scudo"
+                    2 -> "Nessun consumabile"
+                    else -> "Nessun oggetto misc"
+                }
+                Text(
+                    text = emptyLabel,
+                    color = AppColors.Muted,
+                    fontSize = 13.sp,
+                    modifier = Modifier.padding(bottom = 10.dp)
+                )
+            } else {
+                BoxWithConstraints(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 10.dp)
+                ) {
+                    val columns = if (maxWidth >= 560.dp) 2 else 1
+                    val rows = filteredIndices.chunked(columns)
+
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        rows.forEach { rowIndices ->
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(IntrinsicSize.Max)
+                            ) {
+                                rowIndices.forEach { idx ->
+                                    val item = sheet.equipment[idx]
+                                    Box(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .fillMaxHeight()
+                                    ) {
+                                        key(item.id.ifBlank { "equip_$idx" }) {
+                                            EquipmentCardRow(
+                                                sheet = sheet,
+                                                item = item,
+                                                distanceUnit = distanceUnit,
+                                                modifier = Modifier.fillMaxHeight(),
+                                                onToggleEquip = {
+                                                    updateItem(idx, item) { it.copy(equipped = !it.equipped) }
+                                                },
+                                                onUseConsumable = {
+                                                    updateItem(idx, item) { CharacterRules.useConsumable(it) }
+                                                },
+                                                onEdit = { editingEquipment = idx to item },
+                                                onDelete = { deleteItem(idx, item) },
+                                                onInspect = { inspectEquipment = item }
+                                            )
+                                        }
+                                    }
+                                }
+                                repeat(columns - rowIndices.size) {
+                                    Spacer(modifier = Modifier.weight(1f))
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            val addLabel = when (selectedTabIdx) {
+                0 -> "+ AGGIUNGI ARMA"
+                1 -> "+ AGGIUNGI ARMATURA O SCUDO"
+                2 -> "+ AGGIUNGI CONSUMABILE"
+                else -> "+ AGGIUNGI MISC"
+            }
+
+            SmallActionButton(
+                label = addLabel,
+                color = activeAccent,
+                onClick = {
+                    editingEquipment = -1 to when (selectedTabIdx) {
+                        0 -> EquipmentItem(type = "Arma", category = "Semplice")
+                        1 -> EquipmentItem(
+                            type = "Armatura",
+                            category = "Leggera",
+                            armorBase = 11,
+                            maxDexBonus = -1
+                        )
+                        2 -> EquipmentItem(type = "Consumabile", quantity = 1, usesPerUnit = 1)
+                        else -> EquipmentItem(type = "Altro", quantity = 1)
+                    }
+                },
+                modifier = Modifier.fillMaxWidth(),
+                height = 42.dp
+            )
+        }
+    }
+
+    val coinsSectionBlock: @Composable () -> Unit = {
+        CoinsSectionCard(
+            sheet = sheet,
+            onUpdateCoin = { key, value ->
+                currentOnUpdateSheet(currentSheet.withCoin(key, value))
+            },
+            onEditCoin = { editingCoinKey = it }
         )
-    )
+    }
+
+    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+        val isPhone = maxWidth < 720.dp
+
+        if (isPhone) {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                equipmentSectionBlock()
+                coinsSectionBlock()
+            }
+        } else {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                verticalAlignment = Alignment.Top,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Box(modifier = Modifier.weight(0.68f)) {
+                    equipmentSectionBlock()
+                }
+                Box(modifier = Modifier.weight(0.32f)) {
+                    coinsSectionBlock()
+                }
+            }
+        }
+    }
 
     EquipmentTabDialogs(
         sheet = sheet,
@@ -240,6 +349,12 @@ fun EquipmentTabContent(
         onDismissEquipment = { editingEquipment = null },
         onSaveEquipment = { index, savedItem ->
             saveEquipment(index, savedItem)
+            selectedTabIdx = when {
+                savedItem.type == "Arma" -> 0
+                CharacterRules.isDefensiveType(savedItem.type) -> 1
+                savedItem.type == "Consumabile" -> 2
+                else -> 3
+            }
             editingEquipment = null
         },
         onDismissInspect = { inspectEquipment = null }
@@ -287,73 +402,25 @@ private fun CoinsSectionCard(
 }
 
 @Composable
-private fun EquipmentCategorySection(
-    title: String,
-    icon: String,
-    accent: Color,
-    addLabel: String,
-    indices: List<Int>,
-    sheet: CharacterSheet,
-    distanceUnit: DistanceUnit,
-    headerContent: (@Composable () -> Unit)? = null,
-    onToggleEquip: (Int, EquipmentItem) -> Unit = { _, _ -> },
-    onUseConsumable: (Int, EquipmentItem) -> Unit = { _, _ -> },
-    onEdit: (Int, EquipmentItem) -> Unit,
-    onDelete: (Int, EquipmentItem) -> Unit,
-    onInspect: (EquipmentItem) -> Unit,
-    onAdd: () -> Unit
-) {
-    SectionCard(title = title, icon = icon, accent = accent) {
-        headerContent?.invoke()
-        if (indices.isNotEmpty()) {
-            Column(
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.padding(bottom = 10.dp)
-            ) {
-                indices.forEach { idx ->
-                    val item = sheet.equipment[idx]
-                    key(item.id.ifBlank { "equip_$idx" }) {
-                        EquipmentCardRow(
-                            sheet = sheet,
-                            item = item,
-                            distanceUnit = distanceUnit,
-                            onToggleEquip = { onToggleEquip(idx, item) },
-                            onUseConsumable = { onUseConsumable(idx, item) },
-                            onEdit = { onEdit(idx, item) },
-                            onDelete = { onDelete(idx, item) },
-                            onInspect = { onInspect(item) }
-                        )
-                    }
-                }
-            }
-        }
-        SmallActionButton(
-            label = addLabel,
-            color = accent,
-            onClick = onAdd,
-            modifier = Modifier.fillMaxWidth(),
-            height = 44.dp
-        )
-    }
-}
-
-@Composable
 private fun EquipmentCardRow(
     sheet: CharacterSheet,
     item: EquipmentItem,
     distanceUnit: DistanceUnit,
+    modifier: Modifier = Modifier,
     onToggleEquip: () -> Unit,
     onUseConsumable: () -> Unit,
     onEdit: () -> Unit,
     onDelete: () -> Unit,
     onInspect: () -> Unit
 ) {
+    val isWeapon = item.type == "Arma"
     val isArmorOrShield = CharacterRules.isDefensiveType(item.type)
+    val isEquippable = isWeapon || isArmorOrShield
     val isConsumable = item.type == "Consumabile"
-    val cardBg = if (isArmorOrShield && item.equipped) AppColors.CardEquipped else AppColors.CardLight
+    val cardBg = if (isEquippable && item.equipped) AppColors.CardEquipped else AppColors.CardLight
 
     Column(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .background(cardBg, RoundedCornerShape(14.dp))
             .padding(horizontal = 14.dp, vertical = 12.dp)
@@ -384,7 +451,7 @@ private fun EquipmentCardRow(
                 )
                 Spacer(Modifier.width(4.dp))
             }
-            if (isArmorOrShield) {
+            if (isEquippable) {
                 Surface(
                     onClick = onToggleEquip,
                     shape = RoundedCornerShape(10.dp),

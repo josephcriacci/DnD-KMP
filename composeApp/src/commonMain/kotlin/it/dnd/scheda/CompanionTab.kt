@@ -41,6 +41,11 @@ import java.text.Collator
 import java.util.Locale
 import java.util.UUID
 
+private sealed interface CompanionFeatureGridRow {
+    data class FullWidth(val index: Int) : CompanionFeatureGridRow
+    data class MultiColumn(val indices: List<Int>) : CompanionFeatureGridRow
+}
+
 @Composable
 fun CompanionTabContent(
     sheet: CharacterSheet,
@@ -1319,7 +1324,6 @@ private fun CompanionSkillAbilityGroup(
 }
 
 // ==================== SEZIONE CAPACITÀ UNIFICATA ====================
-
 @Composable
 private fun CompanionFeaturesSection(
     companion: CompanionSheet,
@@ -1453,21 +1457,49 @@ private fun CompanionFeaturesSection(
                 modifier = Modifier.padding(bottom = 10.dp)
             )
         } else {
-            Column(
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.padding(bottom = 10.dp)
+            BoxWithConstraints(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 10.dp)
             ) {
-                sortedIndices.forEach { idx ->
-                    val feature = companion.features[idx]
-                    key(feature.id.ifBlank { "comp_feature_$idx" }) {
-                        CompanionFeatureCardRow(
-                            companion = companion,
-                            feature = feature,
-                            onEdit = { editingFeature = idx to feature },
-                            onDelete = { deleteFeature(idx, feature) },
-                            onInspect = { inspectFeature = feature },
-                            onUpdateUsed = { newUsed -> updateFeatureUsed(idx, feature, newUsed) }
-                        )
+                val columns = if (maxWidth >= 560.dp) 2 else 1
+                val rows = sortedIndices.chunked(columns)
+
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    rows.forEach { rowIndices ->
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(IntrinsicSize.Max)
+                        ) {
+                            rowIndices.forEach { idx ->
+                                val feature = companion.features[idx]
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .fillMaxHeight()
+                                ) {
+                                    key(feature.id.ifBlank { "comp_feature_$idx" }) {
+                                        CompanionFeatureCardRow(
+                                            companion = companion,
+                                            feature = feature,
+                                            modifier = Modifier.fillMaxHeight(),
+                                            onEdit = { editingFeature = idx to feature },
+                                            onDelete = { deleteFeature(idx, feature) },
+                                            onInspect = { inspectFeature = feature },
+                                            onUpdateUsed = { newUsed -> updateFeatureUsed(idx, feature, newUsed) }
+                                        )
+                                    }
+                                }
+                            }
+                            repeat(columns - rowIndices.size) {
+                                Spacer(modifier = Modifier.weight(1f))
+                            }
+                        }
                     }
                 }
             }
@@ -1524,6 +1556,7 @@ private fun CompanionFeaturesSection(
 private fun CompanionFeatureCardRow(
     companion: CompanionSheet,
     feature: FeatureItem,
+    modifier: Modifier = Modifier,
     onEdit: () -> Unit,
     onDelete: () -> Unit,
     onInspect: () -> Unit,
@@ -1533,7 +1566,7 @@ private fun CompanionFeatureCardRow(
     val used = feature.used.coerceIn(0, maxUses)
 
     Column(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .background(AppColors.CardLight, RoundedCornerShape(14.dp))
             .padding(horizontal = 12.dp, vertical = 10.dp)
@@ -1682,7 +1715,7 @@ private fun CompanionEquipmentSection(
     val activeAccent = tabAccents[selectedTabIdx]
 
     val filteredIndices = remember(companion.equipment, selectedTabIdx) {
-        companion.equipment.sortedIndicesWhere({ it.name }) { item ->
+        companion.equipment.sortedEquipmentIndicesWhere { item ->
             when (selectedTabIdx) {
                 0 -> item.type == "Arma"
                 1 -> CharacterRules.isDefensiveType(item.type)
@@ -1808,27 +1841,55 @@ private fun CompanionEquipmentSection(
                 modifier = Modifier.padding(bottom = 10.dp)
             )
         } else {
-            Column(
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.padding(bottom = 10.dp)
+            BoxWithConstraints(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 10.dp)
             ) {
-                filteredIndices.forEach { idx ->
-                    val item = companion.equipment[idx]
-                    key(item.id.ifBlank { "comp_equip_$idx" }) {
-                        CompanionEquipmentCardRow(
-                            companion = companion,
-                            item = item,
-                            distanceUnit = distanceUnit,
-                            onToggleEquip = {
-                                updateItem(idx, item) { it.copy(equipped = !it.equipped) }
-                            },
-                            onUseConsumable = {
-                                updateItem(idx, item) { CharacterRules.useConsumable(it) }
-                            },
-                            onEdit = { editingEquipment = idx to item },
-                            onDelete = { deleteItem(idx, item) },
-                            onInspect = { inspectEquipment = item }
-                        )
+                val columns = if (maxWidth >= 560.dp) 2 else 1
+                val rows = filteredIndices.chunked(columns)
+
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    rows.forEach { rowIndices ->
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(IntrinsicSize.Max)
+                        ) {
+                            rowIndices.forEach { idx ->
+                                val item = companion.equipment[idx]
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .fillMaxHeight()
+                                ) {
+                                    key(item.id.ifBlank { "comp_equip_$idx" }) {
+                                        CompanionEquipmentCardRow(
+                                            companion = companion,
+                                            item = item,
+                                            distanceUnit = distanceUnit,
+                                            modifier = Modifier.fillMaxHeight(),
+                                            onToggleEquip = {
+                                                updateItem(idx, item) { it.copy(equipped = !it.equipped) }
+                                            },
+                                            onUseConsumable = {
+                                                updateItem(idx, item) { CharacterRules.useConsumable(it) }
+                                            },
+                                            onEdit = { editingEquipment = idx to item },
+                                            onDelete = { deleteItem(idx, item) },
+                                            onInspect = { inspectEquipment = item }
+                                        )
+                                    }
+                                }
+                            }
+                            repeat(columns - rowIndices.size) {
+                                Spacer(modifier = Modifier.weight(1f))
+                            }
+                        }
                     }
                 }
             }
@@ -1908,18 +1969,21 @@ private fun CompanionEquipmentCardRow(
     companion: CompanionSheet,
     item: EquipmentItem,
     distanceUnit: DistanceUnit,
+    modifier: Modifier = Modifier,
     onToggleEquip: () -> Unit,
     onUseConsumable: () -> Unit,
     onEdit: () -> Unit,
     onDelete: () -> Unit,
     onInspect: () -> Unit
 ) {
+    val isWeapon = item.type == "Arma"
     val isArmorOrShield = CharacterRules.isDefensiveType(item.type)
+    val isEquippable = isWeapon || isArmorOrShield
     val isConsumable = item.type == "Consumabile"
-    val cardBg = if (isArmorOrShield && item.equipped) AppColors.CardEquipped else AppColors.CardLight
+    val cardBg = if (isEquippable && item.equipped) AppColors.CardEquipped else AppColors.CardLight
 
     Column(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .background(cardBg, RoundedCornerShape(14.dp))
             .padding(horizontal = 14.dp, vertical = 12.dp)
@@ -1950,7 +2014,7 @@ private fun CompanionEquipmentCardRow(
                 )
                 Spacer(Modifier.width(4.dp))
             }
-            if (isArmorOrShield) {
+            if (isEquippable) {
                 Surface(
                     onClick = onToggleEquip,
                     shape = RoundedCornerShape(10.dp),
