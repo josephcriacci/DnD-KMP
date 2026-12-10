@@ -1,4 +1,4 @@
-name: Build & Publish Release
+name: Build e Pubblica Release
 
 on:
   push:
@@ -25,6 +25,9 @@ jobs:
       - name: Configura Gradle
         uses: gradle/actions/setup-gradle@v4
 
+      - name: Estrai versione dal tag
+        run: echo "APP_VERSION=${GITHUB_REF_NAME#v}" >> $GITHUB_ENV
+
       - name: Ricrea keystore di firma
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
@@ -37,13 +40,13 @@ jobs:
         run: ./gradlew :composeApp:assembleRelease
 
       - name: Prepara file APK
-        run: cp composeApp/build/outputs/apk/release/composeApp-release.apk DnD-Scheda-Android.apk
+        run: cp composeApp/build/outputs/apk/release/composeApp-release.apk Adventure-5eCharacterSheet.apk
 
       - name: Carica artefatto Android
         uses: actions/upload-artifact@v4
         with:
           name: android-apk
-          path: DnD-Scheda-Android.apk
+          path: Adventure-5eCharacterSheet.apk
 
   build-windows:
     name: Compila Installer (Windows)
@@ -61,6 +64,12 @@ jobs:
       - name: Configura Gradle
         uses: gradle/actions/setup-gradle@v4
 
+      - name: Estrai versione dal tag
+        shell: pwsh
+        run: |
+          $version = "${{ github.ref_name }}" -replace '^v', ''
+          echo "APP_VERSION=$version" >> $env:GITHUB_ENV
+
       - name: Compila installer Windows (.exe)
         run: .\gradlew.bat :composeApp:packageExe
 
@@ -71,19 +80,18 @@ jobs:
           path: composeApp/build/compose/binaries/main/exe/*.exe
 
   publish-release:
-    name: Pubblica GitHub Release
+    name: Crea GitHub Release
     needs: [build-android, build-windows]
     runs-on: ubuntu-latest
     steps:
-      - name: Scarica eseguibili compilati
+      - name: Scarica tutti gli artefatti
         uses: actions/download-artifact@v4
         with:
           path: artifacts
+          merge-multiple: true
 
-      - name: Crea Release e allega APK + EXE
+      - name: Pubblica Release su GitHub
         uses: softprops/action-gh-release@v2
         with:
           generate_release_notes: true
-          files: |
-            artifacts/android-apk/*.apk
-            artifacts/windows-exe/*.exe
+          files: artifacts/*

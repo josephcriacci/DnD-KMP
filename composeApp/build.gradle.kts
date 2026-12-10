@@ -59,7 +59,7 @@ android {
         minSdk = 24
         targetSdk = 34
         versionCode = 1
-        versionName = localProperties.getProperty("VERSION") ?: System.getenv("VERSION")
+        versionName = System.getenv("APP_VERSION") ?: "1.0.0"
     }
 
     compileOptions {
@@ -99,10 +99,9 @@ compose.desktop {
         mainClass = "it.dnd.scheda.MainKt"
 
         nativeDistributions {
-            targetFormats(TargetFormat.Dmg, TargetFormat.Msi, TargetFormat.Exe, TargetFormat.Deb, TargetFormat.AppImage)
-            packageName = "Adventure - 5e Character Sheet"
-            packageVersion = "1.0.0"
-
+            targetFormats(TargetFormat.Exe)
+            packageName = "Adventure-5eCharacterSheet"
+            packageVersion = System.getenv("APP_VERSION") ?: "1.0.0"
             windows {
                 iconFile.set(project.file("icons/icon.ico"))
             }

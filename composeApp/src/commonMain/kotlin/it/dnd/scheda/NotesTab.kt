@@ -1,23 +1,20 @@
 package it.dnd.scheda
 
-import androidx.compose.foundation.background
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
-import androidx.compose.ui.graphics.drawscope.Fill
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.util.Locale
@@ -33,7 +30,7 @@ fun NotesTabContent(
     val currentSheet by rememberUpdatedState(sheet)
     val currentOnUpdateSheet by rememberUpdatedState(onUpdateSheet)
 
-    var expandedCategories by remember(sheet.id) { mutableStateOf(setOf<String>()) }
+    var selectedCategory by remember(sheet.id) { mutableStateOf("") }
     var editingNote by remember { mutableStateOf<Pair<Int, NoteItem>?>(null) }
     var inspectNote by remember { mutableStateOf<NoteItem?>(null) }
 
@@ -46,19 +43,24 @@ fun NotesTabContent(
         DnDConstants.DEFAULT_NOTE_CATEGORIES + sortedCustom
     }
 
-    val groupedNotesByCategory = remember(sheet.notes) {
-        val groups = linkedMapOf<String, MutableList<Int>>()
-        sheet.notes.forEachIndexed { idx, note ->
-            val cat = note.category.trim().ifBlank { "Generale" }
-            groups.getOrPut(cat) { mutableListOf() }.add(idx)
+    val activeCategory = remember(availableCategories, selectedCategory) {
+        if (selectedCategory in availableCategories) {
+            selectedCategory
+        } else {
+            availableCategories.firstOrNull() ?: "Generale"
         }
-        val catNames = groups.keys.toList()
-        val sortedCatOrder = CharacterRules.sortByItalianName(catNames).map { catNames[it] }
+    }
 
-        sortedCatOrder.associateWith { cat ->
-            val indices = groups[cat].orEmpty()
-            val sortedWithin = CharacterRules.sortByItalianName(indices.map { sheet.notes[it].title })
-            sortedWithin.map { indices[it] }
+    val activeAccent = if (availableCategories.indexOf(activeCategory) == 0) {
+        AppColors.Gold
+    } else {
+        AppColors.Teal
+    }
+
+    val sortedIndices = remember(sheet.notes, activeCategory) {
+        sheet.notes.sortedIndicesWhere({ it.title }) { note ->
+            val cat = note.category.trim().ifBlank { "Generale" }
+            cat == activeCategory
         }
     }
 
@@ -96,73 +98,117 @@ fun NotesTabContent(
                 list[targetIdx] = normalized
             }
         }
-        expandedCategories = expandedCategories + cleanCategory
+        selectedCategory = cleanCategory
         currentOnUpdateSheet(currentSheet.copy(notes = list))
     }
 
     SectionCard(
         title = "NOTE DI CAMPAGNA",
         icon = "✎",
-        accent = AppColors.Teal
+        accent = activeAccent
     ) {
-        Text(
-            text = "Note salvate: ${sheet.notes.size}  ·  Categorie: ${groupedNotesByCategory.size}",
-            color = AppColors.Text,
-            fontSize = 14.sp,
-            modifier = Modifier.padding(bottom = 10.dp)
-        )
+        // Bottoni selettori categoria (adattivi: riempiono la riga se sono pochi, scrollano se sono tanti)
+        BoxWithConstraints(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = 12.dp)
+        ) {
+            val useScroll = availableCategories.size > 4 && maxWidth < (availableCategories.size * 120).dp
 
-        if (sheet.notes.isEmpty()) {
-            Text(
-                text = "Nessuna nota aggiunta.",
-                color = AppColors.Muted,
-                fontSize = 13.sp,
-                modifier = Modifier.padding(bottom = 8.dp)
-            )
-        } else {
-            groupedNotesByCategory.forEach { (category, sortedIndices) ->
-                val isExpanded = category in expandedCategories
-                val headerText = "${if (isExpanded) "▾  " else "▸  "}${category.uppercase(Locale.ITALIAN)} (${sortedIndices.size})"
-
-                Column(modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(44.dp)
-                            .background(AppColors.CardLight, RoundedCornerShape(10.dp))
-                            .clickable {
-                                expandedCategories = if (isExpanded) {
-                                    expandedCategories - category
-                                } else {
-                                    expandedCategories + category
-                                }
-                            }
-                            .padding(horizontal = 10.dp)
-                    ) {
-                        Text(
-                            text = headerText,
-                            color = AppColors.Gold,
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.Bold
+            if (useScroll) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
+                ) {
+                    availableCategories.forEachIndexed { idx, categoryName ->
+                        val isSelected = categoryName == activeCategory
+                        val btnAccent = if (idx == 0) AppColors.Gold else AppColors.Teal
+                        NoteCategoryTabButton(
+                            label = categoryName,
+                            isSelected = isSelected,
+                            accent = btnAccent,
+                            onClick = { selectedCategory = categoryName },
+                            modifier = Modifier
+                                .widthIn(min = 104.dp)
+                                .height(38.dp)
                         )
                     }
+                }
+            } else {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    availableCategories.forEachIndexed { idx, categoryName ->
+                        val isSelected = categoryName == activeCategory
+                        val btnAccent = if (idx == 0) AppColors.Gold else AppColors.Teal
+                        NoteCategoryTabButton(
+                            label = categoryName,
+                            isSelected = isSelected,
+                            accent = btnAccent,
+                            onClick = { selectedCategory = categoryName },
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(38.dp)
+                        )
+                    }
+                }
+            }
+        }
 
-                    if (isExpanded) {
-                        Column(
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                            modifier = Modifier.padding(top = 6.dp)
+        if (sortedIndices.isEmpty()) {
+            Text(
+                text = "Nessuna nota in ${activeCategory.lowercase(Locale.ITALIAN)}",
+                color = AppColors.Muted,
+                fontSize = 13.sp,
+                modifier = Modifier.padding(bottom = 10.dp)
+            )
+        } else {
+            BoxWithConstraints(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 10.dp)
+            ) {
+                val columns = when {
+                    maxWidth >= 980.dp -> 3
+                    maxWidth >= 560.dp -> 2
+                    else -> 1
+                }
+                val rows = sortedIndices.chunked(columns)
+
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    rows.forEach { rowIndices ->
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(IntrinsicSize.Max)
                         ) {
-                            sortedIndices.forEach { idx ->
+                            rowIndices.forEach { idx ->
                                 val note = sheet.notes[idx]
-                                key(note.id.ifBlank { "note_$idx" }) {
-                                    NoteCardItem(
-                                        note = note,
-                                        onEdit = { editingNote = idx to note },
-                                        onDelete = { deleteNote(idx, note) },
-                                        onInspect = { inspectNote = note }
-                                    )
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .fillMaxHeight()
+                                ) {
+                                    key(note.id.ifBlank { "note_$idx" }) {
+                                        NoteCardItem(
+                                            note = note,
+                                            modifier = Modifier.fillMaxHeight(),
+                                            onEdit = { editingNote = idx to note },
+                                            onDelete = { deleteNote(idx, note) },
+                                            onInspect = { inspectNote = note }
+                                        )
+                                    }
                                 }
+                            }
+                            repeat(columns - rowIndices.size) {
+                                Spacer(modifier = Modifier.weight(1f))
                             }
                         }
                     }
@@ -170,13 +216,12 @@ fun NotesTabContent(
             }
         }
 
-        Spacer(Modifier.height(4.dp))
         SmallActionButton(
-            label = "+ AGGIUNGI NOTA",
-            color = AppColors.Teal,
-            onClick = { editingNote = -1 to NoteItem() },
+            label = "+ AGGIUNGI (${activeCategory.uppercase(Locale.ITALIAN)})",
+            color = activeAccent,
+            onClick = { editingNote = -1 to NoteItem(category = activeCategory) },
             modifier = Modifier.fillMaxWidth(),
-            height = 48.dp
+            height = 42.dp
         )
     }
 
@@ -205,8 +250,47 @@ fun NotesTabContent(
 }
 
 @Composable
+private fun NoteCategoryTabButton(
+    label: String,
+    isSelected: Boolean,
+    accent: Color,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(10.dp),
+        color = if (isSelected) AppColors.CardEquipped else AppColors.CardLight,
+        border = BorderStroke(
+            width = if (isSelected) 1.5.dp else 1.dp,
+            color = if (isSelected) accent else Color.Transparent
+        ),
+        modifier = modifier
+    ) {
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 8.dp)
+        ) {
+            Text(
+                text = label.uppercase(Locale.ITALIAN),
+                color = if (isSelected) accent else AppColors.Muted,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold,
+                textAlign = TextAlign.Center,
+                lineHeight = 12.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
+@Composable
 private fun NoteCardItem(
     note: NoteItem,
+    modifier: Modifier = Modifier,
     onEdit: () -> Unit,
     onDelete: () -> Unit,
     onInspect: () -> Unit
@@ -214,7 +298,7 @@ private fun NoteCardItem(
     Surface(
         shape = RoundedCornerShape(14.dp),
         color = AppColors.CardLight,
-        modifier = Modifier.fillMaxWidth()
+        modifier = modifier.fillMaxWidth()
     ) {
         Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {

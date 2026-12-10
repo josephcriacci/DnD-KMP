@@ -17,6 +17,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.style.LineHeightStyle
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -25,6 +27,13 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+
+private val CenteredButtonTextStyle = TextStyle(
+    lineHeightStyle = LineHeightStyle(
+        alignment = LineHeightStyle.Alignment.Center,
+        trim = LineHeightStyle.Trim.Both
+    )
+)
 
 @Composable
 fun SectionCard(
@@ -50,14 +59,18 @@ fun SectionCard(
             Text(
                 text = icon,
                 fontSize = 22.sp,
+                lineHeight = 22.sp,
                 color = accent,
+                style = CenteredButtonTextStyle,
                 modifier = Modifier.width(34.dp)
             )
             Text(
                 text = title,
                 fontSize = 14.sp,
+                lineHeight = 14.sp,
                 fontWeight = FontWeight.Bold,
                 color = accent,
+                style = CenteredButtonTextStyle,
                 modifier = Modifier.weight(1f)
             )
             if (actionLabel != null && onAction != null) {
@@ -95,14 +108,18 @@ fun SmallActionButton(
     ) {
         Box(
             contentAlignment = Alignment.Center,
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+            modifier = Modifier
+                .defaultMinSize(minHeight = height)
+                .padding(horizontal = 12.dp, vertical = 6.dp)
         ) {
             Text(
                 text = label,
                 color = if (enabled) color else AppColors.Muted.copy(alpha = 0.5f),
                 fontSize = 12.sp,
+                lineHeight = 14.sp,
                 fontWeight = FontWeight.SemiBold,
-                textAlign = TextAlign.Center
+                textAlign = TextAlign.Center,
+                style = CenteredButtonTextStyle
             )
         }
     }
@@ -122,13 +139,18 @@ fun SectionActionButton(
     ) {
         Box(
             contentAlignment = Alignment.Center,
-            modifier = Modifier.padding(horizontal = 10.dp)
+            modifier = Modifier
+                .fillMaxHeight()
+                .padding(horizontal = 10.dp)
         ) {
             Text(
                 text = label,
                 color = color,
                 fontSize = 10.sp,
-                fontWeight = FontWeight.Bold
+                lineHeight = 10.sp,
+                fontWeight = FontWeight.Bold,
+                textAlign = TextAlign.Center,
+                style = CenteredButtonTextStyle
             )
         }
     }
@@ -147,12 +169,18 @@ fun StepIconButton(
         color = AppColors.CardLight,
         modifier = Modifier.size(size)
     ) {
-        Box(contentAlignment = Alignment.Center) {
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier.fillMaxSize()
+        ) {
             Text(
                 text = label,
                 color = color,
                 fontSize = 15.sp,
-                fontWeight = FontWeight.Bold
+                lineHeight = 15.sp,
+                fontWeight = FontWeight.Bold,
+                textAlign = TextAlign.Center,
+                style = CenteredButtonTextStyle
             )
         }
     }
@@ -183,7 +211,8 @@ fun CharacterPortrait(
             Text(
                 text = "✦",
                 color = AppColors.Muted,
-                fontSize = (size.value * 0.36f).sp
+                fontSize = (size.value * 0.36f).sp,
+                style = CenteredButtonTextStyle
             )
         }
     }
@@ -204,7 +233,9 @@ fun ItemOptionsMenu(
                 text = "⋮",
                 color = AppColors.Teal,
                 fontSize = 18.sp,
-                fontWeight = FontWeight.Bold
+                lineHeight = 18.sp,
+                fontWeight = FontWeight.Bold,
+                style = CenteredButtonTextStyle
             )
         }
         DropdownMenu(
@@ -592,7 +623,7 @@ fun DetailsOverlayDialog(
 fun AdaptiveMasonryColumns(
     blocks: List<@Composable () -> Unit>,
     maxDesktopColumns: Int = 2,
-    spacing: androidx.compose.ui.unit.Dp = 14.dp
+    spacing: Dp = 14.dp
 ) {
     BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
         val columnCount = when {
