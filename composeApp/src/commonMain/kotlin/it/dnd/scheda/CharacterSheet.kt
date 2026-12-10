@@ -1,5 +1,6 @@
 package it.dnd.scheda
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -8,6 +9,10 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -23,7 +28,7 @@ fun CharacterSheetScreen(
     var selectedTab by remember { mutableIntStateOf(0) }
     var showEditProfile by remember { mutableStateOf(false) }
 
-    val tabTitles = listOf("Personaggio", "Equipaggiamento", "Capacità", "Incantesimi")
+    val tabTitles = listOf("Personaggio", "Equipaggiamento", "Capacità", "Incantesimi", "Companion", "Note")
 
     BoxWithConstraints(
         modifier = Modifier
@@ -50,6 +55,7 @@ fun CharacterSheetScreen(
                                     color = if (selected) AppColors.Teal else AppColors.Muted,
                                     selected = selected
                                 )
+                                
                             },
                             alwaysShowLabel = false,
                             colors = NavigationRailItemDefaults.colors(
@@ -88,6 +94,8 @@ fun CharacterSheetScreen(
                                 1 -> EquipmentTabContent(sheet, distanceUnit, onUpdateSheet)
                                 2 -> FeaturesTabContent(sheet, onUpdateSheet)
                                 3 -> SpellsTabContent(sheet, onUpdateSheet)
+                                4 -> CompanionTabContent(sheet, distanceUnit, onUpdateSheet)
+                                5 -> NotesTabContent(sheet, onUpdateSheet)
                             }
                         }
                     }
@@ -109,6 +117,7 @@ fun CharacterSheetScreen(
                                         color = if (selected) AppColors.Teal else AppColors.Muted,
                                         selected = selected
                                     )
+                                    
                                 },
                                 alwaysShowLabel = false,
                                 colors = NavigationBarItemDefaults.colors(
@@ -141,6 +150,8 @@ fun CharacterSheetScreen(
                         1 -> EquipmentTabContent(sheet, distanceUnit, onUpdateSheet)
                         2 -> FeaturesTabContent(sheet, onUpdateSheet)
                         3 -> SpellsTabContent(sheet, onUpdateSheet)
+                        4 -> CompanionTabContent(sheet, distanceUnit, onUpdateSheet)
+                        5 -> NotesTabContent(sheet, onUpdateSheet = onUpdateSheet)
                     }
                 }
             }
@@ -160,6 +171,7 @@ fun CharacterSheetScreen(
         )
     }
 }
+
 
 @Composable
 private fun CharacterHeaderSection(

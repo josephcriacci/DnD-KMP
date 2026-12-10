@@ -158,7 +158,7 @@ fun NavIconCanvas(page: Int, color: Color, selected: Boolean, modifier: Modifier
                 drawPath(shield, color = color, style = stroke)
             }
             2 -> { // Capacità (Albero dei talenti)
-                val stroke = 2.dp.toPx()
+                val strokeWidth = 2.dp.toPx()
                 val nodeRadius = 3.dp.toPx()
                 val rootCenter = Offset(w * 0.50f, h * 0.78f)
                 val leftCenter = Offset(w * 0.25f, h * 0.26f)
@@ -166,14 +166,14 @@ fun NavIconCanvas(page: Int, color: Color, selected: Boolean, modifier: Modifier
                 val fork = Offset(w * 0.50f, h * 0.52f)
 
                 // Rami di collegamento
-                drawLine(color, Offset(w * 0.50f, h * 0.67f), fork, stroke, StrokeCap.Round)
-                drawLine(color, fork, Offset(w * 0.31f, h * 0.34f), stroke, StrokeCap.Round)
-                drawLine(color, fork, Offset(w * 0.69f, h * 0.34f), stroke, StrokeCap.Round)
+                drawLine(color, Offset(w * 0.50f, h * 0.67f), fork, strokeWidth, StrokeCap.Round)
+                drawLine(color, fork, Offset(w * 0.31f, h * 0.34f), strokeWidth, StrokeCap.Round)
+                drawLine(color, fork, Offset(w * 0.69f, h * 0.34f), strokeWidth, StrokeCap.Round)
 
                 // Nodi
-                drawCircle(color, radius = nodeRadius, center = rootCenter, style = Stroke(width = stroke))
-                drawCircle(color, radius = nodeRadius, center = leftCenter, style = Stroke(width = stroke))
-                drawCircle(color, radius = nodeRadius, center = rightCenter, style = Stroke(width = stroke))
+                drawCircle(color, radius = nodeRadius, center = rootCenter, style = Stroke(width = strokeWidth))
+                drawCircle(color, radius = nodeRadius, center = leftCenter, style = Stroke(width = strokeWidth))
+                drawCircle(color, radius = nodeRadius, center = rightCenter, style = Stroke(width = strokeWidth))
             }
             3 -> { // Incantesimi (Libro aperto)
                 val book = Path().apply {
@@ -188,6 +188,78 @@ fun NavIconCanvas(page: Int, color: Color, selected: Boolean, modifier: Modifier
                 }
                 drawPath(book, color = color, style = stroke)
             }
+            4 -> { // Companion (Volto di lupo)
+                val head = Path().apply {
+                    moveTo(w * 0.22f, h * 0.12f) // Punta orecchio sinistro
+                    lineTo(w * 0.37f, h * 0.30f) // Base interna orecchio sinistro
+                    lineTo(w * 0.63f, h * 0.30f) // Base interna orecchio destro
+                    lineTo(w * 0.78f, h * 0.12f) // Punta orecchio destro
+                    lineTo(w * 0.86f, h * 0.46f) // Zigomo destro
+                    lineTo(w * 0.75f, h * 0.62f) // Ciuffo guancia destra
+                    lineTo(w * 0.50f, h * 0.88f) // Punta del muso
+                    lineTo(w * 0.25f, h * 0.62f) // Ciuffo guancia sinistra
+                    lineTo(w * 0.14f, h * 0.46f) // Zigomo sinistro
+                    close()
+                }
+                if (selected) {
+                    drawPath(head, color = color.copy(alpha = 0.14f), style = Fill)
+                }
+                drawPath(head, color = color, style = stroke)
+
+                // Occhi
+                drawLine(
+                    color = color,
+                    start = Offset(w * 0.31f, h * 0.46f),
+                    end = Offset(w * 0.41f, h * 0.50f),
+                    strokeWidth = 2.dp.toPx(),
+                    cap = StrokeCap.Round
+                )
+                drawLine(
+                    color = color,
+                    start = Offset(w * 0.69f, h * 0.46f),
+                    end = Offset(w * 0.59f, h * 0.50f),
+                    strokeWidth = 2.dp.toPx(),
+                    cap = StrokeCap.Round
+                )
+
+                // Naso
+                val nose = Path().apply {
+                    moveTo(w * 0.44f, h * 0.66f)
+                    lineTo(w * 0.56f, h * 0.66f)
+                    lineTo(w * 0.50f, h * 0.74f)
+                    close()
+                }
+                drawPath(nose, color = color, style = Fill)
+            }
+            5 -> { // Note (Foglio con righe)
+                val topLeft = Offset(w * 0.22f, h * 0.14f)
+                val rectSize = Size(w * 0.56f, h * 0.72f)
+                val radius = CornerRadius(3.dp.toPx(), 3.dp.toPx())
+
+                if (selected) {
+                    drawRoundRect(
+                        color = color.copy(alpha = 0.14f),
+                        topLeft = topLeft,
+                        size = rectSize,
+                        cornerRadius = radius,
+                        style = Fill
+                    )
+                }
+                drawRoundRect(
+                    color = color,
+                    topLeft = topLeft,
+                    size = rectSize,
+                    cornerRadius = radius,
+                    style = stroke
+                )
+
+                val lineStroke = 2.dp.toPx()
+                drawLine(color, Offset(w * 0.34f, h * 0.34f), Offset(w * 0.66f, h * 0.34f), lineStroke, StrokeCap.Round)
+                drawLine(color, Offset(w * 0.34f, h * 0.50f), Offset(w * 0.66f, h * 0.50f), lineStroke, StrokeCap.Round)
+                drawLine(color, Offset(w * 0.34f, h * 0.66f), Offset(w * 0.54f, h * 0.66f), lineStroke, StrokeCap.Round)
+            }
+            
+            
         }
     }
 }

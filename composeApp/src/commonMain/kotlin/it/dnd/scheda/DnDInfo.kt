@@ -164,6 +164,15 @@ object DnDConstants {
     val COIN_NAMES = listOf("Bronzo", "Argento", "Electrum", "Oro", "Platino")
     val SPEED_KEYS = listOf("speed", "swimSpeed", "flySpeed")
     val SPEED_LABELS = listOf("VELOCITÀ · TERRA", "VELOCITÀ · ACQUA", "VELOCITÀ · VOLO")
+    
+    val DEFAULT_NOTE_CATEGORIES = listOf(
+        "Generale",
+        "Missioni",
+        "PNG",
+        "Luoghi",
+        "Storia & Lore",
+        "Indizi & Oggetti"
+    )
 }
 
 @Serializable
@@ -239,6 +248,15 @@ data class SpellItem(
     val cantripKnown: Boolean = false
 )
 
+// Nuova data class (accanto a SpellItem / FeatureItem):
+@Serializable
+data class NoteItem(
+    val id: String = UUID.randomUUID().toString(),
+    val title: String = "Nota",
+    val category: String = "Generale",
+    val description: String = ""
+)
+
 @Serializable
 data class HitDieEntry(
     val id: String = UUID.randomUUID().toString(),
@@ -246,6 +264,58 @@ data class HitDieEntry(
     val dieSize: Int = 8,
     val count: Int = 1
 )
+
+@Serializable
+data class CompanionSheet(
+    val id: String = UUID.randomUUID().toString(),
+    val name: String = "Companion",
+    val roleOrType: String = "",
+    val proficiency: Int = 2,
+    val speed: Int = 6,
+    val swimSpeed: Int = 0,
+    val flySpeed: Int = 0,
+    val initiativeBonus: Int = 0,
+    val baseAc: Int = 10,
+    val hpMax: Int = 10,
+    val hpCurrent: Int = 10,
+    val tempHp: Int = 0,
+    val tempAcBonus: Int = 0,
+    val tempAcNote: String = "",
+    val conditions: List<String> = emptyList(),
+    val notes: String = "",
+    val stats: Map<String, Int> = DnDConstants.ABILITY_KEYS.associateWith { 10 },
+    val saves: Map<String, Boolean> = DnDConstants.ABILITY_KEYS.associateWith { false },
+    val skills: Map<String, Int> = (0 until DnDConstants.SKILL_NAMES.size).associate { it.toString() to 0 },
+    val weaponProficiencies: Map<String, Boolean> = DnDConstants.WEAPON_CATEGORIES.associateWith { false },
+    val armorProficiencies: Map<String, Boolean> = DnDConstants.ARMOR_PROFICIENCY_CATEGORIES.associateWith { false },
+    val equipment: List<EquipmentItem> = emptyList(),
+    val features: List<FeatureItem> = emptyList()
+) {
+    fun toCharacterSheet(): CharacterSheet = CharacterSheet(
+        id = id,
+        name = name,
+        className = roleOrType,
+        level = 1,
+        proficiency = proficiency,
+        speed = speed,
+        swimSpeed = swimSpeed,
+        flySpeed = flySpeed,
+        initiativeBonus = initiativeBonus,
+        hpMax = hpMax,
+        hpCurrent = hpCurrent,
+        stats = stats,
+        saves = saves,
+        skills = skills,
+        weaponProficiencies = weaponProficiencies,
+        armorProficiencies = armorProficiencies,
+        equipment = equipment,
+        features = features,
+        conditions = conditions,
+        tempHp = tempHp,
+        tempAcBonus = tempAcBonus,
+        tempAcNote = tempAcNote
+    )
+}
 
 @Serializable
 data class CharacterSheet(
@@ -287,11 +357,13 @@ data class CharacterSheet(
     val spells: List<SpellItem> = emptyList(),
     val equipment: List<EquipmentItem> = emptyList(),
     val features: List<FeatureItem> = emptyList(),
+    val companions: List<CompanionSheet> = emptyList(),
     val inspiration: Boolean = false,
     val conditions: List<String> = emptyList(),
     val tempHp: Int = 0,
     val tempAcBonus: Int = 0,
-    val tempAcNote: String = ""
+    val tempAcNote: String = "",
+    val notes: List<NoteItem> = emptyList()
 ) {
     val effectiveHitDice: List<HitDieEntry>
         get() = hitDice.ifEmpty {
@@ -310,6 +382,38 @@ data class CharacterSheet(
 }
 
 // ==================== LOGICA DI GIOCO E CALCOLI ====================
+
+object CompanionRules {
+    fun armorClassBase(companion: CompanionSheet): Int {
+        var armorBase = companion.baseAc
+        val dexMod = CharacterRules.modifier(companion.stats["des"] ?: 10)
+        var dexCap = -1
+        var shieldBonus = 0
+        var armorExtraBonus = 0
+        var hasArmor = false
+
+        for (item in companion.equipment) {
+            if (!CharacterRules.isDefensiveType(item.type) || !item.equipped) continue
+            if (item.type == "Armatura") {
+                val base = if (item.armorBase > 0) item.armorBase else CharacterRules.defaultArmorBase(item.category)
+                if (!hasArmor || base > armorBase) {
+                    armorBase = base
+                    dexCap = item.maxDexBonus
+                    hasArmor = true
+                }
+                armorExtraBonus += item.armorClass
+            } else if (item.type == "Scudo") {
+                shieldBonus += item.armorClass
+            }
+        }
+        val effectiveDex = if (dexCap < 0) dexMod else minOf(dexMod, dexCap)
+        return armorBase + effectiveDex + shieldBonus + armorExtraBonus
+    }
+
+    fun armorClassTotal(companion: CompanionSheet): Int {
+        return armorClassBase(companion) + companion.tempAcBonus
+    }
+}
 
 object CharacterRules {
     fun modifier(score: Int): Int = floor((score - 10) / 2.0).toInt()
