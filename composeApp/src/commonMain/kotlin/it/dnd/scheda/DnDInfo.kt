@@ -173,6 +173,7 @@ object DnDConstants {
         "Storia & Lore",
         "Indizi & Oggetti"
     )
+    val EQUIPMENT_TYPES = listOf("Arma", "Armatura", "Scudo", "Consumabile", "Altro")
 }
 
 @Serializable
@@ -270,6 +271,7 @@ data class CompanionSheet(
     val id: String = UUID.randomUUID().toString(),
     val name: String = "Companion",
     val roleOrType: String = "",
+    val level: Int = 1,
     val proficiency: Int = 2,
     val speed: Int = 6,
     val swimSpeed: Int = 0,
@@ -295,7 +297,7 @@ data class CompanionSheet(
         id = id,
         name = name,
         className = roleOrType,
-        level = 1,
+        level = level.coerceAtLeast(1),
         proficiency = proficiency,
         speed = speed,
         swimSpeed = swimSpeed,
@@ -316,7 +318,6 @@ data class CompanionSheet(
         tempAcNote = tempAcNote
     )
 }
-
 @Serializable
 data class CharacterSheet(
     val id: String = UUID.randomUUID().toString(),
@@ -383,6 +384,7 @@ data class CharacterSheet(
 
 // ==================== LOGICA DI GIOCO E CALCOLI ====================
 
+// Dentro object CompanionRules:
 object CompanionRules {
     fun armorClassBase(companion: CompanionSheet): Int {
         var armorBase = companion.baseAc
@@ -413,8 +415,31 @@ object CompanionRules {
     fun armorClassTotal(companion: CompanionSheet): Int {
         return armorClassBase(companion) + companion.tempAcBonus
     }
-}
 
+    fun featureMaxUses(companion: CompanionSheet, feature: FeatureItem): Int {
+        return CharacterRules.featureMaxUses(companion.toCharacterSheet(), feature)
+    }
+
+    fun totalEquipmentWeight(companion: CompanionSheet): Long {
+        return CharacterRules.totalEquipmentWeight(companion.toCharacterSheet())
+    }
+
+    fun isWeaponProficient(companion: CompanionSheet, item: EquipmentItem): Boolean {
+        return CharacterRules.isWeaponProficient(companion.toCharacterSheet(), item)
+    }
+
+    fun isArmorProficient(companion: CompanionSheet, item: EquipmentItem): Boolean {
+        return CharacterRules.isArmorProficient(companion.toCharacterSheet(), item)
+    }
+
+    fun equipmentSummary(
+        companion: CompanionSheet,
+        item: EquipmentItem,
+        distanceUnit: DistanceUnit = DistanceUnit.FEET
+    ): String {
+        return CharacterRules.equipmentSummary(companion.toCharacterSheet(), item, distanceUnit)
+    }
+}
 object CharacterRules {
     fun modifier(score: Int): Int = floor((score - 10) / 2.0).toInt()
 

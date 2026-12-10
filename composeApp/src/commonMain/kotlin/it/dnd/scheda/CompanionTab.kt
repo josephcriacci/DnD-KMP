@@ -25,6 +25,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalFocusManager
@@ -39,8 +40,6 @@ import androidx.compose.ui.unit.sp
 import java.text.Collator
 import java.util.Locale
 import java.util.UUID
-
-private val COMPANION_FEATURE_CATEGORIES = listOf("Tratto", "Azione", "Reazione", "Altro")
 
 @Composable
 fun CompanionTabContent(
@@ -406,13 +405,11 @@ private fun CompanionDetailBody(
 
                 CompanionFeaturesSection(
                     companion = companion,
-                    companionAsSheet = companionAsSheet,
                     onUpdateCompanion = onUpdateCompanion
                 )
 
                 CompanionEquipmentSection(
                     companion = companion,
-                    companionAsSheet = companionAsSheet,
                     distanceUnit = distanceUnit,
                     onUpdateCompanion = onUpdateCompanion
                 )
@@ -510,13 +507,11 @@ private fun CompanionDetailBody(
 
                 CompanionFeaturesSection(
                     companion = companion,
-                    companionAsSheet = companionAsSheet,
                     onUpdateCompanion = onUpdateCompanion
                 )
 
                 CompanionEquipmentSection(
                     companion = companion,
-                    companionAsSheet = companionAsSheet,
                     distanceUnit = distanceUnit,
                     onUpdateCompanion = onUpdateCompanion
                 )
@@ -1312,731 +1307,685 @@ private fun CompanionSkillAbilityGroup(
     }
 }
 
-// ==================== SEZIONE CAPACITÀ / TRATTI ====================
+// ==================== SEZIONE CAPACITÀ (UNIFORME A FeaturesTab) ====================
 
 @Composable
 private fun CompanionFeaturesSection(
     companion: CompanionSheet,
-    companionAsSheet: CharacterSheet,
     onUpdateCompanion: (CompanionSheet) -> Unit
 ) {
-    var filterIdx by remember(companion.id) { mutableIntStateOf(0) }
-    var showAddDialog by remember { mutableStateOf(false) }
-    var editingFeature by remember { mutableStateOf<FeatureItem?>(null) }
-    var inspectingFeature by remember { mutableStateOf<FeatureItem?>(null) }
+    val currentCompanion by rememberUpdatedState(companion)
+    val currentOnUpdateCompanion by rememberUpdatedState(onUpdateCompanion)
 
-    val filterOptions = listOf("Tutti", "Tratti", "Azioni", "Reazioni", "Altro")
-    val filteredFeatures = remember(companion.features, filterIdx) {
-        val sortedIndices = CharacterRules.sortByItalianName(companion.features.map { it.name })
-        sortedIndices.map { companion.features[it] }.filter { item ->
-            when (filterIdx) {
-                1 -> item.category == "Tratto"
-                2 -> item.category == "Azione"
-                3 -> item.category == "Reazione"
-                4 -> item.category !in listOf("Tratto", "Azione", "Reazione")
-                else -> true
-            }
-        }
-    }
+    var editingFeature by remember(companion.id) { mutableStateOf<Pair<Int, FeatureItem>?>(null) }
+    var inspectFeature by remember(companion.id) { mutableStateOf<FeatureItem?>(null) }
 
-    SectionCard(
-        title = "CAPACITÀ",
-        icon = "✦",
-        accent = AppColors.Teal,
-        actionLabel = "+ AGGIUNGI",
-        actionColor = AppColors.Gold,
-        onAction = { showAddDialog = true }
-    ) {
-        Text(
-            text = "Capacità e tratti speciali: ${companion.features.size}",
-            color = AppColors.Muted,
-            fontSize = 13.sp,
-            modifier = Modifier.padding(bottom = 8.dp)
-        )
-
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState())
-                .padding(bottom = 10.dp)
-        ) {
-            filterOptions.forEachIndexed { idx, label ->
-                val active = filterIdx == idx
-                Surface(
-                    onClick = { filterIdx = idx },
-                    shape = RoundedCornerShape(10.dp),
-                    color = if (active) AppColors.Teal else AppColors.CardLight
-                ) {
-                    Text(
-                        text = label,
-                        color = if (active) AppColors.Bg else AppColors.Text,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
-                    )
-                }
-            }
-        }
-
-        if (filteredFeatures.isEmpty()) {
-            Text(
-                text = "Nessuna capacità in questa categoria.",
-                color = AppColors.Muted,
-                fontSize = 14.sp,
-                modifier = Modifier.padding(vertical = 8.dp)
-            )
+    fun updateFeatureUsed(index: Int, feature: FeatureItem, newUsed: Int) {
+        val list = currentCompanion.features.toMutableList()
+        val targetIdx = if (feature.id.isNotBlank()) {
+            list.indexOfFirst { it.id == feature.id }
         } else {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                filteredFeatures.forEach { feature ->
-                    CompanionFeatureCard(
-                        feature = feature,
-                        companionAsSheet = companionAsSheet,
-                        onUseOnce = {
-                            val maxUses = CharacterRules.featureMaxUses(companionAsSheet, feature)
-                            if (maxUses > 0 && feature.used < maxUses) {
-                                val nextFeatures = companion.features.map {
-                                    if (it.id == feature.id) it.copy(used = it.used + 1) else it
-                                }
-                                onUpdateCompanion(companion.copy(features = nextFeatures))
-                            }
-                        },
-                        onRestoreOne = {
-                            if (feature.used > 0) {
-                                val nextFeatures = companion.features.map {
-                                    if (it.id == feature.id) it.copy(used = (it.used - 1).coerceAtLeast(0)) else it
-                                }
-                                onUpdateCompanion(companion.copy(features = nextFeatures))
-                            }
-                        },
-                        onRechargeAll = {
-                            val nextFeatures = companion.features.map {
-                                if (it.id == feature.id) it.copy(used = 0) else it
-                            }
-                            onUpdateCompanion(companion.copy(features = nextFeatures))
-                        },
-                        onInspect = { inspectingFeature = feature },
-                        onEdit = { editingFeature = feature },
-                        onDelete = {
-                            val nextFeatures = companion.features.filterNot { it.id == feature.id }
-                            onUpdateCompanion(companion.copy(features = nextFeatures))
-                        }
-                    )
-                }
-            }
+            index
+        }
+        if (targetIdx in list.indices) {
+            list[targetIdx] = list[targetIdx].copy(used = newUsed)
+            currentOnUpdateCompanion(currentCompanion.copy(features = list))
         }
     }
 
-    if (showAddDialog) {
-        EditCompanionFeatureDialog(
-            initial = FeatureItem(category = COMPANION_FEATURE_CATEGORIES[0]),
-            title = "Nuova capacità Companion",
-            onDismiss = { showAddDialog = false },
-            onSave = { created ->
-                onUpdateCompanion(companion.copy(features = companion.features + created))
-                showAddDialog = false
-            }
-        )
+    fun deleteFeature(index: Int, feature: FeatureItem) {
+        val list = currentCompanion.features.toMutableList()
+        val targetIdx = if (feature.id.isNotBlank()) {
+            list.indexOfFirst { it.id == feature.id }
+        } else {
+            index
+        }
+        if (targetIdx in list.indices) {
+            list.removeAt(targetIdx)
+            currentOnUpdateCompanion(currentCompanion.copy(features = list))
+        }
     }
 
-    editingFeature?.let { target ->
-        EditCompanionFeatureDialog(
-            initial = target,
-            title = "Modifica capacità Companion",
+    fun saveFeature(index: Int, saved: FeatureItem) {
+        val normalized = saved.copy(id = saved.id.ifBlank { UUID.randomUUID().toString() })
+        val list = currentCompanion.features.toMutableList()
+        if (index < 0) {
+            list.add(normalized)
+        } else {
+            val targetIdx = if (normalized.id.isNotBlank()) {
+                list.indexOfFirst { it.id == normalized.id }.takeIf { it >= 0 } ?: index
+            } else {
+                index
+            }
+            if (targetIdx in list.indices) {
+                list[targetIdx] = normalized
+            }
+        }
+        currentOnUpdateCompanion(currentCompanion.copy(features = list))
+    }
+
+    val sectionIcons = listOf("⚔", "✦", "◈")
+
+    val categoryBlocks = DnDConstants.FEATURE_CATEGORIES.mapIndexed { catIdx, categoryName ->
+        val block: @Composable () -> Unit = {
+            val sortedIndices = remember(companion.features, categoryName) {
+                companion.features.sortedIndicesWhere({ it.name }) { feature ->
+                    if (feature.category in DnDConstants.FEATURE_CATEGORIES) {
+                        feature.category == categoryName
+                    } else {
+                        categoryName == "Misc"
+                    }
+                }
+            }
+            val accent = if (catIdx == 0) AppColors.Gold else AppColors.Teal
+
+            SectionCard(title = categoryName.uppercase(), icon = sectionIcons[catIdx], accent = accent) {
+                if (sortedIndices.isEmpty()) {
+                    Text(
+                        text = "Nessuna voce in ${categoryName.lowercase()}",
+                        color = AppColors.Muted,
+                        fontSize = 13.sp,
+                        modifier = Modifier.padding(bottom = 10.dp)
+                    )
+                } else {
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.padding(bottom = 10.dp)
+                    ) {
+                        sortedIndices.forEach { idx ->
+                            val feature = companion.features[idx]
+                            key(feature.id.ifBlank { "comp_feature_$idx" }) {
+                                CompanionFeatureCardRow(
+                                    companion = companion,
+                                    feature = feature,
+                                    onEdit = { editingFeature = idx to feature },
+                                    onDelete = { deleteFeature(idx, feature) },
+                                    onInspect = { inspectFeature = feature },
+                                    onUpdateUsed = { newUsed -> updateFeatureUsed(idx, feature, newUsed) }
+                                )
+                            }
+                        }
+                    }
+                }
+                SmallActionButton(
+                    label = "+ AGGIUNGI",
+                    color = accent,
+                    onClick = { editingFeature = -1 to FeatureItem(category = categoryName) },
+                    modifier = Modifier.fillMaxWidth(),
+                    height = 42.dp
+                )
+            }
+        }
+        block
+    }
+
+    AdaptiveMasonryColumns(maxDesktopColumns = 3, blocks = categoryBlocks)
+
+    editingFeature?.let { (index, feature) ->
+        CompanionFeatureFormDialog(
+            initialFeature = feature,
+            isNew = index < 0,
             onDismiss = { editingFeature = null },
-            onSave = { updated ->
-                val nextFeatures = companion.features.map { if (it.id == updated.id) updated else it }
-                onUpdateCompanion(companion.copy(features = nextFeatures))
+            onSave = { saved ->
+                saveFeature(index, saved)
                 editingFeature = null
             }
         )
     }
 
-    inspectingFeature?.let { target ->
-        val maxUses = CharacterRules.featureMaxUses(companionAsSheet, target)
-        val usageText = when {
-            target.isPassive -> "Passiva"
-            target.unlimitedUses -> "Usi illimitati"
-            else -> {
-                val remaining = (maxUses - target.used).coerceIn(0, maxUses)
-                "$remaining / $maxUses (${target.recharge})"
+    inspectFeature?.let { feature ->
+        val maxUses = CompanionRules.featureMaxUses(companion, feature)
+        val meta = buildList {
+            add("Categoria" to feature.category)
+            if (feature.isPassive) {
+                add("Tipo" to "Capacità passiva")
+            } else {
+                add("Ricarica" to feature.recharge)
+                add(
+                    "Utilizzi" to if (maxUses <= 0) "Illimitati"
+                    else "${maxUses - feature.used.coerceIn(0, maxUses)} / $maxUses"
+                )
             }
         }
         DetailsOverlayDialog(
-            title = target.name,
-            subtitle = target.category,
-            metadata = listOf("Utilizzo" to usageText),
-            description = target.description.ifBlank { "Nessuna descrizione inserita." },
-            onDismiss = { inspectingFeature = null }
+            title = feature.name,
+            subtitle = feature.category,
+            metadata = meta,
+            description = feature.description,
+            onDismiss = { inspectFeature = null }
         )
     }
 }
 
 @Composable
-private fun CompanionFeatureCard(
+private fun CompanionFeatureCardRow(
+    companion: CompanionSheet,
     feature: FeatureItem,
-    companionAsSheet: CharacterSheet,
-    onUseOnce: () -> Unit,
-    onRestoreOne: () -> Unit,
-    onRechargeAll: () -> Unit,
-    onInspect: () -> Unit,
     onEdit: () -> Unit,
-    onDelete: () -> Unit
+    onDelete: () -> Unit,
+    onInspect: () -> Unit,
+    onUpdateUsed: (Int) -> Unit
 ) {
-    val maxUses = CharacterRules.featureMaxUses(companionAsSheet, feature)
-    val hasLimitedUses = !feature.isPassive && !feature.unlimitedUses && maxUses > 0
-    val remaining = if (hasLimitedUses) (maxUses - feature.used).coerceIn(0, maxUses) else 0
+    val maxUses = CompanionRules.featureMaxUses(companion, feature)
+    val used = feature.used.coerceIn(0, maxUses)
 
-    Surface(
-        shape = RoundedCornerShape(14.dp),
-        color = AppColors.CardLight,
-        modifier = Modifier.fillMaxWidth()
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(AppColors.CardLight, RoundedCornerShape(14.dp))
+            .padding(horizontal = 12.dp, vertical = 10.dp)
     ) {
-        Column(
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.padding(12.dp)
-        ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = feature.name,
+                color = AppColors.Text,
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.weight(1f)
+            )
+            ItemOptionsMenu(onEdit = onEdit, onDelete = onDelete)
+        }
+
+        val metaText = when {
+            feature.isPassive -> "Passiva"
+            maxUses <= 0 -> "Utilizzi illimitati · ${feature.recharge}"
+            else -> "Utilizzi Rimasti: ${maxUses - used} / $maxUses · ${feature.recharge}"
+        }
+        Text(
+            text = metaText,
+            color = if (feature.isPassive) AppColors.Muted else AppColors.Teal,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Bold
+        )
+
+        if (feature.description.isNotBlank()) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.padding(top = 6.dp)
             ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = feature.name,
-                        color = AppColors.Text,
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Text(
-                        text = buildString {
-                            append(feature.category)
-                            when {
-                                feature.isPassive -> append(" · Passiva")
-                                feature.unlimitedUses -> append(" · Usi illimitati")
-                                else -> append(" · Ricarica: ${feature.recharge}")
-                            }
-                        },
-                        color = AppColors.Muted,
-                        fontSize = 12.sp
-                    )
-                }
-            }
-
-            if (hasLimitedUses) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text(
-                        text = "Usi: $remaining / $maxUses",
-                        color = if (remaining > 0) AppColors.Gold else AppColors.RedAccent,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                    StepIconButton("−", AppColors.Muted, size = 30.dp, onClick = onUseOnce)
-                    StepIconButton("+", AppColors.Teal, size = 30.dp, onClick = onRestoreOne)
-
-                    Spacer(Modifier.weight(1f))
-
-                    if (remaining > 0) {
-                        SmallActionButton(
-                            label = "USA",
-                            color = AppColors.Gold,
-                            onClick = onUseOnce,
-                            height = 32.dp
-                        )
-                    } else {
-                        SmallActionButton(
-                            label = "RICARICA",
-                            color = AppColors.Teal,
-                            onClick = onRechargeAll,
-                            height = 32.dp
-                        )
-                    }
-                }
-            }
-
-            if (feature.description.isNotBlank()) {
                 Text(
-                    text = feature.description,
-                    color = AppColors.Muted,
+                    text = "Descrizione",
+                    color = AppColors.Teal,
                     fontSize = 12.sp,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.clickable(onClick = onInspect)
                 )
             }
+        }
 
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                SmallActionButton(
-                    label = "DETTAGLI",
-                    color = AppColors.Muted,
-                    onClick = onInspect,
-                    modifier = Modifier.weight(1f),
-                    height = 34.dp
-                )
-                SmallActionButton(
-                    label = "MODIFICA",
-                    color = AppColors.Teal,
-                    onClick = onEdit,
-                    modifier = Modifier.weight(1f),
-                    height = 34.dp
-                )
-                SmallActionButton(
-                    label = "ELIMINA",
-                    color = AppColors.RedAccent,
-                    onClick = onDelete,
-                    modifier = Modifier.weight(1f),
-                    height = 34.dp
-                )
+        if (!feature.isPassive && maxUses > 0) {
+            Spacer(Modifier.height(8.dp))
+            val dots = buildString {
+                repeat(maxUses) { u -> append(if (u < maxUses - used) "●" else "○") }
+            }.trim()
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                Text(text = dots, color = AppColors.Gold, fontSize = 16.sp, modifier = Modifier.weight(1f))
+                StepIconButton("-", AppColors.Muted, size = 36.dp, onClick = { onUpdateUsed(minOf(maxUses, used + 1)) })
+                Spacer(Modifier.width(6.dp))
+                StepIconButton("+", AppColors.Teal, size = 36.dp, onClick = { onUpdateUsed(maxOf(0, used - 1)) })
             }
         }
     }
 }
 
 @Composable
-private fun EditCompanionFeatureDialog(
-    initial: FeatureItem,
-    title: String,
+private fun CompanionFeatureFormDialog(
+    initialFeature: FeatureItem,
+    isNew: Boolean,
     onDismiss: () -> Unit,
     onSave: (FeatureItem) -> Unit
 ) {
-    var name by remember { mutableStateOf(initial.name) }
-    var categoryIdx by remember {
+    var name by remember { mutableStateOf(initialFeature.name) }
+    var catIdx by remember {
+        val found = DnDConstants.FEATURE_CATEGORIES.indexOf(initialFeature.category)
         mutableIntStateOf(
-            COMPANION_FEATURE_CATEGORIES.indexOf(initial.category).coerceAtLeast(0)
+            if (found >= 0) found else DnDConstants.FEATURE_CATEGORIES.indexOf("Misc").coerceAtLeast(0)
         )
     }
-    var isPassive by remember { mutableStateOf(initial.isPassive) }
-    var unlimitedUses by remember { mutableStateOf(initial.unlimitedUses) }
-    var baseUses by remember { mutableIntStateOf(maxOf(1, initial.baseUses)) }
+    var isPassive by remember { mutableStateOf(initialFeature.isPassive) }
+    var unlimitedUses by remember { mutableStateOf(initialFeature.unlimitedUses) }
+    var baseUses by remember { mutableIntStateOf(maxOf(0, initialFeature.baseUses)) }
     var scalingIdx by remember {
-        mutableIntStateOf(
-            DnDConstants.FEATURE_USE_SCALING_KEYS.indexOf(initial.useScaling).coerceAtLeast(0)
-        )
+        mutableIntStateOf(DnDConstants.FEATURE_USE_SCALING_KEYS.indexOf(initialFeature.useScaling).coerceAtLeast(0))
     }
     var rechargeIdx by remember {
-        mutableIntStateOf(
-            DnDConstants.ABILITY_RECHARGES.indexOf(initial.recharge).coerceAtLeast(0)
-        )
+        mutableIntStateOf(DnDConstants.ABILITY_RECHARGES.indexOf(initialFeature.recharge).coerceAtLeast(0))
     }
-    var description by remember { mutableStateOf(initial.description) }
+    var description by remember { mutableStateOf(initialFeature.description) }
 
     FormDialog(
-        title = title,
+        title = if (isNew) "Nuova capacità" else "Modifica capacità",
         onDismiss = onDismiss,
         onSave = {
-            val safeBaseUses = maxOf(0, baseUses)
             onSave(
-                initial.copy(
-                    id = initial.id.ifBlank { UUID.randomUUID().toString() },
+                initialFeature.copy(
+                    id = initialFeature.id.ifBlank { UUID.randomUUID().toString() },
                     name = name.trim().ifBlank { "Capacità" },
-                    category = COMPANION_FEATURE_CATEGORIES[categoryIdx],
-                    description = description.trim(),
+                    category = DnDConstants.FEATURE_CATEGORIES[catIdx],
                     isPassive = isPassive,
-                    unlimitedUses = if (isPassive) true else unlimitedUses,
-                    baseUses = safeBaseUses,
+                    unlimitedUses = isPassive || unlimitedUses,
+                    baseUses = maxOf(0, baseUses),
                     useScaling = DnDConstants.FEATURE_USE_SCALING_KEYS[scalingIdx],
-                    recharge = DnDConstants.ABILITY_RECHARGES[rechargeIdx]
+                    recharge = DnDConstants.ABILITY_RECHARGES[rechargeIdx],
+                    description = description.trim()
                 )
             )
         }
     ) {
-        AppTextField("Nome capacità / tratto", name, { name = it })
-        DropdownSelector(
-            label = "Categoria",
-            options = COMPANION_FEATURE_CATEGORIES,
-            selectedIndex = categoryIdx,
-            onSelect = { categoryIdx = it }
-        )
-        AppCheckRow("Capacità passiva", isPassive, { isPassive = it })
+        AppTextField("Nome capacità", name, { name = it })
+        DropdownSelector("Categoria", DnDConstants.FEATURE_CATEGORIES, catIdx, { catIdx = it })
+        AppCheckRow("Capacità passiva (nessun utilizzo o ricarica)", isPassive, { isPassive = it })
+
         if (!isPassive) {
-            AppCheckRow("Usi illimitati", unlimitedUses, { unlimitedUses = it })
+            AppCheckRow("Utilizzi illimitati", unlimitedUses, { unlimitedUses = it })
             if (!unlimitedUses) {
-                AppIntField("Usi base", baseUses, { baseUses = maxOf(0, it) })
+                AppIntField("Numero base utilizzi", baseUses, { baseUses = it })
                 DropdownSelector(
-                    label = "Scala usi con",
+                    label = "Bonus aggiuntivo agli utilizzi",
                     options = DnDConstants.FEATURE_USE_SCALING_LABELS,
                     selectedIndex = scalingIdx,
                     onSelect = { scalingIdx = it }
                 )
-                DropdownSelector(
-                    label = "Ricarica",
-                    options = DnDConstants.ABILITY_RECHARGES,
-                    selectedIndex = rechargeIdx,
-                    onSelect = { rechargeIdx = it }
-                )
             }
+            DropdownSelector(
+                label = "Ricarica",
+                options = DnDConstants.ABILITY_RECHARGES,
+                selectedIndex = rechargeIdx,
+                onSelect = { rechargeIdx = it }
+            )
         }
-        AppTextField("Descrizione", description, { description = it })
+
+        AppTextField("Descrizione", description, { description = it }, singleLine = false, minLines = 10)
     }
 }
 
-// ==================== SEZIONE EQUIPAGGIAMENTO ====================
+// ==================== SEZIONE EQUIPAGGIAMENTO (UNIFORME A EquipmentTab) ====================
 
 @Composable
 private fun CompanionEquipmentSection(
     companion: CompanionSheet,
-    companionAsSheet: CharacterSheet,
     distanceUnit: DistanceUnit,
     onUpdateCompanion: (CompanionSheet) -> Unit
 ) {
-    var filterIdx by remember(companion.id) { mutableIntStateOf(0) }
-    var showAddDialog by remember { mutableStateOf(false) }
-    var editingItem by remember { mutableStateOf<EquipmentItem?>(null) }
-    var inspectingItem by remember { mutableStateOf<EquipmentItem?>(null) }
+    val currentCompanion by rememberUpdatedState(companion)
+    val currentOnUpdateCompanion by rememberUpdatedState(onUpdateCompanion)
 
-    val filterOptions = listOf("Tutti", "Armi", "Difesa", "Consumabili", "Altro")
-    val filteredItems = remember(companion.equipment, filterIdx) {
-        val sortedIndices = CharacterRules.sortByItalianName(companion.equipment.map { it.name })
-        sortedIndices.map { companion.equipment[it] }.filter { item ->
-            when (filterIdx) {
-                1 -> item.type == "Arma"
-                2 -> CharacterRules.isDefensiveType(item.type)
-                3 -> item.type == "Consumabile"
-                4 -> item.type == "Altro"
-                else -> true
-            }
+    var editingEquipment by remember(companion.id) { mutableStateOf<Pair<Int, EquipmentItem>?>(null) }
+    var inspectEquipment by remember(companion.id) { mutableStateOf<EquipmentItem?>(null) }
+
+    val sortedWeapons = remember(companion.equipment) {
+        companion.equipment.sortedIndicesWhere({ it.name }) { it.type == "Arma" }
+    }
+    val sortedDefense = remember(companion.equipment) {
+        companion.equipment.sortedIndicesWhere({ it.name }) { CharacterRules.isDefensiveType(it.type) }
+    }
+    val sortedConsumables = remember(companion.equipment) {
+        companion.equipment.sortedIndicesWhere({ it.name }) { it.type == "Consumabile" }
+    }
+    val sortedMisc = remember(companion.equipment) {
+        companion.equipment.sortedIndicesWhere({ it.name }) {
+            it.type != "Arma" && !CharacterRules.isDefensiveType(it.type) && it.type != "Consumabile"
         }
     }
 
-    val totalWeight = CharacterRules.totalEquipmentWeight(companionAsSheet)
+    fun updateItem(index: Int, item: EquipmentItem, transform: (EquipmentItem) -> EquipmentItem) {
+        val list = currentCompanion.equipment.toMutableList()
+        val targetIdx = if (item.id.isNotBlank()) {
+            list.indexOfFirst { it.id == item.id }
+        } else {
+            index
+        }
+        if (targetIdx in list.indices) {
+            list[targetIdx] = transform(list[targetIdx])
+            currentOnUpdateCompanion(currentCompanion.copy(equipment = list))
+        }
+    }
 
-    SectionCard(
-        title = "EQUIPAGGIAMENTO",
-        icon = "⚔",
-        accent = AppColors.Gold,
-        actionLabel = "+ AGGIUNGI",
-        actionColor = AppColors.Teal,
-        onAction = { showAddDialog = true }
-    ) {
-        Text(
-            text = "Oggetti: ${companion.equipment.size}  ·  Peso trasportato: $totalWeight lb",
-            color = AppColors.Muted,
-            fontSize = 13.sp,
-            modifier = Modifier.padding(bottom = 8.dp)
-        )
+    fun deleteItem(index: Int, item: EquipmentItem) {
+        val list = currentCompanion.equipment.toMutableList()
+        val targetIdx = if (item.id.isNotBlank()) {
+            list.indexOfFirst { it.id == item.id }
+        } else {
+            index
+        }
+        if (targetIdx in list.indices) {
+            list.removeAt(targetIdx)
+            currentOnUpdateCompanion(currentCompanion.copy(equipment = list))
+        }
+    }
 
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState())
-                .padding(bottom = 10.dp)
-        ) {
-            filterOptions.forEachIndexed { idx, label ->
-                val active = filterIdx == idx
-                Surface(
-                    onClick = { filterIdx = idx },
-                    shape = RoundedCornerShape(10.dp),
-                    color = if (active) AppColors.Teal else AppColors.CardLight
-                ) {
-                    Text(
-                        text = label,
-                        color = if (active) AppColors.Bg else AppColors.Text,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
-                    )
-                }
+    fun saveEquipment(index: Int, savedItem: EquipmentItem) {
+        val normalized = savedItem.copy(id = savedItem.id.ifBlank { UUID.randomUUID().toString() })
+        val list = currentCompanion.equipment.toMutableList()
+        if (index < 0) {
+            list.add(normalized)
+        } else {
+            val targetIdx = if (normalized.id.isNotBlank()) {
+                list.indexOfFirst { it.id == normalized.id }.takeIf { it >= 0 } ?: index
+            } else {
+                index
+            }
+            if (targetIdx in list.indices) {
+                list[targetIdx] = normalized
             }
         }
+        currentOnUpdateCompanion(currentCompanion.copy(equipment = list))
+    }
 
-        if (filteredItems.isEmpty()) {
-            Text(
-                text = "Nessun oggetto in questa categoria.",
-                color = AppColors.Muted,
-                fontSize = 14.sp,
-                modifier = Modifier.padding(vertical = 8.dp)
-            )
-        } else {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                filteredItems.forEach { item ->
-                    CompanionEquipmentCard(
-                        item = item,
-                        companionAsSheet = companionAsSheet,
+    AdaptiveMasonryColumns(
+        maxDesktopColumns = 2,
+        blocks = listOf(
+            // COLONNA 1: Armi + Consumabili
+            {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    CompanionEquipmentCategorySection(
+                        title = "ARMI",
+                        icon = "⚔",
+                        accent = AppColors.Teal,
+                        addLabel = "+ AGGIUNGI ARMA",
+                        indices = sortedWeapons,
+                        companion = companion,
                         distanceUnit = distanceUnit,
-                        onToggleEquipped = {
-                            val nextEquip = companion.equipment.map {
-                                if (it.id == item.id) it.copy(equipped = !it.equipped) else it
-                            }
-                            onUpdateCompanion(companion.copy(equipment = nextEquip))
+                        onEdit = { idx, item -> editingEquipment = idx to item },
+                        onDelete = ::deleteItem,
+                        onInspect = { inspectEquipment = it },
+                        onAdd = { editingEquipment = -1 to EquipmentItem(type = "Arma", category = "Semplice") }
+                    )
+                    CompanionEquipmentCategorySection(
+                        title = "CONSUMABILI",
+                        icon = "⚗",
+                        accent = AppColors.Teal,
+                        addLabel = "+ AGGIUNGI CONSUMABILE",
+                        indices = sortedConsumables,
+                        companion = companion,
+                        distanceUnit = distanceUnit,
+                        onUseConsumable = { idx, item ->
+                            updateItem(idx, item) { CharacterRules.useConsumable(it) }
                         },
-                        onChangeQuantity = { delta ->
-                            val nextEquip = companion.equipment.mapNotNull {
-                                if (it.id != item.id) it
-                                else {
-                                    val nextQty = (it.quantity + delta).coerceAtLeast(0)
-                                    if (nextQty == 0) null else it.copy(quantity = nextQty)
-                                }
-                            }
-                            onUpdateCompanion(companion.copy(equipment = nextEquip))
-                        },
-                        onUseConsumable = {
-                            val nextEquip = companion.equipment.map {
-                                if (it.id == item.id) CharacterRules.useConsumable(it) else it
-                            }
-                            onUpdateCompanion(companion.copy(equipment = nextEquip))
-                        },
-                        onInspect = { inspectingItem = item },
-                        onEdit = { editingItem = item },
-                        onDelete = {
-                            val nextEquip = companion.equipment.filterNot { it.id == item.id }
-                            onUpdateCompanion(companion.copy(equipment = nextEquip))
+                        onEdit = { idx, item -> editingEquipment = idx to item },
+                        onDelete = ::deleteItem,
+                        onInspect = { inspectEquipment = it },
+                        onAdd = {
+                            editingEquipment = -1 to EquipmentItem(
+                                type = "Consumabile",
+                                quantity = 1,
+                                usesPerUnit = 1
+                            )
                         }
                     )
                 }
+            },
+            // COLONNA 2: Armature e Scudi + Misc
+            {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    CompanionEquipmentCategorySection(
+                        title = "ARMATURE E SCUDI",
+                        icon = "⛨",
+                        accent = AppColors.Gold,
+                        addLabel = "+ AGGIUNGI ARMATURA O SCUDO",
+                        indices = sortedDefense,
+                        companion = companion,
+                        distanceUnit = distanceUnit,
+                        onToggleEquip = { idx, item ->
+                            updateItem(idx, item) { it.copy(equipped = !it.equipped) }
+                        },
+                        onEdit = { idx, item -> editingEquipment = idx to item },
+                        onDelete = ::deleteItem,
+                        onInspect = { inspectEquipment = it },
+                        onAdd = {
+                            editingEquipment = -1 to EquipmentItem(
+                                type = "Armatura",
+                                category = "Leggera",
+                                armorBase = 11,
+                                maxDexBonus = -1
+                            )
+                        }
+                    )
+                    CompanionEquipmentCategorySection(
+                        title = "MISC",
+                        icon = "◇",
+                        accent = AppColors.Muted,
+                        addLabel = "+ AGGIUNGI MISC",
+                        indices = sortedMisc,
+                        companion = companion,
+                        distanceUnit = distanceUnit,
+                        headerContent = {
+                            Text(
+                                text = "Peso totale equipaggiamento: ${CompanionRules.totalEquipmentWeight(companion)} lb",
+                                color = AppColors.Muted,
+                                fontSize = 13.sp,
+                                modifier = Modifier.padding(bottom = 10.dp)
+                            )
+                        },
+                        onEdit = { idx, item -> editingEquipment = idx to item },
+                        onDelete = ::deleteItem,
+                        onInspect = { inspectEquipment = it },
+                        onAdd = { editingEquipment = -1 to EquipmentItem(type = "Altro", quantity = 1) }
+                    )
+                }
             }
-        }
-    }
+        )
+    )
 
-    if (showAddDialog) {
-        EditCompanionEquipmentDialog(
-            initial = EquipmentItem(),
+    editingEquipment?.let { (index, item) ->
+        EquipmentFormDialog(
+            initialItem = item,
             distanceUnit = distanceUnit,
-            title = "Nuovo oggetto Companion",
-            onDismiss = { showAddDialog = false },
-            onSave = { newItem ->
-                onUpdateCompanion(companion.copy(equipment = companion.equipment + newItem))
-                showAddDialog = false
+            isNew = index < 0,
+            onDismiss = { editingEquipment = null },
+            onSave = { savedItem ->
+                saveEquipment(index, savedItem)
+                editingEquipment = null
             }
         )
     }
 
-    editingItem?.let { target ->
-        EditCompanionEquipmentDialog(
-            initial = target,
-            distanceUnit = distanceUnit,
-            title = "Modifica oggetto Companion",
-            onDismiss = { editingItem = null },
-            onSave = { updated ->
-                val nextEquip = companion.equipment.map { if (it.id == updated.id) updated else it }
-                onUpdateCompanion(companion.copy(equipment = nextEquip))
-                editingItem = null
-            }
-        )
-    }
-
-    inspectingItem?.let { target ->
-        val summary = CharacterRules.equipmentSummary(companionAsSheet, target, distanceUnit)
-        val fullDesc = buildString {
-            append(summary)
-            if (target.description.isNotBlank()) {
-                append("\n\n").append(target.description.trim())
+    inspectEquipment?.let { item ->
+        val meta = buildList {
+            add("Tipo" to item.type)
+            if (item.weight > 0) add("Peso" to "${item.weight} lb")
+            if (item.type == "Consumabile") {
+                add("Istanze" to maxOf(0, item.quantity).toString())
+                add("Usi/istanza" to maxOf(1, item.usesPerUnit).toString())
+                add("Usi rimanenti" to CharacterRules.consumableTotalUses(item).toString())
+            } else if (item.type == "Altro") {
+                add("Quantità" to maxOf(0, item.quantity).toString())
             }
         }
         DetailsOverlayDialog(
-            title = target.name,
-            subtitle = target.type,
-            metadata = listOf(
-                "Peso" to "${target.weight} lb",
-                "Quantità" to target.quantity.toString()
-            ),
-            description = fullDesc,
-            onDismiss = { inspectingItem = null }
+            title = item.name,
+            subtitle = item.type,
+            metadata = meta,
+            description = item.description,
+            onDismiss = { inspectEquipment = null }
         )
     }
 }
 
 @Composable
-private fun CompanionEquipmentCard(
-    item: EquipmentItem,
-    companionAsSheet: CharacterSheet,
+private fun CompanionEquipmentCategorySection(
+    title: String,
+    icon: String,
+    accent: Color,
+    addLabel: String,
+    indices: List<Int>,
+    companion: CompanionSheet,
     distanceUnit: DistanceUnit,
-    onToggleEquipped: () -> Unit,
-    onChangeQuantity: (Int) -> Unit,
-    onUseConsumable: () -> Unit,
-    onInspect: () -> Unit,
-    onEdit: () -> Unit,
-    onDelete: () -> Unit
+    headerContent: (@Composable () -> Unit)? = null,
+    onToggleEquip: (Int, EquipmentItem) -> Unit = { _, _ -> },
+    onUseConsumable: (Int, EquipmentItem) -> Unit = { _, _ -> },
+    onEdit: (Int, EquipmentItem) -> Unit,
+    onDelete: (Int, EquipmentItem) -> Unit,
+    onInspect: (EquipmentItem) -> Unit,
+    onAdd: () -> Unit
 ) {
-    val isWeapon = item.type == "Arma"
-    val isDefensive = CharacterRules.isDefensiveType(item.type)
-    val isStackable = item.type == "Consumabile" || item.type == "Altro"
-
-    val cardBg = if ((isWeapon || isDefensive) && item.equipped) {
-        AppColors.CardEquipped
-    } else {
-        AppColors.CardLight
-    }
-
-    Surface(
-        shape = RoundedCornerShape(14.dp),
-        color = cardBg,
-        border = if ((isWeapon || isDefensive) && item.equipped) {
-            BorderStroke(1.dp, AppColors.Teal.copy(alpha = 0.6f))
-        } else {
-            null
-        },
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Column(
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.padding(12.dp)
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.fillMaxWidth()
+    SectionCard(title = title, icon = icon, accent = accent) {
+        headerContent?.invoke()
+        if (indices.isNotEmpty()) {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.padding(bottom = 10.dp)
             ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = item.name,
-                        color = AppColors.Text,
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Text(
-                        text = buildString {
-                            append(item.type)
-                            if (isWeapon) append(" · ${item.category} · ${item.attackType}")
-                            if (isDefensive) append(" · ${item.category}")
-                            if (item.weight > 0) append(" · ${item.weight} lb")
-                        },
-                        color = AppColors.Muted,
-                        fontSize = 12.sp
-                    )
-                }
-
-                if (isWeapon || isDefensive) {
-                    SmallActionButton(
-                        label = if (item.equipped) "EQUIPAGGIATO" else "EQUIPAGGIA",
-                        color = if (item.equipped) AppColors.Teal else AppColors.Muted,
-                        onClick = onToggleEquipped,
-                        height = 34.dp
-                    )
-                }
-            }
-
-            if (isWeapon) {
-                val atkBonus = (if (CharacterRules.isWeaponProficient(companionAsSheet, item)) companionAsSheet.proficiency else 0) +
-                    CharacterRules.abilityModifierByName(companionAsSheet, item.attackAbility) + item.attackBonus
-                val dmgBonus = CharacterRules.abilityModifierByName(companionAsSheet, item.damageAbility) + item.damageBonus
-                val damageStr = if (item.dice.isBlank()) "—"
-                else item.dice.trim() + (if (dmgBonus == 0) "" else CharacterRules.formatModifier(dmgBonus))
-                val rawRangeCells = if (item.attackType == "Distanza") item.range else item.reach
-                val rangeFormatted = distanceUnit.formatCellRangeString(rawRangeCells).ifEmpty { "—" }
-
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text(
-                        text = "Colpire: ${CharacterRules.formatModifier(atkBonus)}",
-                        color = AppColors.Teal,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Text(
-                        text = "Danno: $damageStr (${item.damageType})",
-                        color = AppColors.Gold,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Text(
-                        text = rangeFormatted,
-                        color = AppColors.Muted,
-                        fontSize = 13.sp
-                    )
-                }
-            } else if (isDefensive) {
-                val info = buildString {
-                    if (item.type == "Armatura") {
-                        append("CA base ${item.armorBase}")
-                        append(" · DES max ${if (item.maxDexBonus < 0) "illimitata" else CharacterRules.formatModifier(item.maxDexBonus)}")
-                    }
-                    if (item.armorClass != 0) {
-                        if (isNotEmpty()) append(" · ")
-                        append("Bonus CA ${CharacterRules.formatModifier(item.armorClass)}")
-                    }
-                }
-                if (info.isNotBlank()) {
-                    Text(
-                        text = info,
-                        color = AppColors.Gold,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                }
-            } else if (isStackable) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text(
-                        text = "Qtà: ${item.quantity}",
-                        color = AppColors.Text,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                    StepIconButton("−", AppColors.Muted, size = 30.dp, onClick = { onChangeQuantity(-1) })
-                    StepIconButton("+", AppColors.Teal, size = 30.dp, onClick = { onChangeQuantity(1) })
-
-                    if (item.type == "Consumabile") {
-                        val remUses = CharacterRules.consumableTotalUses(item)
-                        Spacer(Modifier.weight(1f))
-                        Text(
-                            text = "Usi: $remUses",
-                            color = AppColors.Gold,
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Bold
+                indices.forEach { idx ->
+                    val item = companion.equipment[idx]
+                    key(item.id.ifBlank { "comp_equip_$idx" }) {
+                        CompanionEquipmentCardRow(
+                            companion = companion,
+                            item = item,
+                            distanceUnit = distanceUnit,
+                            onToggleEquip = { onToggleEquip(idx, item) },
+                            onUseConsumable = { onUseConsumable(idx, item) },
+                            onEdit = { onEdit(idx, item) },
+                            onDelete = { onDelete(idx, item) },
+                            onInspect = { onInspect(item) }
                         )
-                        if (remUses > 0) {
-                            SmallActionButton(
-                                label = "USA",
-                                color = AppColors.Gold,
-                                onClick = onUseConsumable,
-                                height = 32.dp
-                            )
-                        }
                     }
                 }
             }
+        }
+        SmallActionButton(
+            label = addLabel,
+            color = accent,
+            onClick = onAdd,
+            modifier = Modifier.fillMaxWidth(),
+            height = 44.dp
+        )
+    }
+}
 
-            if (item.description.isNotBlank()) {
+@Composable
+private fun CompanionEquipmentCardRow(
+    companion: CompanionSheet,
+    item: EquipmentItem,
+    distanceUnit: DistanceUnit,
+    onToggleEquip: () -> Unit,
+    onUseConsumable: () -> Unit,
+    onEdit: () -> Unit,
+    onDelete: () -> Unit,
+    onInspect: () -> Unit
+) {
+    val isArmorOrShield = CharacterRules.isDefensiveType(item.type)
+    val isConsumable = item.type == "Consumabile"
+    val cardBg = if (isArmorOrShield && item.equipped) AppColors.CardEquipped else AppColors.CardLight
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(cardBg, RoundedCornerShape(14.dp))
+            .padding(horizontal = 14.dp, vertical = 12.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = item.name,
+                color = AppColors.Text,
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.weight(1f)
+            )
+            if (isConsumable) {
+                val totalUses = CharacterRules.consumableTotalUses(item)
                 Text(
-                    text = item.description,
-                    color = AppColors.Muted,
-                    fontSize = 12.sp,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                SmallActionButton(
-                    label = "DETTAGLI",
-                    color = AppColors.Muted,
-                    onClick = onInspect,
-                    modifier = Modifier.weight(1f),
-                    height = 34.dp
+                    text = "Usi: $totalUses",
+                    color = AppColors.Gold,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(end = 8.dp)
                 )
                 SmallActionButton(
-                    label = "MODIFICA",
+                    label = "USA",
                     color = AppColors.Teal,
-                    onClick = onEdit,
-                    modifier = Modifier.weight(1f),
-                    height = 34.dp
+                    enabled = totalUses > 0,
+                    onClick = onUseConsumable,
+                    height = 32.dp
                 )
-                SmallActionButton(
-                    label = "ELIMINA",
-                    color = AppColors.RedAccent,
-                    onClick = onDelete,
-                    modifier = Modifier.weight(1f),
-                    height = 34.dp
-                )
+                Spacer(Modifier.width(4.dp))
             }
+            if (isArmorOrShield) {
+                Surface(
+                    onClick = onToggleEquip,
+                    shape = RoundedCornerShape(10.dp),
+                    color = if (item.equipped) AppColors.Teal else AppColors.Card,
+                    modifier = Modifier.size(34.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) { Text("✓", fontSize = 15.sp) }
+                }
+                Spacer(Modifier.width(4.dp))
+            }
+            ItemOptionsMenu(onEdit = onEdit, onDelete = onDelete)
+        }
+
+        CompanionEquipmentCardMetadata(companion, item, distanceUnit, isArmorOrShield, isConsumable)
+
+        if (item.description.isNotBlank()) {
+            Text(
+                text = "Mostra tutto",
+                color = AppColors.Teal,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier
+                    .clickable(onClick = onInspect)
+                    .padding(top = 6.dp)
+            )
         }
     }
 }
 
-// ==================== DIALOGHI DI MODIFICA PROFILO & OGGETTI ====================
+@Composable
+private fun CompanionEquipmentCardMetadata(
+    companion: CompanionSheet,
+    item: EquipmentItem,
+    distanceUnit: DistanceUnit,
+    isArmorOrShield: Boolean,
+    isConsumable: Boolean
+) {
+    when {
+        item.type == "Arma" || isArmorOrShield -> {
+            Text(
+                text = CompanionRules.equipmentSummary(companion, item, distanceUnit),
+                color = AppColors.Muted,
+                fontSize = 13.sp,
+                lineHeight = 18.sp,
+                modifier = Modifier.padding(top = 4.dp)
+            )
+            val prof = if (item.type == "Arma") {
+                CompanionRules.isWeaponProficient(companion, item)
+            } else {
+                CompanionRules.isArmorProficient(companion, item)
+            }
+            Text(
+                text = "Competenza: ${if (prof) "★ Sì" else "No"}",
+                color = if (prof) AppColors.Gold else AppColors.Muted,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(top = 6.dp)
+            )
+            Text(
+                text = "PESO: ${maxOf(0, item.weight)} lb",
+                color = AppColors.Muted,
+                fontSize = 12.sp,
+                modifier = Modifier.padding(top = 4.dp)
+            )
+        }
+        isConsumable -> {
+            Text(
+                text = "Istanze: ${maxOf(0, item.quantity)}  ·  Usi/istanza: ${maxOf(1, item.usesPerUnit)}  ·  Peso: ${maxOf(0, item.weight)} lb",
+                color = AppColors.Muted,
+                fontSize = 12.sp,
+                modifier = Modifier.padding(top = 4.dp)
+            )
+        }
+        else -> {
+            Text(
+                text = "Peso: ${maxOf(0, item.weight)} lb  ·  Quantità: ${maxOf(0, item.quantity)}",
+                color = AppColors.Muted,
+                fontSize = 12.sp,
+                modifier = Modifier.padding(top = 4.dp)
+            )
+        }
+    }
+}
+
+// ==================== DIALOGHI DI MODIFICA PROFILO & STATO ====================
 
 @Composable
 private fun EditCompanionProfileDialog(
@@ -2117,156 +2066,6 @@ private fun EditCompanionProfileDialog(
                 }
             )
         }
-    }
-}
-
-@Composable
-private fun EditCompanionEquipmentDialog(
-    initial: EquipmentItem,
-    distanceUnit: DistanceUnit,
-    title: String,
-    onDismiss: () -> Unit,
-    onSave: (EquipmentItem) -> Unit
-) {
-    val itemTypes = listOf("Arma", "Armatura", "Scudo", "Consumabile", "Altro")
-    val damageTypesWithNone = listOf("Nessuno") + DnDConstants.DAMAGE_TYPES
-
-    var name by remember { mutableStateOf(initial.name) }
-    var typeIdx by remember { mutableIntStateOf(itemTypes.indexOf(initial.type).coerceAtLeast(0)) }
-
-    // Campi Arma
-    var weaponCatIdx by remember { mutableIntStateOf(DnDConstants.WEAPON_CATEGORIES.indexOf(initial.category).coerceAtLeast(0)) }
-    var attackTypeIdx by remember { mutableIntStateOf(DnDConstants.WEAPON_TYPES.indexOf(initial.attackType).coerceAtLeast(0)) }
-    var twoHanded by remember { mutableStateOf(initial.twoHanded) }
-    var properties by remember { mutableStateOf(initial.properties) }
-    var reachText by remember { mutableStateOf(distanceUnit.formatCellRangeString(initial.reach, includeUnit = false)) }
-    var rangeText by remember { mutableStateOf(distanceUnit.formatCellRangeString(initial.range, includeUnit = false)) }
-    var dice by remember { mutableStateOf(initial.dice) }
-    var atkAbilityIdx by remember { mutableIntStateOf(DnDConstants.ABILITY_NAMES.indexOf(initial.attackAbility).coerceAtLeast(0)) }
-    var dmgAbilityIdx by remember { mutableIntStateOf(DnDConstants.ABILITY_NAMES.indexOf(initial.damageAbility).coerceAtLeast(0)) }
-    var dmgTypeIdx by remember { mutableIntStateOf(damageTypesWithNone.indexOf(initial.damageType).coerceAtLeast(0)) }
-    var attackBonus by remember { mutableIntStateOf(initial.attackBonus) }
-    var damageBonus by remember { mutableIntStateOf(initial.damageBonus) }
-
-    // Campi Armatura / Scudo
-    var armorCatIdx by remember { mutableIntStateOf(DnDConstants.ARMOR_CATEGORIES.indexOf(initial.category).coerceAtLeast(0)) }
-    var armorBase by remember { mutableIntStateOf(if (initial.armorBase > 0) initial.armorBase else 11) }
-    var maxDexIdx by remember {
-        mutableIntStateOf(
-            if (initial.maxDexBonus < 0) 0 else (initial.maxDexBonus + 1).coerceIn(0, DnDConstants.DEX_CAP_LABELS.lastIndex)
-        )
-    }
-    var armorClassBonus by remember { mutableIntStateOf(if (initial.type == "Scudo" && initial.armorClass == 0) 2 else initial.armorClass) }
-    var equipped by remember { mutableStateOf(initial.equipped) }
-    var manualProficient by remember { mutableStateOf(initial.manualProficient) }
-
-    // Campi Comuni / Consumabili
-    var weight by remember { mutableIntStateOf(initial.weight) }
-    var quantity by remember { mutableIntStateOf(maxOf(1, initial.quantity)) }
-    var usesPerUnit by remember { mutableIntStateOf(maxOf(1, initial.usesPerUnit)) }
-    var description by remember { mutableStateOf(initial.description) }
-
-    val selectedType = itemTypes[typeIdx]
-
-    FormDialog(
-        title = title,
-        onDismiss = onDismiss,
-        onSave = {
-            val savedCategory = when (selectedType) {
-                "Arma" -> DnDConstants.WEAPON_CATEGORIES[weaponCatIdx]
-                "Armatura" -> DnDConstants.ARMOR_CATEGORIES[armorCatIdx]
-                "Scudo" -> "Scudo"
-                else -> initial.category
-            }
-            val savedAttackType = DnDConstants.WEAPON_TYPES[attackTypeIdx]
-            onSave(
-                initial.copy(
-                    id = initial.id.ifBlank { UUID.randomUUID().toString() },
-                    name = name.trim().ifBlank { "Oggetto" },
-                    type = selectedType,
-                    category = savedCategory,
-                    attackType = savedAttackType,
-                    twoHanded = twoHanded,
-                    properties = properties.trim(),
-                    reach = if (selectedType == "Arma") distanceUnit.parseRangeStringToCells(reachText) else "",
-                    range = if (selectedType == "Arma") distanceUnit.parseRangeStringToCells(rangeText) else "",
-                    dice = dice.trim(),
-                    attackAbility = DnDConstants.ABILITY_NAMES[atkAbilityIdx],
-                    damageAbility = DnDConstants.ABILITY_NAMES[dmgAbilityIdx],
-                    damageType = damageTypesWithNone[dmgTypeIdx],
-                    attackBonus = attackBonus,
-                    damageBonus = damageBonus,
-                    maxDexBonus = if (selectedType == "Armatura") (if (maxDexIdx == 0) -1 else maxDexIdx - 1) else -1,
-                    armorBase = if (selectedType == "Armatura") maxOf(1, armorBase) else 10,
-                    armorClass = if (selectedType == "Armatura" || selectedType == "Scudo") armorClassBonus else 0,
-                    equipped = if (selectedType == "Arma" || selectedType == "Armatura" || selectedType == "Scudo") equipped else false,
-                    manualProficient = manualProficient,
-                    weight = maxOf(0, weight),
-                    quantity = maxOf(1, quantity),
-                    usesPerUnit = if (selectedType == "Consumabile") maxOf(1, usesPerUnit) else 1,
-                    currentUnitUsed = initial.currentUnitUsed.coerceIn(0, maxOf(1, usesPerUnit) - 1),
-                    description = description.trim()
-                )
-            )
-        }
-    ) {
-        AppTextField("Nome oggetto / attacco", name, { name = it })
-        DropdownSelector("Tipo", itemTypes, typeIdx, { typeIdx = it })
-
-        when (selectedType) {
-            "Arma" -> {
-                DropdownSelector("Categoria", DnDConstants.WEAPON_CATEGORIES, weaponCatIdx, { weaponCatIdx = it })
-                DropdownSelector("Tipo attacco", DnDConstants.WEAPON_TYPES, attackTypeIdx, { attackTypeIdx = it })
-                AppCheckRow("Equipaggiata", equipped, { equipped = it })
-                AppCheckRow("Competente (override manuale)", manualProficient, { manualProficient = it })
-                AppCheckRow("A due mani", twoHanded, { twoHanded = it })
-                AppTextField("Dadi danno (es. 1d6, 2d4)", dice, { dice = it })
-                DropdownSelector("Tipo di danno", damageTypesWithNone, dmgTypeIdx, { dmgTypeIdx = it })
-                DropdownSelector("Caratteristica tiro per colpire", DnDConstants.ABILITY_NAMES, atkAbilityIdx, { atkAbilityIdx = it })
-                DropdownSelector("Caratteristica danno", DnDConstants.ABILITY_NAMES, dmgAbilityIdx, { dmgAbilityIdx = it })
-                AppIntField("Bonus extra al tiro per colpire", attackBonus, { attackBonus = it })
-                AppIntField("Bonus extra ai danni", damageBonus, { damageBonus = it })
-                if (DnDConstants.WEAPON_TYPES[attackTypeIdx] == "Distanza") {
-                    AppTextField("Gittata (${distanceUnit.shortLabel}, es. 16/64)", rangeText, { rangeText = it })
-                } else {
-                    AppTextField("Portata (${distanceUnit.shortLabel}, es. 1)", reachText, { reachText = it })
-                }
-                AppTextField("Proprietà (es. Accurata, Leggera)", properties, { properties = it })
-            }
-
-            "Armatura" -> {
-                DropdownSelector("Categoria armatura", DnDConstants.ARMOR_CATEGORIES, armorCatIdx, {
-                    armorCatIdx = it
-                    val cat = DnDConstants.ARMOR_CATEGORIES[it]
-                    armorBase = CharacterRules.defaultArmorBase(cat)
-                    val cap = CharacterRules.defaultDexterityCap(cat)
-                    maxDexIdx = if (cap < 0) 0 else cap + 1
-                })
-                AppCheckRow("Indossata", equipped, { equipped = it })
-                AppCheckRow("Competente (override manuale)", manualProficient, { manualProficient = it })
-                AppIntField("CA base armatura", armorBase, { armorBase = it })
-                DropdownSelector("Bonus DES massimo", DnDConstants.DEX_CAP_LABELS, maxDexIdx, { maxDexIdx = it })
-                AppIntField("Bonus magico / extra CA", armorClassBonus, { armorClassBonus = it })
-            }
-
-            "Scudo" -> {
-                AppCheckRow("Equipaggiato", equipped, { equipped = it })
-                AppCheckRow("Competente (override manuale)", manualProficient, { manualProficient = it })
-                AppIntField("Bonus CA scudo (es. 2)", armorClassBonus, { armorClassBonus = it })
-            }
-
-            "Consumabile" -> {
-                AppIntField("Quantità", quantity, { quantity = maxOf(1, it) })
-                AppIntField("Usi per unità", usesPerUnit, { usesPerUnit = maxOf(1, it) })
-            }
-
-            else -> {
-                AppIntField("Quantità", quantity, { quantity = maxOf(1, it) })
-            }
-        }
-
-        AppIntField("Peso unitario (lb)", weight, { weight = maxOf(0, it) })
-        AppTextField("Descrizione / note", description, { description = it })
     }
 }
 
