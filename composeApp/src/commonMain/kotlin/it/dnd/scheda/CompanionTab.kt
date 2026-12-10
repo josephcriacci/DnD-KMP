@@ -505,16 +505,27 @@ private fun CompanionDetailBody(
                     }
                 )
 
-                CompanionFeaturesSection(
-                    companion = companion,
-                    onUpdateCompanion = onUpdateCompanion
-                )
+                // Capacità ed Equipaggiamento affiancati su schermi larghi
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    verticalAlignment = Alignment.Top,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Box(modifier = Modifier.weight(1f)) {
+                        CompanionFeaturesSection(
+                            companion = companion,
+                            onUpdateCompanion = onUpdateCompanion
+                        )
+                    }
 
-                CompanionEquipmentSection(
-                    companion = companion,
-                    distanceUnit = distanceUnit,
-                    onUpdateCompanion = onUpdateCompanion
-                )
+                    Box(modifier = Modifier.weight(1f)) {
+                        CompanionEquipmentSection(
+                            companion = companion,
+                            distanceUnit = distanceUnit,
+                            onUpdateCompanion = onUpdateCompanion
+                        )
+                    }
+                }
             }
         }
     }
@@ -1307,7 +1318,7 @@ private fun CompanionSkillAbilityGroup(
     }
 }
 
-// ==================== SEZIONE CAPACITÀ (UNIFORME A FeaturesTab) ====================
+// ==================== SEZIONE CAPACITÀ UNIFICATA ====================
 
 @Composable
 private fun CompanionFeaturesSection(
@@ -1317,8 +1328,14 @@ private fun CompanionFeaturesSection(
     val currentCompanion by rememberUpdatedState(companion)
     val currentOnUpdateCompanion by rememberUpdatedState(onUpdateCompanion)
 
+    var selectedCategoryIdx by remember(companion.id) { mutableIntStateOf(0) }
     var editingFeature by remember(companion.id) { mutableStateOf<Pair<Int, FeatureItem>?>(null) }
     var inspectFeature by remember(companion.id) { mutableStateOf<FeatureItem?>(null) }
+
+    val categories = DnDConstants.FEATURE_CATEGORIES
+    val safeCatIdx = selectedCategoryIdx.coerceIn(0, (categories.size - 1).coerceAtLeast(0))
+    val activeCategory = categories.getOrElse(safeCatIdx) { "Misc" }
+    val activeAccent = if (safeCatIdx == 0) AppColors.Gold else AppColors.Teal
 
     fun updateFeatureUsed(index: Int, feature: FeatureItem, newUsed: Int) {
         val list = currentCompanion.features.toMutableList()
@@ -1364,62 +1381,106 @@ private fun CompanionFeaturesSection(
         currentOnUpdateCompanion(currentCompanion.copy(features = list))
     }
 
-    val sectionIcons = listOf("⚔", "✦", "◈")
-
-    val categoryBlocks = DnDConstants.FEATURE_CATEGORIES.mapIndexed { catIdx, categoryName ->
-        val block: @Composable () -> Unit = {
-            val sortedIndices = remember(companion.features, categoryName) {
-                companion.features.sortedIndicesWhere({ it.name }) { feature ->
-                    if (feature.category in DnDConstants.FEATURE_CATEGORIES) {
-                        feature.category == categoryName
-                    } else {
-                        categoryName == "Misc"
-                    }
-                }
-            }
-            val accent = if (catIdx == 0) AppColors.Gold else AppColors.Teal
-
-            SectionCard(title = categoryName.uppercase(), icon = sectionIcons[catIdx], accent = accent) {
-                if (sortedIndices.isEmpty()) {
-                    Text(
-                        text = "Nessuna voce in ${categoryName.lowercase()}",
-                        color = AppColors.Muted,
-                        fontSize = 13.sp,
-                        modifier = Modifier.padding(bottom = 10.dp)
-                    )
-                } else {
-                    Column(
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                        modifier = Modifier.padding(bottom = 10.dp)
-                    ) {
-                        sortedIndices.forEach { idx ->
-                            val feature = companion.features[idx]
-                            key(feature.id.ifBlank { "comp_feature_$idx" }) {
-                                CompanionFeatureCardRow(
-                                    companion = companion,
-                                    feature = feature,
-                                    onEdit = { editingFeature = idx to feature },
-                                    onDelete = { deleteFeature(idx, feature) },
-                                    onInspect = { inspectFeature = feature },
-                                    onUpdateUsed = { newUsed -> updateFeatureUsed(idx, feature, newUsed) }
-                                )
-                            }
-                        }
-                    }
-                }
-                SmallActionButton(
-                    label = "+ AGGIUNGI",
-                    color = accent,
-                    onClick = { editingFeature = -1 to FeatureItem(category = categoryName) },
-                    modifier = Modifier.fillMaxWidth(),
-                    height = 42.dp
-                )
+    val sortedIndices = remember(companion.features, activeCategory) {
+        companion.features.sortedIndicesWhere({ it.name }) { feature ->
+            if (feature.category in categories) {
+                feature.category == activeCategory
+            } else {
+                activeCategory == "Misc"
             }
         }
-        block
     }
 
-    AdaptiveMasonryColumns(maxDesktopColumns = 3, blocks = categoryBlocks)
+    SectionCard(
+        title = "CAPACITÀ",
+        icon = "✦",
+        accent = activeAccent
+    ) {
+        // 3 Bottoni selettori categoria
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = 12.dp)
+        ) {
+            categories.forEachIndexed { idx, categoryName ->
+                val isSelected = idx == safeCatIdx
+                val btnAccent = if (idx == 0) AppColors.Gold else AppColors.Teal
+                val shortLabel = when {
+                    categoryName.contains("Classe", ignoreCase = true) -> "Classe"
+                    categoryName.contains("Razz", ignoreCase = true) -> "Razziali"
+                    else -> categoryName
+                }
+
+                Surface(
+                    onClick = { selectedCategoryIdx = idx },
+                    shape = RoundedCornerShape(10.dp),
+                    color = if (isSelected) AppColors.CardEquipped else AppColors.CardLight,
+                    border = BorderStroke(
+                        width = if (isSelected) 1.5.dp else 1.dp,
+                        color = if (isSelected) btnAccent else Color.Transparent
+                    ),
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(38.dp)
+                ) {
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(horizontal = 4.dp)
+                    ) {
+                        Text(
+                            text = shortLabel.uppercase(Locale.ITALIAN),
+                            color = if (isSelected) btnAccent else AppColors.Muted,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            textAlign = TextAlign.Center,
+                            lineHeight = 12.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            }
+        }
+
+        if (sortedIndices.isEmpty()) {
+            Text(
+                text = "Nessuna voce in ${activeCategory.lowercase(Locale.ITALIAN)}",
+                color = AppColors.Muted,
+                fontSize = 13.sp,
+                modifier = Modifier.padding(bottom = 10.dp)
+            )
+        } else {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.padding(bottom = 10.dp)
+            ) {
+                sortedIndices.forEach { idx ->
+                    val feature = companion.features[idx]
+                    key(feature.id.ifBlank { "comp_feature_$idx" }) {
+                        CompanionFeatureCardRow(
+                            companion = companion,
+                            feature = feature,
+                            onEdit = { editingFeature = idx to feature },
+                            onDelete = { deleteFeature(idx, feature) },
+                            onInspect = { inspectFeature = feature },
+                            onUpdateUsed = { newUsed -> updateFeatureUsed(idx, feature, newUsed) }
+                        )
+                    }
+                }
+            }
+        }
+
+        SmallActionButton(
+            label = "+ AGGIUNGI (${activeCategory.uppercase(Locale.ITALIAN)})",
+            color = activeAccent,
+            onClick = { editingFeature = -1 to FeatureItem(category = activeCategory) },
+            modifier = Modifier.fillMaxWidth(),
+            height = 42.dp
+        )
+    }
 
     editingFeature?.let { (index, feature) ->
         CompanionFeatureFormDialog(
@@ -1428,6 +1489,8 @@ private fun CompanionFeaturesSection(
             onDismiss = { editingFeature = null },
             onSave = { saved ->
                 saveFeature(index, saved)
+                val savedCatIdx = categories.indexOf(saved.category)
+                if (savedCatIdx >= 0) selectedCategoryIdx = savedCatIdx
                 editingFeature = null
             }
         )
@@ -1599,7 +1662,7 @@ private fun CompanionFeatureFormDialog(
     }
 }
 
-// ==================== SEZIONE EQUIPAGGIAMENTO (UNIFORME A EquipmentTab) ====================
+// ==================== SEZIONE EQUIPAGGIAMENTO UNIFICATA ====================
 
 @Composable
 private fun CompanionEquipmentSection(
@@ -1610,21 +1673,24 @@ private fun CompanionEquipmentSection(
     val currentCompanion by rememberUpdatedState(companion)
     val currentOnUpdateCompanion by rememberUpdatedState(onUpdateCompanion)
 
+    var selectedTabIdx by remember(companion.id) { mutableIntStateOf(0) }
     var editingEquipment by remember(companion.id) { mutableStateOf<Pair<Int, EquipmentItem>?>(null) }
     var inspectEquipment by remember(companion.id) { mutableStateOf<EquipmentItem?>(null) }
 
-    val sortedWeapons = remember(companion.equipment) {
-        companion.equipment.sortedIndicesWhere({ it.name }) { it.type == "Arma" }
-    }
-    val sortedDefense = remember(companion.equipment) {
-        companion.equipment.sortedIndicesWhere({ it.name }) { CharacterRules.isDefensiveType(it.type) }
-    }
-    val sortedConsumables = remember(companion.equipment) {
-        companion.equipment.sortedIndicesWhere({ it.name }) { it.type == "Consumabile" }
-    }
-    val sortedMisc = remember(companion.equipment) {
-        companion.equipment.sortedIndicesWhere({ it.name }) {
-            it.type != "Arma" && !CharacterRules.isDefensiveType(it.type) && it.type != "Consumabile"
+    val tabLabels = listOf("Armi", "Difesa", "Consum.", "Misc")
+    val tabAccents = listOf(AppColors.Teal, AppColors.Gold, AppColors.Teal, AppColors.Muted)
+    val activeAccent = tabAccents[selectedTabIdx]
+
+    val filteredIndices = remember(companion.equipment, selectedTabIdx) {
+        companion.equipment.sortedIndicesWhere({ it.name }) { item ->
+            when (selectedTabIdx) {
+                0 -> item.type == "Arma"
+                1 -> CharacterRules.isDefensiveType(item.type)
+                2 -> item.type == "Consumabile"
+                else -> item.type != "Arma" &&
+                        !CharacterRules.isDefensiveType(item.type) &&
+                        item.type != "Consumabile"
+            }
         }
     }
 
@@ -1672,100 +1738,129 @@ private fun CompanionEquipmentSection(
         currentOnUpdateCompanion(currentCompanion.copy(equipment = list))
     }
 
-    AdaptiveMasonryColumns(
-        maxDesktopColumns = 2,
-        blocks = listOf(
-            // COLONNA 1: Armi + Consumabili
-            {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    CompanionEquipmentCategorySection(
-                        title = "ARMI",
-                        icon = "⚔",
-                        accent = AppColors.Teal,
-                        addLabel = "+ AGGIUNGI ARMA",
-                        indices = sortedWeapons,
-                        companion = companion,
-                        distanceUnit = distanceUnit,
-                        onEdit = { idx, item -> editingEquipment = idx to item },
-                        onDelete = ::deleteItem,
-                        onInspect = { inspectEquipment = it },
-                        onAdd = { editingEquipment = -1 to EquipmentItem(type = "Arma", category = "Semplice") }
-                    )
-                    CompanionEquipmentCategorySection(
-                        title = "CONSUMABILI",
-                        icon = "⚗",
-                        accent = AppColors.Teal,
-                        addLabel = "+ AGGIUNGI CONSUMABILE",
-                        indices = sortedConsumables,
-                        companion = companion,
-                        distanceUnit = distanceUnit,
-                        onUseConsumable = { idx, item ->
-                            updateItem(idx, item) { CharacterRules.useConsumable(it) }
-                        },
-                        onEdit = { idx, item -> editingEquipment = idx to item },
-                        onDelete = ::deleteItem,
-                        onInspect = { inspectEquipment = it },
-                        onAdd = {
-                            editingEquipment = -1 to EquipmentItem(
-                                type = "Consumabile",
-                                quantity = 1,
-                                usesPerUnit = 1
-                            )
-                        }
-                    )
-                }
-            },
-            // COLONNA 2: Armature e Scudi + Misc
-            {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    CompanionEquipmentCategorySection(
-                        title = "ARMATURE E SCUDI",
-                        icon = "⛨",
-                        accent = AppColors.Gold,
-                        addLabel = "+ AGGIUNGI ARMATURA O SCUDO",
-                        indices = sortedDefense,
-                        companion = companion,
-                        distanceUnit = distanceUnit,
-                        onToggleEquip = { idx, item ->
-                            updateItem(idx, item) { it.copy(equipped = !it.equipped) }
-                        },
-                        onEdit = { idx, item -> editingEquipment = idx to item },
-                        onDelete = ::deleteItem,
-                        onInspect = { inspectEquipment = it },
-                        onAdd = {
-                            editingEquipment = -1 to EquipmentItem(
-                                type = "Armatura",
-                                category = "Leggera",
-                                armorBase = 11,
-                                maxDexBonus = -1
-                            )
-                        }
-                    )
-                    CompanionEquipmentCategorySection(
-                        title = "MISC",
-                        icon = "◇",
-                        accent = AppColors.Muted,
-                        addLabel = "+ AGGIUNGI MISC",
-                        indices = sortedMisc,
-                        companion = companion,
-                        distanceUnit = distanceUnit,
-                        headerContent = {
-                            Text(
-                                text = "Peso totale equipaggiamento: ${CompanionRules.totalEquipmentWeight(companion)} lb",
-                                color = AppColors.Muted,
-                                fontSize = 13.sp,
-                                modifier = Modifier.padding(bottom = 10.dp)
-                            )
-                        },
-                        onEdit = { idx, item -> editingEquipment = idx to item },
-                        onDelete = ::deleteItem,
-                        onInspect = { inspectEquipment = it },
-                        onAdd = { editingEquipment = -1 to EquipmentItem(type = "Altro", quantity = 1) }
-                    )
+    SectionCard(
+        title = "EQUIPAGGIAMENTO",
+        icon = "⚔",
+        accent = activeAccent
+    ) {
+        // Bottoni selettori categoria equipaggiamento
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = 10.dp)
+        ) {
+            tabLabels.forEachIndexed { idx, label ->
+                val isSelected = idx == selectedTabIdx
+                val btnAccent = tabAccents[idx]
+
+                Surface(
+                    onClick = { selectedTabIdx = idx },
+                    shape = RoundedCornerShape(10.dp),
+                    color = if (isSelected) AppColors.CardEquipped else AppColors.CardLight,
+                    border = BorderStroke(
+                        width = if (isSelected) 1.5.dp else 1.dp,
+                        color = if (isSelected) btnAccent else Color.Transparent
+                    ),
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(38.dp)
+                ) {
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(horizontal = 4.dp)
+                    ) {
+                        Text(
+                            text = label.uppercase(Locale.ITALIAN),
+                            color = if (isSelected) btnAccent else AppColors.Muted,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            textAlign = TextAlign.Center,
+                            lineHeight = 12.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 }
             }
+        }
+
+        Text(
+            text = "Peso totale equipaggiamento: ${CompanionRules.totalEquipmentWeight(companion)} lb",
+            color = AppColors.Muted,
+            fontSize = 12.sp,
+            modifier = Modifier.padding(bottom = 10.dp)
         )
-    )
+
+        if (filteredIndices.isEmpty()) {
+            val emptyLabel = when (selectedTabIdx) {
+                0 -> "Nessuna arma"
+                1 -> "Nessuna armatura o scudo"
+                2 -> "Nessun consumabile"
+                else -> "Nessun oggetto misc"
+            }
+            Text(
+                text = emptyLabel,
+                color = AppColors.Muted,
+                fontSize = 13.sp,
+                modifier = Modifier.padding(bottom = 10.dp)
+            )
+        } else {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.padding(bottom = 10.dp)
+            ) {
+                filteredIndices.forEach { idx ->
+                    val item = companion.equipment[idx]
+                    key(item.id.ifBlank { "comp_equip_$idx" }) {
+                        CompanionEquipmentCardRow(
+                            companion = companion,
+                            item = item,
+                            distanceUnit = distanceUnit,
+                            onToggleEquip = {
+                                updateItem(idx, item) { it.copy(equipped = !it.equipped) }
+                            },
+                            onUseConsumable = {
+                                updateItem(idx, item) { CharacterRules.useConsumable(it) }
+                            },
+                            onEdit = { editingEquipment = idx to item },
+                            onDelete = { deleteItem(idx, item) },
+                            onInspect = { inspectEquipment = item }
+                        )
+                    }
+                }
+            }
+        }
+
+        val addLabel = when (selectedTabIdx) {
+            0 -> "+ AGGIUNGI ARMA"
+            1 -> "+ AGGIUNGI ARMATURA O SCUDO"
+            2 -> "+ AGGIUNGI CONSUMABILE"
+            else -> "+ AGGIUNGI MISC"
+        }
+
+        SmallActionButton(
+            label = addLabel,
+            color = activeAccent,
+            onClick = {
+                editingEquipment = -1 to when (selectedTabIdx) {
+                    0 -> EquipmentItem(type = "Arma", category = "Semplice")
+                    1 -> EquipmentItem(
+                        type = "Armatura",
+                        category = "Leggera",
+                        armorBase = 11,
+                        maxDexBonus = -1
+                    )
+                    2 -> EquipmentItem(type = "Consumabile", quantity = 1, usesPerUnit = 1)
+                    else -> EquipmentItem(type = "Altro", quantity = 1)
+                }
+            },
+            modifier = Modifier.fillMaxWidth(),
+            height = 42.dp
+        )
+    }
 
     editingEquipment?.let { (index, item) ->
         EquipmentFormDialog(
@@ -1775,6 +1870,12 @@ private fun CompanionEquipmentSection(
             onDismiss = { editingEquipment = null },
             onSave = { savedItem ->
                 saveEquipment(index, savedItem)
+                selectedTabIdx = when {
+                    savedItem.type == "Arma" -> 0
+                    CharacterRules.isDefensiveType(savedItem.type) -> 1
+                    savedItem.type == "Consumabile" -> 2
+                    else -> 3
+                }
                 editingEquipment = null
             }
         )
@@ -1798,57 +1899,6 @@ private fun CompanionEquipmentSection(
             metadata = meta,
             description = item.description,
             onDismiss = { inspectEquipment = null }
-        )
-    }
-}
-
-@Composable
-private fun CompanionEquipmentCategorySection(
-    title: String,
-    icon: String,
-    accent: Color,
-    addLabel: String,
-    indices: List<Int>,
-    companion: CompanionSheet,
-    distanceUnit: DistanceUnit,
-    headerContent: (@Composable () -> Unit)? = null,
-    onToggleEquip: (Int, EquipmentItem) -> Unit = { _, _ -> },
-    onUseConsumable: (Int, EquipmentItem) -> Unit = { _, _ -> },
-    onEdit: (Int, EquipmentItem) -> Unit,
-    onDelete: (Int, EquipmentItem) -> Unit,
-    onInspect: (EquipmentItem) -> Unit,
-    onAdd: () -> Unit
-) {
-    SectionCard(title = title, icon = icon, accent = accent) {
-        headerContent?.invoke()
-        if (indices.isNotEmpty()) {
-            Column(
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.padding(bottom = 10.dp)
-            ) {
-                indices.forEach { idx ->
-                    val item = companion.equipment[idx]
-                    key(item.id.ifBlank { "comp_equip_$idx" }) {
-                        CompanionEquipmentCardRow(
-                            companion = companion,
-                            item = item,
-                            distanceUnit = distanceUnit,
-                            onToggleEquip = { onToggleEquip(idx, item) },
-                            onUseConsumable = { onUseConsumable(idx, item) },
-                            onEdit = { onEdit(idx, item) },
-                            onDelete = { onDelete(idx, item) },
-                            onInspect = { onInspect(item) }
-                        )
-                    }
-                }
-            }
-        }
-        SmallActionButton(
-            label = addLabel,
-            color = accent,
-            onClick = onAdd,
-            modifier = Modifier.fillMaxWidth(),
-            height = 44.dp
         )
     }
 }
