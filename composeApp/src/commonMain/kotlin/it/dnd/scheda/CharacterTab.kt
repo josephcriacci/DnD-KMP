@@ -2,10 +2,16 @@ package it.dnd.scheda
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
@@ -17,26 +23,22 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.text.Collator
 import java.util.Locale
-import androidx.compose.foundation.border
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardType
 
 import it.dnd.scheda.DND_CONDITIONS
 
@@ -68,9 +70,12 @@ fun CharacterTabContent(
         )
     }
 
-    var pendingShortRestWithHealing by remember { mutableStateOf<Boolean?>(null) }
-    var showChooseHitDiceDialog by remember { mutableStateOf(false) }
+    var showShortRestDialog by remember { mutableStateOf(false) }
+    var showNoShortRestsDialog by remember { mutableStateOf(false) }
     var showLongRestConfirmDialog by remember { mutableStateOf(false) }
+
+    val maxShortRests = sheet.totalLevel.coerceAtLeast(1)
+    val shortRestsRemaining = (maxShortRests - sheet.shortRestsUsed.coerceIn(0, maxShortRests)).coerceAtLeast(0)
 
     BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
         val isPhone = maxWidth < 720.dp
@@ -161,8 +166,13 @@ fun CharacterTabContent(
                 RestsSection(
                     sheet = sheet,
                     horizontalButtons = false,
-                    onShortRestSimple = { pendingShortRestWithHealing = false },
-                    onShortRestHeal = { pendingShortRestWithHealing = true },
+                    onShortRest = {
+                        if (shortRestsRemaining > 0) {
+                            showShortRestDialog = true
+                        } else {
+                            showNoShortRestsDialog = true
+                        }
+                    },
                     onLongRest = { showLongRestConfirmDialog = true }
                 )
             }
@@ -200,26 +210,25 @@ fun CharacterTabContent(
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                         modifier = Modifier.weight(0.66f)
                     ) {
-                        
                         AbilitiesSection(
-                                sheet = sheet,
-                                isEditing = isEditingStats,
-                                tempStats = tempStats,
-                                onToggleEdit = {
-                                    if (!isEditingStats) {
-                                        tempStats = sheet.stats
-                                        isEditingStats = true
-                                    } else {
-                                        val sanitized = tempStats.mapValues { (_, v) -> v.coerceIn(1, 50) }
-                                        onUpdateSheet(sheet.copy(stats = sanitized))
-                                        isEditingStats = false
-                                    }
-                                },
-                                onUpdateStat = { key, newValue ->
-                                    tempStats = tempStats.toMutableMap().apply {
-                                        put(key, newValue.coerceIn(1, 50))
-                                    }
+                            sheet = sheet,
+                            isEditing = isEditingStats,
+                            tempStats = tempStats,
+                            onToggleEdit = {
+                                if (!isEditingStats) {
+                                    tempStats = sheet.stats
+                                    isEditingStats = true
+                                } else {
+                                    val sanitized = tempStats.mapValues { (_, v) -> v.coerceIn(1, 50) }
+                                    onUpdateSheet(sheet.copy(stats = sanitized))
+                                    isEditingStats = false
                                 }
+                            },
+                            onUpdateStat = { key, newValue ->
+                                tempStats = tempStats.toMutableMap().apply {
+                                    put(key, newValue.coerceIn(1, 50))
+                                }
+                            }
                         )
 
                         SavingThrowsSection(
@@ -269,8 +278,13 @@ fun CharacterTabContent(
                 RestsSection(
                     sheet = sheet,
                     horizontalButtons = true,
-                    onShortRestSimple = { pendingShortRestWithHealing = false },
-                    onShortRestHeal = { pendingShortRestWithHealing = true },
+                    onShortRest = {
+                        if (shortRestsRemaining > 0) {
+                            showShortRestDialog = true
+                        } else {
+                            showNoShortRestsDialog = true
+                        }
+                    },
                     onLongRest = { showLongRestConfirmDialog = true }
                 )
             }
@@ -390,63 +404,41 @@ fun CharacterTabContent(
         }
     }
 
-    pendingShortRestWithHealing?.let { withHealing ->
+    if (showNoShortRestsDialog) {
         AlertDialog(
-            onDismissRequest = { pendingShortRestWithHealing = null },
+            onDismissRequest = { showNoShortRestsDialog = false },
             containerColor = AppColors.Card,
             title = {
                 Text(
-                    text = if (withHealing) "Conferma riposo breve con cura" else "Conferma riposo breve semplice",
+                    text = "Riposi brevi esauriti",
                     color = AppColors.Text,
                     fontWeight = FontWeight.Bold
                 )
             },
             text = {
                 Text(
-                    text = if (withHealing) {
-                        "Vuoi fare un riposo breve e scegliere quanti dadi vita spendere? L'app non tirerà i dadi e non modificherà i punti ferita."
-                    } else {
-                        "Vuoi fare un riposo breve? Verranno ricaricate le capacità configurate per il riposo breve."
-                    },
+                    text = "Hai già effettuato tutti i $maxShortRests riposi brevi disponibili per il livello totale del personaggio. Effettua un riposo lungo per ricaricarli.",
                     color = AppColors.Muted
                 )
             },
             confirmButton = {
-                TextButton(onClick = {
-                    pendingShortRestWithHealing = null
-                    if (withHealing) {
-                        val avail = CharacterRules.hitDiceAvailable(sheet)
-                        if (avail > 0) {
-                            showChooseHitDiceDialog = true
-                        } else {
-                            onUpdateSheet(CharacterRules.completeShortRest(sheet, 0))
-                        }
-                    } else {
-                        onUpdateSheet(CharacterRules.completeShortRest(sheet, 0))
-                    }
-                }) {
-                    Text("RIPOSA", color = AppColors.Teal, fontWeight = FontWeight.Bold)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { pendingShortRestWithHealing = null }) {
-                    Text("ANNULLA", color = AppColors.Muted)
+                TextButton(onClick = { showNoShortRestsDialog = false }) {
+                    Text("OK", color = AppColors.Teal, fontWeight = FontWeight.Bold)
                 }
             }
         )
     }
 
-    if (showChooseHitDiceDialog) {
-        val available = CharacterRules.hitDiceAvailable(sheet)
-        NumberInputDialog(
-            title = "Dadi vita da spendere (disponibili: ${available}d${sheet.hitDie})",
-            initialValue = 1,
-            min = 1,
-            max = maxOf(1, available),
-            onDismiss = { showChooseHitDiceDialog = false },
-            onConfirm = { spent ->
-                onUpdateSheet(CharacterRules.completeShortRest(sheet, spent))
-                showChooseHitDiceDialog = false
+    if (showShortRestDialog) {
+        val totalsBySize = hitDiceTotalsBySize(sheet)
+        val usedBySize = hitDiceUsedMap(sheet, totalsBySize)
+        ShortRestDialog(
+            totalsBySize = totalsBySize,
+            usedBySize = usedBySize,
+            onDismiss = { showShortRestDialog = false },
+            onConfirm = { spentBySize ->
+                onUpdateSheet(applyShortRest(sheet, spentBySize))
+                showShortRestDialog = false
             }
         )
     }
@@ -458,13 +450,13 @@ fun CharacterTabContent(
             title = { Text("Conferma riposo lungo", color = AppColors.Text, fontWeight = FontWeight.Bold) },
             text = {
                 Text(
-                    text = "Vuoi fare un riposo lungo? Verranno ripristinati PF, slot, capacità e tutti i dadi vita.",
+                    text = "Vuoi fare un riposo lungo? Verranno ripristinati PF, slot, capacità, riposi brevi e tutti i dadi vita.",
                     color = AppColors.Muted
                 )
             },
             confirmButton = {
                 TextButton(onClick = {
-                    onUpdateSheet(CharacterRules.completeLongRest(sheet))
+                    onUpdateSheet(applyLongRest(sheet))
                     showLongRestConfirmDialog = false
                 }) {
                     Text("RIPOSA", color = AppColors.Gold, fontWeight = FontWeight.Bold)
@@ -503,15 +495,15 @@ private fun CombatStatsSection(
     val labelFontSize = if (isCompact) 9.5.sp else 10.5.sp
     val labelLineHeight = if (isCompact) 12.sp else 13.sp
     val middleBarHeight = if (isCompact) 76.dp else 84.dp
-    
+
     val baseAc = CharacterRules.armorClassBase(sheet)
     val tempAcBonus = sheet.tempAcBonus
-    val totalAc = CharacterRules.armorClassTotal(sheet) //baseAc + tempAcBonus
+    val totalAc = CharacterRules.armorClassTotal(sheet)
     val hasTempMod = tempAcBonus != 0
 
     val acColor = when {
-        tempAcBonus > 0 -> AppColors.Green //Color(0xFF4CAF50) // Verde per buff (es. Scudo)
-        tempAcBonus < 0 -> AppColors.RedAccent //Color(0xFFEF5350) // Rosso per eventuali malus
+        tempAcBonus > 0 -> AppColors.Green
+        tempAcBonus < 0 -> AppColors.RedAccent
         else -> AppColors.Text
     }
 
@@ -563,8 +555,6 @@ private fun CombatStatsSection(
                     letterSpacing = 0.5.sp
                 )
             }
-
-
 
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -1215,19 +1205,44 @@ private fun SkillAbilityGroup(
 private fun RestsSection(
     sheet: CharacterSheet,
     horizontalButtons: Boolean,
-    onShortRestSimple: () -> Unit,
-    onShortRestHeal: () -> Unit,
+    onShortRest: () -> Unit,
     onLongRest: () -> Unit
 ) {
     SectionCard(title = "RIPOSI", icon = "☾", accent = AppColors.Gold) {
-        val lvl = sheet.level.coerceIn(1, 20)
-        val avail = CharacterRules.hitDiceAvailable(sheet)
+        val maxShortRests = sheet.totalLevel.coerceAtLeast(1)
+        val shortRestsUsed = sheet.shortRestsUsed.coerceIn(0, maxShortRests)
+        val shortRestsRemaining = (maxShortRests - shortRestsUsed).coerceAtLeast(0)
+        val hasShortRestsLeft = shortRestsRemaining > 0
+
+        val totalsBySize = hitDiceTotalsBySize(sheet)
+        val usedBySize = hitDiceUsedMap(sheet, totalsBySize)
+        val pooledDiceSummary = totalsBySize.entries.joinToString("  ·  ") { (dieSize, total) ->
+            val avail = (total - (usedBySize[dieSize] ?: 0)).coerceIn(0, total)
+            if (avail == total) {
+                "${avail}d${dieSize}"
+            } else {
+                "${avail}/${total}d${dieSize}"
+            }
+        }.ifEmpty {
+            "0d${sheet.hitDie}"
+        }
+
         Text(
-            text = "Dadi vita: $avail / $lvl  ·  d${sheet.hitDie}",
+            text = "Riposi brevi disponibili: $shortRestsRemaining / $maxShortRests",
+            color = if (hasShortRestsLeft) AppColors.Teal else AppColors.RedAccent,
+            fontSize = 15.sp,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.padding(bottom = 4.dp)
+        )
+
+        Text(
+            text = "Dadi vita disponibili: $pooledDiceSummary",
             color = AppColors.Text,
             fontSize = 16.sp,
             modifier = Modifier.padding(bottom = 10.dp)
         )
+
+        val shortRestBtnColor = if (hasShortRestsLeft) AppColors.Teal else AppColors.Muted
 
         if (horizontalButtons) {
             Row(
@@ -1235,16 +1250,9 @@ private fun RestsSection(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 SmallActionButton(
-                    label = "Riposo Breve Semplice",
-                    color = AppColors.Teal,
-                    onClick = onShortRestSimple,
-                    modifier = Modifier.weight(1f),
-                    height = 48.dp
-                )
-                SmallActionButton(
-                    label = "Riposo Breve con cura",
-                    color = AppColors.Teal,
-                    onClick = onShortRestHeal,
+                    label = "Riposo Breve",
+                    color = shortRestBtnColor,
+                    onClick = onShortRest,
                     modifier = Modifier.weight(1f),
                     height = 48.dp
                 )
@@ -1258,17 +1266,9 @@ private fun RestsSection(
             }
         } else {
             SmallActionButton(
-                label = "Riposo Breve Semplice",
-                color = AppColors.Teal,
-                onClick = onShortRestSimple,
-                modifier = Modifier.fillMaxWidth(),
-                height = 48.dp
-            )
-            Spacer(Modifier.height(8.dp))
-            SmallActionButton(
-                label = "Riposo Breve con cura",
-                color = AppColors.Teal,
-                onClick = onShortRestHeal,
+                label = "Riposo Breve",
+                color = shortRestBtnColor,
+                onClick = onShortRest,
                 modifier = Modifier.fillMaxWidth(),
                 height = 48.dp
             )
@@ -1283,13 +1283,143 @@ private fun RestsSection(
         }
 
         Text(
-            text = "I riposi brevi ricaricano le capacità corrispondenti. Con la cura puoi segnare i dadi vita spesi; tiri e punti ferita vanno aggiornati manualmente. I dadi si ricaricano con il riposo lungo.",
+            text = "Puoi effettuare un numero di riposi brevi pari al livello totale ($maxShortRests). Durante il riposo breve puoi scegliere se e quanti dadi vita spendere per ciascun tipo; tiri e punti ferita vanno aggiornati manualmente. Riposi brevi e dadi vita si ricaricano con il riposo lungo.",
             color = AppColors.Muted,
             fontSize = 12.sp,
             lineHeight = 17.sp,
             modifier = Modifier.padding(top = 10.dp)
         )
     }
+}
+
+@Composable
+private fun ShortRestDialog(
+    totalsBySize: Map<Int, Int>,
+    usedBySize: Map<Int, Int>,
+    onDismiss: () -> Unit,
+    onConfirm: (Map<Int, Int>) -> Unit
+) {
+    var spentBySize by remember(totalsBySize, usedBySize) {
+        mutableStateOf(totalsBySize.keys.associateWith { 0 })
+    }
+    val totalSelected = spentBySize.values.sum()
+    val totalAvailable = totalsBySize.entries.sumOf { (dieSize, total) ->
+        (total - (usedBySize[dieSize] ?: 0)).coerceAtLeast(0)
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = AppColors.Card,
+        title = {
+            Text(
+                text = "Riposo breve",
+                color = AppColors.Text,
+                fontWeight = FontWeight.Bold
+            )
+        },
+        text = {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.verticalScroll(rememberScrollState())
+            ) {
+                Text(
+                    text = "Verranno ricaricate le capacità configurate per il riposo breve. Puoi scegliere quanti dadi vita spendere (lascia a 0 per non spenderne); l'app non tirerà i dadi e non modificherà i punti ferita.",
+                    color = AppColors.Muted,
+                    fontSize = 13.sp,
+                    lineHeight = 18.sp
+                )
+
+                if (totalAvailable > 0) {
+                    Text(
+                        text = "Dadi vita da spendere (selezionati: $totalSelected):",
+                        color = AppColors.Gold,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+
+                    totalsBySize.forEach { (dieSize, total) ->
+                        val used = (usedBySize[dieSize] ?: 0).coerceIn(0, total)
+                        val available = (total - used).coerceAtLeast(0)
+                        val selected = (spentBySize[dieSize] ?: 0).coerceIn(0, available)
+
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(AppColors.CardLight, RoundedCornerShape(12.dp))
+                                .padding(horizontal = 12.dp, vertical = 10.dp)
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "d$dieSize",
+                                    color = AppColors.Gold,
+                                    fontSize = 16.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text(
+                                    text = "Disponibili: ${available}d${dieSize} (su $total)",
+                                    color = AppColors.Muted,
+                                    fontSize = 12.sp
+                                )
+                            }
+
+                            StepIconButton(
+                                label = "−",
+                                color = AppColors.Muted,
+                                size = 34.dp,
+                                onClick = {
+                                    if (selected > 0) {
+                                        spentBySize = spentBySize.toMutableMap().apply {
+                                            put(dieSize, selected - 1)
+                                        }
+                                    }
+                                }
+                            )
+
+                            Text(
+                                text = "${selected}d${dieSize}",
+                                color = if (selected > 0) AppColors.Teal else AppColors.Text,
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.Bold,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.width(64.dp)
+                            )
+
+                            StepIconButton(
+                                label = "+",
+                                color = AppColors.Gold,
+                                size = 34.dp,
+                                onClick = {
+                                    if (selected < available) {
+                                        spentBySize = spentBySize.toMutableMap().apply {
+                                            put(dieSize, selected + 1)
+                                        }
+                                    }
+                                }
+                            )
+                        }
+                    }
+                } else {
+                    Text(
+                        text = "Nessun dado vita disponibile da spendere.",
+                        color = AppColors.Muted,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onConfirm(spentBySize) }) {
+                Text("RIPOSA", color = AppColors.Teal, fontWeight = FontWeight.Bold)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("ANNULLA", color = AppColors.Muted)
+            }
+        }
+    )
 }
 
 // ==================== DIALOGO CONDIZIONI ====================
@@ -1393,6 +1523,57 @@ private fun ConditionsSelectionDialog(
 }
 
 // ==================== HELPER ====================
+
+private fun hitDiceTotalsBySize(sheet: CharacterSheet): Map<Int, Int> {
+    return sheet.effectiveHitDice
+        .groupBy { it.dieSize }
+        .mapValues { (_, entries) -> entries.sumOf { it.count.coerceAtLeast(1) } }
+        .toSortedMap()
+}
+
+private fun hitDiceUsedMap(sheet: CharacterSheet, totalsBySize: Map<Int, Int>): Map<Int, Int> {
+    val rawUsed = if (sheet.hitDiceUsedBySize.isEmpty() && sheet.hitDiceUsed > 0 && totalsBySize.size == 1) {
+        mapOf(totalsBySize.keys.first() to sheet.hitDiceUsed)
+    } else {
+        sheet.hitDiceUsedBySize
+    }
+    return totalsBySize.mapValues { (dieSize, maxCount) ->
+        (rawUsed[dieSize] ?: 0).coerceIn(0, maxCount)
+    }
+}
+
+private fun applyShortRest(
+    sheet: CharacterSheet,
+    spentBySize: Map<Int, Int>
+): CharacterSheet {
+    val totalsBySize = hitDiceTotalsBySize(sheet)
+    val currentUsedBySize = hitDiceUsedMap(sheet, totalsBySize)
+    val nextUsedBySize = totalsBySize.mapValues { (dieSize, maxForDie) ->
+        val alreadyUsed = currentUsedBySize[dieSize] ?: 0
+        val newlySpent = (spentBySize[dieSize] ?: 0).coerceAtLeast(0)
+        (alreadyUsed + newlySpent).coerceIn(0, maxForDie)
+    }
+    val maxShortRests = sheet.totalLevel.coerceAtLeast(1)
+    val nextShortRestsUsed = (sheet.shortRestsUsed + 1).coerceIn(0, maxShortRests)
+
+    val baseRested = CharacterRules.completeShortRest(sheet, 0)
+    return baseRested.copy(
+        hitDiceUsedBySize = nextUsedBySize,
+        hitDiceUsed = nextUsedBySize.values.sum(),
+        shortRestsUsed = nextShortRestsUsed
+    )
+}
+
+private fun applyLongRest(sheet: CharacterSheet): CharacterSheet {
+    val totalsBySize = hitDiceTotalsBySize(sheet)
+    val resetUsedBySize = totalsBySize.mapValues { 0 }
+    val baseRested = CharacterRules.completeLongRest(sheet)
+    return baseRested.copy(
+        hitDiceUsedBySize = resetUsedBySize,
+        hitDiceUsed = 0,
+        shortRestsUsed = 0
+    )
+}
 
 private fun DrawScope.drawCircleTile(fillColor: Color, strokeColor: Color) {
     val radius = size.minDimension / 2f

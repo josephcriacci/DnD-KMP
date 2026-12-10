@@ -215,12 +215,47 @@ private fun CharacterHeaderSection(
             )
         }
 
-        val subtitle = buildString {
-            if (sheet.className.isNotBlank()) {
-                append(sheet.className.trim()).append("  ·  ")
+        val entries = sheet.effectiveHitDice
+        val classLevels = linkedMapOf<String, Pair<String, Int>>()
+        var unnamedCount = 0
+        var unnamedTotal = 0
+
+        entries.forEach { entry ->
+            val cleanClass = entry.className.trim()
+            val lvl = entry.count.coerceAtLeast(1)
+            if (cleanClass.isNotBlank()) {
+                val key = cleanClass.lowercase()
+                val existing = classLevels[key]
+                classLevels[key] = if (existing == null) {
+                    cleanClass to lvl
+                } else {
+                    existing.first to (existing.second + lvl)
+                }
+            } else {
+                unnamedCount++
+                unnamedTotal += lvl
             }
-            append("Livello ").append(sheet.level)
         }
+
+        val subtitle = buildString {
+            val parts = mutableListOf<String>()
+            classLevels.values.forEach { (displayClass, lvl) ->
+                parts.add("$displayClass $lvl")
+            }
+            if (unnamedCount > 0) {
+                if (parts.isNotEmpty() || unnamedCount > 1) {
+                    parts.add("Senza classe $unnamedTotal")
+                } else {
+                    parts.add("Livello $unnamedTotal")
+                }
+            }
+            if (parts.isNotEmpty()) {
+                append(parts.joinToString("  ·  "))
+            } else {
+                append("Livello ").append(sheet.totalLevel)
+            }
+        }
+
         Text(
             text = subtitle,
             color = AppColors.Muted,

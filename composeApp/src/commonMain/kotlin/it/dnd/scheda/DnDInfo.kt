@@ -240,12 +240,23 @@ data class SpellItem(
 )
 
 @Serializable
+data class HitDieEntry(
+    val id: String = UUID.randomUUID().toString(),
+    val className: String = "",
+    val dieSize: Int = 8,
+    val count: Int = 1
+)
+
+@Serializable
 data class CharacterSheet(
     val id: String = UUID.randomUUID().toString(),
     val schemaVersion: Int = 12,
     val name: String = "Nuovo personaggio",
     val className: String = "",
     val level: Int = 1,
+    val hitDice: List<HitDieEntry> = emptyList(),
+    val hitDiceUsedBySize: Map<Int, Int> = emptyMap(),
+    val shortRestsUsed: Int = 0,
     val proficiency: Int = 2,
     // Velocità memorizzate internamente in celle (1 cella = 5 ft = 1,5 m; 6 celle = 30 ft = 9 m)
     val speed: Int = 6,
@@ -281,7 +292,22 @@ data class CharacterSheet(
     val tempHp: Int = 0,
     val tempAcBonus: Int = 0,
     val tempAcNote: String = ""
-)
+) {
+    val effectiveHitDice: List<HitDieEntry>
+        get() = hitDice.ifEmpty {
+            listOf(
+                HitDieEntry(
+                    id = "legacy",
+                    className = className,
+                    dieSize = hitDie,
+                    count = level.coerceAtLeast(1)
+                )
+            )
+        }
+
+    val totalLevel: Int
+        get() = effectiveHitDice.sumOf { it.count.coerceAtLeast(1) }.coerceAtLeast(1)
+}
 
 // ==================== LOGICA DI GIOCO E CALCOLI ====================
 
@@ -426,29 +452,60 @@ object CharacterRules {
     fun featureMaxUses(sheet: CharacterSheet, feature: FeatureItem): Int {
         if (feature.isPassive || feature.unlimitedUses) return 0
         val base = maxOf(0, feature.baseUses)
+        val totalLvl = sheet.totalLevel.coerceIn(1, 20)
         val bonus = when (feature.useScaling) {
             "none" -> 0
-            "level" -> sheet.level.coerceIn(1, 20)
-            "half_level" -> sheet.level.coerceIn(1, 20) / 2
+            "level" -> totalLvl
+            "half_level" -> totalLvl / 2
             else -> modifier(sheet.stats[feature.useScaling] ?: 10)
         }
         return maxOf(1, base + bonus)
     }
 
     fun hitDiceAvailable(sheet: CharacterSheet): Int {
-        val lvl = sheet.level.coerceIn(1, 20)
-        return maxOf(0, lvl - sheet.hitDiceUsed)
+        val totalsBySize = sheet.effectiveHitDice
+            .groupBy { it.dieSize }
+            .mapValues { (_, entries) -> entries.sumOf { it.count.coerceAtLeast(1) } }
+        val usedBySize =
+            if (sheet.hitDiceUsedBySize.isEmpty() && sheet.hitDiceUsed > 0 && totalsBySize.size == 1) {
+                mapOf(totalsBySize.keys.first() to sheet.hitDiceUsed)
+            } else {
+                sheet.hitDiceUsedBySize
+            }
+        return totalsBySize.entries.sumOf { (dieSize, total) ->
+            (total - (usedBySize[dieSize] ?: 0)).coerceAtLeast(0)
+        }
     }
 
     fun completeShortRest(sheet: CharacterSheet, diceToSpend: Int): CharacterSheet {
-        val spent = diceToSpend.coerceIn(0, hitDiceAvailable(sheet))
+        val totalsBySize = sheet.effectiveHitDice
+            .groupBy { it.dieSize }
+            .mapValues { (_, entries) -> entries.sumOf { it.count.coerceAtLeast(1) } }
+            .toSortedMap()
+        val currentUsedBySize =
+            if (sheet.hitDiceUsedBySize.isEmpty() && sheet.hitDiceUsed > 0 && totalsBySize.size == 1) {
+                mapOf(totalsBySize.keys.first() to sheet.hitDiceUsed)
+            } else {
+                sheet.hitDiceUsedBySize
+            }
+
+        var remainingToSpend = diceToSpend.coerceIn(0, hitDiceAvailable(sheet))
+        val nextUsedBySize = totalsBySize.mapValues { (dieSize, maxForDie) ->
+            val alreadyUsed = (currentUsedBySize[dieSize] ?: 0).coerceIn(0, maxForDie)
+            val availForDie = (maxForDie - alreadyUsed).coerceAtLeast(0)
+            val spendHere = minOf(remainingToSpend, availForDie)
+            remainingToSpend -= spendHere
+            alreadyUsed + spendHere
+        }
+
         val updatedFeatures = sheet.features.map { f ->
             if (f.recharge == "Riposo breve" && featureMaxUses(sheet, f) > 0) {
                 f.copy(used = 0)
             } else f
         }
         return sheet.copy(
-            hitDiceUsed = sheet.hitDiceUsed + spent,
+            hitDiceUsedBySize = nextUsedBySize,
+            hitDiceUsed = nextUsedBySize.values.sum(),
             features = updatedFeatures
         )
     }
@@ -460,10 +517,13 @@ object CharacterRules {
                 f.copy(used = 0)
             } else f
         }
+        val resetUsedBySize = sheet.effectiveHitDice.associate { it.dieSize to 0 }
         return sheet.copy(
             hpCurrent = sheet.hpMax,
             tempHp = 0,
+            hitDiceUsedBySize = resetUsedBySize,
             hitDiceUsed = 0,
+            shortRestsUsed = 0,
             slots = resetSlots,
             features = resetFeatures
         )

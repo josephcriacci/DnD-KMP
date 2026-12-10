@@ -4,14 +4,20 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -478,13 +484,12 @@ private fun EquipmentTabDialogs(
 ) {
     editingCoinKey?.let { key ->
         val idx = DnDConstants.COIN_KEYS.indexOf(key).coerceAtLeast(0)
-        NumberInputDialog(
+        CoinTransactionDialog(
             title = DnDConstants.COIN_NAMES[idx],
-            initialValue = sheet.coinAmount(key),
-            min = 0,
+            currentAmount = sheet.coinAmount(key),
             max = 1_000_000,
             onDismiss = onDismissCoin,
-            onConfirm = { onConfirmCoin(key, it) }
+            onConfirm = { newValue -> onConfirmCoin(key, newValue) }
         )
     }
 
@@ -518,4 +523,115 @@ private fun EquipmentTabDialogs(
             onDismiss = onDismissInspect
         )
     }
+}
+
+@Composable
+private fun CoinTransactionDialog(
+    title: String,
+    currentAmount: Int,
+    max: Int = 1_000_000,
+    onDismiss: () -> Unit,
+    onConfirm: (Int) -> Unit
+) {
+    var quantityText by remember(title, currentAmount) { mutableStateOf("1") }
+    val parsedAmount = quantityText.toIntOrNull()?.coerceIn(0, max)
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = AppColors.Card,
+        shape = RoundedCornerShape(28.dp),
+        title = {
+            Text(
+                text = title,
+                color = AppColors.Text,
+                fontSize = 22.sp,
+                fontWeight = FontWeight.Bold
+            )
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(
+                    text = "Attuali: $currentAmount",
+                    color = AppColors.Muted,
+                    fontSize = 14.sp
+                )
+
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                        text = "Quantità",
+                        color = AppColors.Muted,
+                        fontSize = 13.sp
+                    )
+                    OutlinedTextField(
+                        value = quantityText,
+                        onValueChange = { raw ->
+                            quantityText = raw.filter { it.isDigit() }.take(7)
+                        },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        shape = RoundedCornerShape(14.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedContainerColor = AppColors.CardLight,
+                            unfocusedContainerColor = AppColors.CardLight,
+                            focusedBorderColor = AppColors.Teal,
+                            unfocusedBorderColor = Color.Transparent,
+                            focusedTextColor = AppColors.Text,
+                            unfocusedTextColor = AppColors.Text,
+                            cursorColor = AppColors.Teal
+                        ),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    SmallActionButton(
+                        label = "SPENDI (−)",
+                        color = AppColors.RedAccent,
+                        enabled = (parsedAmount ?: 0) > 0,
+                        onClick = {
+                            val delta = parsedAmount ?: return@SmallActionButton
+                            onConfirm((currentAmount - delta).coerceIn(0, max))
+                        },
+                        modifier = Modifier.weight(1f),
+                        height = 42.dp
+                    )
+                    SmallActionButton(
+                        label = "GUADAGNA (+)",
+                        color = AppColors.Teal,
+                        enabled = (parsedAmount ?: 0) > 0,
+                        onClick = {
+                            val delta = parsedAmount ?: return@SmallActionButton
+                            onConfirm((currentAmount + delta).coerceIn(0, max))
+                        },
+                        modifier = Modifier.weight(1f),
+                        height = 42.dp
+                    )
+                }
+
+                SmallActionButton(
+                    label = "IMPOSTA",
+                    color = AppColors.Gold,
+                    enabled = parsedAmount != null,
+                    onClick = {
+                        val target = parsedAmount ?: return@SmallActionButton
+                        onConfirm(target.coerceIn(0, max))
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    height = 42.dp
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text(
+                    text = "CHIUDI",
+                    color = AppColors.Muted,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+        }
+    )
 }
