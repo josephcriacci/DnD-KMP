@@ -200,11 +200,24 @@ internal fun CombatStatsSection(
                 Text(
                     text = distanceUnit.format(speedCells),
                     color = AppColors.Text,
-                    fontSize = if (isCompact) 20.sp else 23.sp,
+                    fontSize = if (distanceUnit != DistanceUnit.CELLS) {
+                        if (isCompact) 18.sp else 21.sp
+                    } else {
+                        if (isCompact) 20.sp else 23.sp
+                    },
                     fontWeight = FontWeight.Bold,
                     textAlign = TextAlign.Center
                 )
-                Spacer(Modifier.height(6.dp))
+                if (distanceUnit != DistanceUnit.CELLS) {
+                    Text(
+                        text = DistanceUnit.CELLS.format(speedCells),
+                        color = AppColors.Muted,
+                        fontSize = if (isCompact) 10.5.sp else 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        textAlign = TextAlign.Center
+                    )
+                }
+                Spacer(Modifier.height(4.dp))
                 Text(
                     text = DnDConstants.SPEED_LABELS[movementMode],
                     color = speedAccent,

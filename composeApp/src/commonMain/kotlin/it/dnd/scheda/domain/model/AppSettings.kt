@@ -81,6 +81,42 @@ enum class DistanceUnit(
 }
 
 @Serializable
+enum class WeightUnit(
+    val label: String,
+    val shortLabel: String,
+    val poundsPerUnit: Double
+) {
+    POUNDS("Libbre", "lb", 1.0),
+    KILOGRAMS("Chilogrammi", "kg", 2.0);
+
+    fun format(pounds: Long, includeUnit: Boolean = true): String {
+        val safePounds = maxOf(0L, pounds)
+        val value = safePounds / poundsPerUnit
+        val formattedNumber = formatNumber(value)
+        return if (includeUnit) "$formattedNumber $shortLabel" else formattedNumber
+    }
+
+    fun format(pounds: Int, includeUnit: Boolean = true): String =
+        format(pounds.toLong(), includeUnit)
+
+    fun parseToPounds(input: String): Int? {
+        val normalized = input.trim().replace(",", ".").toDoubleOrNull() ?: return null
+        if (normalized <= 0.0) return 0
+        return (normalized * poundsPerUnit).roundToInt()
+    }
+
+    private fun formatNumber(value: Double): String {
+        val rounded = (value * 10.0).roundToInt() / 10.0
+        return if (rounded % 1.0 == 0.0) {
+            rounded.toLong().toString()
+        } else {
+            String.format(Locale.ITALIAN, "%.1f", rounded)
+        }
+    }
+}
+
+@Serializable
 data class AppSettings(
-    val distanceUnit: DistanceUnit = DistanceUnit.FEET
+    val distanceUnit: DistanceUnit = DistanceUnit.FEET,
+    val weightUnit: WeightUnit = WeightUnit.POUNDS
 )

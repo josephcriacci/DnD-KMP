@@ -19,6 +19,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import it.dnd.scheda.domain.model.AppSettings
 import it.dnd.scheda.domain.model.DistanceUnit
+import it.dnd.scheda.domain.model.WeightUnit
 import it.dnd.scheda.ui.components.SectionCard
 import it.dnd.scheda.ui.components.SmallActionButton
 import it.dnd.scheda.ui.theme.AppColors
@@ -77,7 +78,7 @@ fun OptionsScreen(
                 )
 
                 SectionCard(
-                    title = "UNITÀ DI MISURA",
+                    title = "UNITÀ DI DISTANZA",
                     icon = "⌖",
                     accent = AppColors.Gold
                 ) {
@@ -116,6 +117,74 @@ fun OptionsScreen(
                                         selected = isSelected,
                                         onClick = {
                                             onUpdateSettings(settings.copy(distanceUnit = unit))
+                                        },
+                                        colors = RadioButtonDefaults.colors(
+                                            selectedColor = AppColors.Teal,
+                                            unselectedColor = AppColors.Muted
+                                        )
+                                    )
+                                    Spacer(Modifier.width(6.dp))
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = unit.label,
+                                            color = if (isSelected) AppColors.Teal else AppColors.Text,
+                                            fontSize = 16.sp,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                        Text(
+                                            text = example,
+                                            color = AppColors.Muted,
+                                            fontSize = 12.sp,
+                                            modifier = Modifier.padding(top = 2.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                Spacer(Modifier.height(14.dp))
+
+                SectionCard(
+                    title = "UNITÀ DI PESO",
+                    icon = "⚖",
+                    accent = AppColors.Teal
+                ) {
+                    Text(
+                        text = "Scegli come visualizzare e inserire il peso degli oggetti. Internamente tutti i pesi sono memorizzati in libbre secondo la conversione di D&D (1 kg = 2 lb).",
+                        color = AppColors.Muted,
+                        fontSize = 13.sp,
+                        lineHeight = 19.sp,
+                        modifier = Modifier.padding(bottom = 12.dp)
+                    )
+
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        WeightUnit.entries.forEach { unit ->
+                            val isSelected = settings.weightUnit == unit
+                            val example = when (unit) {
+                                WeightUnit.POUNDS -> "Es. spada lunga: 3 lb · armatura di piastre: 65 lb"
+                                WeightUnit.KILOGRAMS -> "Es. spada lunga: 1,5 kg · armatura di piastre: 32,5 kg"
+                            }
+
+                            Surface(
+                                shape = RoundedCornerShape(14.dp),
+                                color = if (isSelected) AppColors.CardEquipped else AppColors.CardLight,
+                                border = if (isSelected) BorderStroke(1.dp, AppColors.Teal) else null,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable {
+                                        onUpdateSettings(settings.copy(weightUnit = unit))
+                                    }
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp)
+                                ) {
+                                    RadioButton(
+                                        selected = isSelected,
+                                        onClick = {
+                                            onUpdateSettings(settings.copy(weightUnit = unit))
                                         },
                                         colors = RadioButtonDefaults.colors(
                                             selectedColor = AppColors.Teal,

@@ -13,6 +13,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import it.dnd.scheda.domain.model.CharacterSheet
 import it.dnd.scheda.domain.model.DistanceUnit
+import it.dnd.scheda.domain.model.WeightUnit
 import it.dnd.scheda.platform.PlatformBridge
 import it.dnd.scheda.ui.components.CharacterPortrait
 import it.dnd.scheda.ui.components.SmallActionButton
@@ -31,6 +32,7 @@ fun CharacterSheetScreen(
     sheet: CharacterSheet,
     bridge: PlatformBridge,
     distanceUnit: DistanceUnit,
+    weightUnit: WeightUnit,
     onUpdateSheet: (CharacterSheet) -> Unit,
     onBackToRoster: () -> Unit
 ) {
@@ -99,10 +101,10 @@ fun CharacterSheetScreen(
                             Spacer(Modifier.height(14.dp))
                             when (selectedTab) {
                                 0 -> CharacterTabContent(sheet, distanceUnit, onUpdateSheet)
-                                1 -> EquipmentTabContent(sheet, distanceUnit, onUpdateSheet)
+                                1 -> EquipmentTabContent(sheet, distanceUnit, weightUnit, onUpdateSheet)
                                 2 -> FeaturesTabContent(sheet, onUpdateSheet)
                                 3 -> SpellsTabContent(sheet, onUpdateSheet)
-                                4 -> CompanionTabContent(sheet, distanceUnit, onUpdateSheet)
+                                4 -> CompanionTabContent(sheet, distanceUnit, weightUnit, onUpdateSheet)
                                 5 -> NotesTabContent(sheet, onUpdateSheet)
                             }
                         }
@@ -154,10 +156,10 @@ fun CharacterSheetScreen(
                     Spacer(Modifier.height(12.dp))
                     when (selectedTab) {
                         0 -> CharacterTabContent(sheet, distanceUnit, onUpdateSheet)
-                        1 -> EquipmentTabContent(sheet, distanceUnit, onUpdateSheet)
+                        1 -> EquipmentTabContent(sheet, distanceUnit, weightUnit, onUpdateSheet)
                         2 -> FeaturesTabContent(sheet, onUpdateSheet)
                         3 -> SpellsTabContent(sheet, onUpdateSheet)
-                        4 -> CompanionTabContent(sheet, distanceUnit, onUpdateSheet)
+                        4 -> CompanionTabContent(sheet, distanceUnit, weightUnit, onUpdateSheet)
                         5 -> NotesTabContent(sheet, onUpdateSheet = onUpdateSheet)
                     }
                 }

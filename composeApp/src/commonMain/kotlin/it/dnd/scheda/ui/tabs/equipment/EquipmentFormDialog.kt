@@ -12,6 +12,7 @@ import androidx.compose.ui.unit.sp
 import it.dnd.scheda.domain.model.DistanceUnit
 import it.dnd.scheda.domain.model.EquipmentItem
 import it.dnd.scheda.domain.model.ExtraDamage
+import it.dnd.scheda.domain.model.WeightUnit
 import it.dnd.scheda.domain.rules.CharacterRules
 import it.dnd.scheda.domain.rules.DnDConstants
 import it.dnd.scheda.ui.components.AppCheckRow
@@ -29,11 +30,12 @@ private val DAMAGE_TYPE_OPTIONS = listOf("Nessuno") + DnDConstants.DAMAGE_TYPES
 @Stable
 private class EquipmentFormState(
     private val initial: EquipmentItem,
-    private val distanceUnit: DistanceUnit
+    private val distanceUnit: DistanceUnit,
+    private val weightUnit: WeightUnit
 ) {
     var name by mutableStateOf(initial.name)
     var typeIndex by mutableIntStateOf(EQUIPMENT_TYPES.indexOf(initial.type).coerceAtLeast(0))
-    var weight by mutableIntStateOf(initial.weight)
+    var weightText by mutableStateOf(weightUnit.format(initial.weight, includeUnit = false))
     var description by mutableStateOf(initial.description)
 
     // Arma
@@ -67,7 +69,7 @@ private class EquipmentFormState(
 
     fun buildItem(): EquipmentItem {
         val baseId = initial.id.ifBlank { UUID.randomUUID().toString() }
-        val cleanWeight = maxOf(0, weight)
+        val cleanWeight = maxOf(0, weightUnit.parseToPounds(weightText) ?: initial.weight)
         val cleanDesc = description.trim()
 
         return when (selectedType) {
@@ -142,11 +144,14 @@ private class EquipmentFormState(
 fun EquipmentFormDialog(
     initialItem: EquipmentItem,
     distanceUnit: DistanceUnit,
+    weightUnit: WeightUnit,
     isNew: Boolean,
     onDismiss: () -> Unit,
     onSave: (EquipmentItem) -> Unit
 ) {
-    val state = remember(initialItem, distanceUnit) { EquipmentFormState(initialItem, distanceUnit) }
+    val state = remember(initialItem, distanceUnit, weightUnit) {
+        EquipmentFormState(initialItem, distanceUnit, weightUnit)
+    }
 
     FormDialog(
         title = if (isNew) "Nuovo oggetto" else "Modifica oggetto",
@@ -167,7 +172,12 @@ fun EquipmentFormDialog(
             else -> AppIntField("Quantità", state.quantity, { state.quantity = it })
         }
 
-        AppIntField("Peso unitario (lb)", state.weight, { state.weight = it })
+        AppTextField(
+            label = "Peso unitario (${weightUnit.shortLabel})",
+            value = state.weightText,
+            onValueChange = { state.weightText = it },
+            isNumber = weightUnit == WeightUnit.POUNDS
+        )
         AppTextField("Descrizione", state.description, { state.description = it }, singleLine = false, minLines = 3)
     }
 }

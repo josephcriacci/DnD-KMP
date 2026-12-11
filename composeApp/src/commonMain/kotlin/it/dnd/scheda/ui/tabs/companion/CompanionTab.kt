@@ -20,6 +20,7 @@ import androidx.compose.ui.unit.sp
 import it.dnd.scheda.domain.model.CharacterSheet
 import it.dnd.scheda.domain.model.CompanionSheet
 import it.dnd.scheda.domain.model.DistanceUnit
+import it.dnd.scheda.domain.model.WeightUnit
 import it.dnd.scheda.domain.rules.CompanionRules
 import it.dnd.scheda.domain.rules.DnDConstants
 import it.dnd.scheda.ui.components.AbilitiesSection
@@ -42,6 +43,7 @@ import java.util.UUID
 fun CompanionTabContent(
     sheet: CharacterSheet,
     distanceUnit: DistanceUnit,
+    weightUnit: WeightUnit,
     onUpdateSheet: (CharacterSheet) -> Unit
 ) {
     val companions = sheet.companions
@@ -104,6 +106,7 @@ fun CompanionTabContent(
             CompanionDetailBody(
                 companion = selectedCompanion,
                 distanceUnit = distanceUnit,
+                weightUnit = weightUnit,
                 onUpdateCompanion = ::updateCompanion,
                 onEditProfile = { editingCompanion = selectedCompanion },
                 onDeleteCompanion = { deletingCompanion = selectedCompanion }
@@ -244,6 +247,7 @@ private fun CompanionSelectorBar(
 private fun CompanionDetailBody(
     companion: CompanionSheet,
     distanceUnit: DistanceUnit,
+    weightUnit: WeightUnit,
     onUpdateCompanion: (CompanionSheet) -> Unit,
     onEditProfile: () -> Unit,
     onDeleteCompanion: () -> Unit
@@ -416,6 +420,7 @@ private fun CompanionDetailBody(
                 CompanionEquipmentSection(
                     companion = companion,
                     distanceUnit = distanceUnit,
+                    weightUnit = weightUnit,
                     onUpdateCompanion = onUpdateCompanion
                 )
             }
@@ -481,6 +486,7 @@ private fun CompanionDetailBody(
                         CompanionEquipmentSection(
                             companion = companion,
                             distanceUnit = distanceUnit,
+                            weightUnit = weightUnit,
                             onUpdateCompanion = onUpdateCompanion
                         )
                     }
@@ -627,7 +633,7 @@ private fun EditCompanionProfileDialog(
         }
     ) {
         AppTextField("Nome companion", name, { name = it })
-        AppTextField("Tipo / Ruolo (es. Famiglio, Lupo, Cavalcatura)", roleOrType, { roleOrType = it })
+        AppTextField("Tipo / Ruolo (es. Famiglio, Animale Compagno, Cavalcatura)", roleOrType, { roleOrType = it })
         AppIntField("Punti ferita massimi", hpMax, { hpMax = it })
         AppIntField("CA base senza armatura (10 standard, o armatura naturale)", baseAc, { baseAc = it })
         AppIntField("Bonus competenza", proficiency, { proficiency = it })

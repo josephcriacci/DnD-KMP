@@ -19,6 +19,7 @@ import androidx.compose.ui.unit.sp
 import it.dnd.scheda.domain.model.CompanionSheet
 import it.dnd.scheda.domain.model.DistanceUnit
 import it.dnd.scheda.domain.model.EquipmentItem
+import it.dnd.scheda.domain.model.WeightUnit
 import it.dnd.scheda.domain.rules.CharacterRules
 import it.dnd.scheda.domain.rules.CompanionRules
 import it.dnd.scheda.domain.rules.sortedEquipmentIndicesWhere
@@ -35,6 +36,7 @@ import java.util.UUID
 internal fun CompanionEquipmentSection(
     companion: CompanionSheet,
     distanceUnit: DistanceUnit,
+    weightUnit: WeightUnit,
     onUpdateCompanion: (CompanionSheet) -> Unit
 ) {
     val currentCompanion by rememberUpdatedState(companion)
@@ -154,7 +156,7 @@ internal fun CompanionEquipmentSection(
         }
 
         Text(
-            text = "Peso totale equipaggiamento: ${CompanionRules.totalEquipmentWeight(companion)} lb",
+            text = "Peso totale equipaggiamento: ${weightUnit.format(CompanionRules.totalEquipmentWeight(companion))}",
             color = AppColors.Muted,
             fontSize = 12.sp,
             modifier = Modifier.padding(bottom = 10.dp)
@@ -205,6 +207,7 @@ internal fun CompanionEquipmentSection(
                                             companion = companion,
                                             item = item,
                                             distanceUnit = distanceUnit,
+                                            weightUnit = weightUnit,
                                             modifier = Modifier.fillMaxHeight(),
                                             onToggleEquip = {
                                                 updateItem(idx, item) { it.copy(equipped = !it.equipped) }
@@ -260,6 +263,7 @@ internal fun CompanionEquipmentSection(
         EquipmentFormDialog(
             initialItem = item,
             distanceUnit = distanceUnit,
+            weightUnit = weightUnit,
             isNew = index < 0,
             onDismiss = { editingEquipment = null },
             onSave = { savedItem ->
@@ -278,7 +282,7 @@ internal fun CompanionEquipmentSection(
     inspectEquipment?.let { item ->
         val meta = buildList {
             add("Tipo" to item.type)
-            if (item.weight > 0) add("Peso" to "${item.weight} lb")
+            if (item.weight > 0) add("Peso" to weightUnit.format(item.weight))
             if (item.type == "Consumabile") {
                 add("Istanze" to maxOf(0, item.quantity).toString())
                 add("Usi/istanza" to maxOf(1, item.usesPerUnit).toString())
@@ -302,6 +306,7 @@ private fun CompanionEquipmentCardRow(
     companion: CompanionSheet,
     item: EquipmentItem,
     distanceUnit: DistanceUnit,
+    weightUnit: WeightUnit,
     modifier: Modifier = Modifier,
     onToggleEquip: () -> Unit,
     onUseConsumable: () -> Unit,
@@ -361,7 +366,7 @@ private fun CompanionEquipmentCardRow(
             ItemOptionsMenu(onEdit = onEdit, onDelete = onDelete)
         }
 
-        CompanionEquipmentCardMetadata(companion, item, distanceUnit, isArmorOrShield, isConsumable)
+        CompanionEquipmentCardMetadata(companion, item, distanceUnit, weightUnit, isArmorOrShield, isConsumable)
 
         if (item.description.isNotBlank()) {
             Text(
@@ -382,9 +387,11 @@ private fun CompanionEquipmentCardMetadata(
     companion: CompanionSheet,
     item: EquipmentItem,
     distanceUnit: DistanceUnit,
+    weightUnit: WeightUnit,
     isArmorOrShield: Boolean,
     isConsumable: Boolean
 ) {
+    val formattedWeight = weightUnit.format(maxOf(0, item.weight))
     when {
         item.type == "Arma" || isArmorOrShield -> {
             Text(
@@ -407,7 +414,7 @@ private fun CompanionEquipmentCardMetadata(
                 modifier = Modifier.padding(top = 6.dp)
             )
             Text(
-                text = "PESO: ${maxOf(0, item.weight)} lb",
+                text = "PESO: $formattedWeight",
                 color = AppColors.Muted,
                 fontSize = 12.sp,
                 modifier = Modifier.padding(top = 4.dp)
@@ -415,7 +422,7 @@ private fun CompanionEquipmentCardMetadata(
         }
         isConsumable -> {
             Text(
-                text = "Istanze: ${maxOf(0, item.quantity)}  ·  Usi/istanza: ${maxOf(1, item.usesPerUnit)}  ·  Peso: ${maxOf(0, item.weight)} lb",
+                text = "Istanze: ${maxOf(0, item.quantity)}  ·  Usi/istanza: ${maxOf(1, item.usesPerUnit)}  ·  Peso: $formattedWeight",
                 color = AppColors.Muted,
                 fontSize = 12.sp,
                 modifier = Modifier.padding(top = 4.dp)
@@ -423,7 +430,7 @@ private fun CompanionEquipmentCardMetadata(
         }
         else -> {
             Text(
-                text = "Peso: ${maxOf(0, item.weight)} lb  ·  Quantità: ${maxOf(0, item.quantity)}",
+                text = "Peso: $formattedWeight  ·  Quantità: ${maxOf(0, item.quantity)}",
                 color = AppColors.Muted,
                 fontSize = 12.sp,
                 modifier = Modifier.padding(top = 4.dp)

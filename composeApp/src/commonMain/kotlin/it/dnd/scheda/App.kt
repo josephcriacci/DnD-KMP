@@ -70,6 +70,7 @@ fun DnDSchedaApp() {
                         sheet = activeSheet,
                         bridge = bridge,
                         distanceUnit = settings.distanceUnit,
+                        weightUnit = settings.weightUnit,
                         onUpdateSheet = { updated ->
                             persist(characters.map { if (it.id == updated.id) updated else it })
                         },

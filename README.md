@@ -13,7 +13,7 @@ L'app è interamente in italiano, funziona completamente offline salvando i dati
 - **Roster multi-personaggio**: crea, modifica ed elimina più schede salvate localmente sul dispositivo, ciascuna con ritratto personalizzabile.
 - **Importazione ed esportazione JSON**: salva e condividi singole schede in formato `.json` (incluso il ritratto codificato in Base64), con migrazione automatica da versioni precedenti dello schema.
 - **Esportazione PDF**: compila ed esporta automaticamente la scheda personaggio sul modello ufficiale 5e (`5E_CharacterSheet_Fillable.pdf`).
-- **Unità di misura configurabili**: scegli dalle **Opzioni** tra **Piedi (`ft`)**, **Metri (`m`)** o **Celle** per velocità, portate e gittate (memorizzazione interna in celle: `1 cella = 5 ft = 1,5 m`).
+- **Unità di misura configurabili**: scegli dalle **Opzioni** tra **Piedi (`ft`)**, **Metri (`m`)** o **Celle** per velocità, portate e gittate (memorizzazione interna in celle: `1 cella = 5 ft = 1,5 m`, con visualizzazione affiancata delle celle accanto alla velocità) e tra **Libbre (`lb`)** o **Chilogrammi (`kg`)** per il peso dell'equipaggiamento (`1 kg = 2 lb`).
 
 ### Scheda Personaggio (6 sezioni)
 
