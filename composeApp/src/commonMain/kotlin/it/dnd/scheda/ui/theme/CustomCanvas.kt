@@ -105,6 +105,43 @@ fun DrawScope.drawChamferedBoxTile(fillColor: Color, strokeColor: Color) {
     )
 }
 
+fun DrawScope.drawAbilityCardTile(fillColor: Color, strokeColor: Color) {
+    val w = size.width
+    val h = size.height
+    val pad = 1.5.dp.toPx()
+    val cut = 8.dp.toPx()
+
+    val outer = Path().apply {
+        moveTo(pad + cut, pad)
+        lineTo(w - pad - cut, pad)
+        lineTo(w - pad, pad + cut)
+        lineTo(w - pad, h - pad - cut)
+        lineTo(w - pad - cut, h - pad)
+        lineTo(pad + cut, h - pad)
+        lineTo(pad, h - pad - cut)
+        lineTo(pad, pad + cut)
+        close()
+    }
+
+    drawPath(outer, color = fillColor, style = Fill)
+    drawPath(outer, color = strokeColor.copy(alpha = 0.75f), style = Stroke(width = 1.5.dp.toPx()))
+
+    val innerPad = pad + 3.5.dp.toPx()
+    val innerCut = 5.5.dp.toPx()
+    val inner = Path().apply {
+        moveTo(innerPad + innerCut, innerPad)
+        lineTo(w - innerPad - innerCut, innerPad)
+        lineTo(w - innerPad, innerPad + innerCut)
+        lineTo(w - innerPad, h - innerPad - innerCut)
+        lineTo(w - innerPad - innerCut, h - innerPad)
+        lineTo(innerPad + innerCut, h - innerPad)
+        lineTo(innerPad, h - innerPad - innerCut)
+        lineTo(innerPad, innerPad + innerCut)
+        close()
+    }
+    drawPath(inner, color = strokeColor.copy(alpha = 0.28f), style = Stroke(width = 1.dp.toPx()))
+}
+
 fun DrawScope.drawCircleTile(fillColor: Color, strokeColor: Color) {
     val radius = size.minDimension / 2f
     drawCircle(color = fillColor, radius = radius)

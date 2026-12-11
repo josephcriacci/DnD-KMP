@@ -16,6 +16,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalFocusManager
@@ -24,12 +25,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import it.dnd.scheda.domain.model.CharacterSheet
 import it.dnd.scheda.domain.rules.CharacterRules
 import it.dnd.scheda.domain.rules.DnDConstants
 import it.dnd.scheda.ui.theme.AppColors
+import it.dnd.scheda.ui.theme.drawAbilityCardTile
 import java.util.Locale
 
 @Composable
@@ -55,10 +58,10 @@ fun AbilitiesSection(
     ) {
         for (row in 0 until 2) {
             Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(bottom = if (row == 0) 8.dp else 0.dp)
+                    .padding(bottom = if (row == 0) 10.dp else 0.dp)
             ) {
                 for (col in 0 until 3) {
                     val idx = row * 3 + col
@@ -70,120 +73,169 @@ fun AbilitiesSection(
                     }
                     val mod = CharacterRules.modifier(score)
 
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center,
-                        modifier = Modifier
-                            .weight(1f)
-                            .heightIn(min = 104.dp)
-                            .background(AppColors.CardLight, RoundedCornerShape(14.dp))
-                            .padding(horizontal = 4.dp, vertical = 10.dp)
+                    Box(
+                        modifier = Modifier.weight(1f)
                     ) {
-                        if (isEditing) {
-                            var textValue by remember(key, isEditing) {
-                                mutableStateOf(score.toString())
-                            }
-
-                            LaunchedEffect(score) {
-                                if (textValue != score.toString() && textValue.isNotEmpty()) {
-                                    textValue = score.toString()
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(bottom = 14.dp)
+                                .heightIn(min = 98.dp)
+                                .drawBehind {
+                                    drawAbilityCardTile(
+                                        fillColor = AppColors.CardLight,
+                                        strokeColor = AppColors.Gold
+                                    )
                                 }
-                            }
-
-                            BasicTextField(
-                                value = textValue,
-                                onValueChange = { raw ->
-                                    val digits = raw.filter { it.isDigit() }.take(2)
-                                    textValue = digits
-                                    digits.toIntOrNull()?.let { parsed ->
-                                        onUpdateStat(key, parsed.coerceIn(1, 50))
-                                    }
-                                },
-                                singleLine = true,
-                                textStyle = TextStyle(
-                                    color = AppColors.Text,
-                                    fontSize = 22.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    textAlign = TextAlign.Center
-                                ),
-                                cursorBrush = SolidColor(AppColors.Teal),
-                                keyboardOptions = KeyboardOptions(
-                                    keyboardType = KeyboardType.Number,
-                                    imeAction = ImeAction.Done
-                                ),
-                                keyboardActions = KeyboardActions(
-                                    onDone = { focusManager.clearFocus() }
-                                ),
-                                decorationBox = { innerTextField ->
-                                    Box(
-                                        contentAlignment = Alignment.Center,
-                                        modifier = Modifier
-                                            .widthIn(min = 52.dp)
-                                            .background(AppColors.Card, RoundedCornerShape(8.dp))
-                                            .border(
-                                                width = 1.dp,
-                                                color = AppColors.Gold.copy(alpha = 0.5f),
-                                                shape = RoundedCornerShape(8.dp)
-                                            )
-                                            .padding(horizontal = 6.dp, vertical = 2.dp)
-                                    ) {
-                                        innerTextField()
-                                    }
-                                },
-                                modifier = Modifier.onFocusChanged { focusState ->
-                                    if (!focusState.isFocused && textValue.isEmpty()) {
-                                        textValue = score.toString()
-                                    }
-                                }
-                            )
-                        } else {
+                                .padding(top = 10.dp, bottom = 22.dp, start = 6.dp, end = 6.dp)
+                        ) {
                             Text(
-                                text = score.toString(),
-                                color = AppColors.Text,
-                                fontSize = 24.sp,
-                                fontWeight = FontWeight.Bold
+                                text = DnDConstants.ABILITY_NAMES[idx].uppercase(Locale.ITALIAN),
+                                color = AppColors.Gold,
+                                fontSize = 9.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 0.4.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                textAlign = TextAlign.Center
                             )
+
+                            Spacer(Modifier.height(6.dp))
+
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier.heightIn(min = 38.dp)
+                            ) {
+                                if (isEditing) {
+                                    var textValue by remember(key, isEditing) {
+                                        mutableStateOf(score.toString())
+                                    }
+
+                                    LaunchedEffect(score) {
+                                        if (textValue != score.toString() && textValue.isNotEmpty()) {
+                                            textValue = score.toString()
+                                        }
+                                    }
+
+                                    BasicTextField(
+                                        value = textValue,
+                                        onValueChange = { raw ->
+                                            val digits = raw.filter { it.isDigit() }.take(2)
+                                            textValue = digits
+                                            digits.toIntOrNull()?.let { parsed ->
+                                                onUpdateStat(key, parsed.coerceIn(1, 50))
+                                            }
+                                        },
+                                        singleLine = true,
+                                        textStyle = TextStyle(
+                                            color = AppColors.Text,
+                                            fontSize = 24.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            textAlign = TextAlign.Center
+                                        ),
+                                        cursorBrush = SolidColor(AppColors.Teal),
+                                        keyboardOptions = KeyboardOptions(
+                                            keyboardType = KeyboardType.Number,
+                                            imeAction = ImeAction.Done
+                                        ),
+                                        keyboardActions = KeyboardActions(
+                                            onDone = { focusManager.clearFocus() }
+                                        ),
+                                        decorationBox = { innerTextField ->
+                                            Box(
+                                                contentAlignment = Alignment.Center,
+                                                modifier = Modifier
+                                                    .widthIn(min = 52.dp)
+                                                    .background(AppColors.Card, RoundedCornerShape(8.dp))
+                                                    .border(
+                                                        width = 1.dp,
+                                                        color = AppColors.Gold.copy(alpha = 0.5f),
+                                                        shape = RoundedCornerShape(8.dp)
+                                                    )
+                                                    .padding(horizontal = 6.dp, vertical = 2.dp)
+                                            ) {
+                                                innerTextField()
+                                            }
+                                        },
+                                        modifier = Modifier.onFocusChanged { focusState ->
+                                            if (!focusState.isFocused && textValue.isEmpty()) {
+                                                textValue = score.toString()
+                                            }
+                                        }
+                                    )
+                                } else {
+                                    Text(
+                                        text = score.toString(),
+                                        color = AppColors.Text,
+                                        fontSize = 30.sp,
+                                        lineHeight = 32.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        textAlign = TextAlign.Center
+                                    )
+                                }
+                            }
                         }
 
-                        Text(
-                            text = DnDConstants.ABILITY_NAMES[idx].uppercase(Locale.ITALIAN),
-                            color = AppColors.Muted,
-                            fontSize = 9.sp,
-                            maxLines = 1,
-                            modifier = Modifier.padding(vertical = 4.dp)
-                        )
-
                         if (isEditing) {
-                            Row(
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalAlignment = Alignment.CenterVertically
+                            Surface(
+                                shape = RoundedCornerShape(50),
+                                color = AppColors.Card,
+                                border = BorderStroke(1.5.dp, AppColors.Gold.copy(alpha = 0.7f)),
+                                modifier = Modifier
+                                    .align(Alignment.BottomCenter)
+                                    .height(30.dp)
                             ) {
-                                StepIconButton(
-                                    label = "−",
-                                    color = AppColors.Muted,
-                                    size = 28.dp,
-                                    onClick = {
-                                        focusManager.clearFocus()
-                                        if (score > 1) onUpdateStat(key, score - 1)
-                                    }
-                                )
-                                StepIconButton(
-                                    label = "+",
-                                    color = AppColors.Teal,
-                                    size = 28.dp,
-                                    onClick = {
-                                        focusManager.clearFocus()
-                                        if (score < 50) onUpdateStat(key, score + 1)
-                                    }
-                                )
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier.padding(horizontal = 6.dp)
+                                ) {
+                                    StepIconButton(
+                                        label = "−",
+                                        color = AppColors.Muted,
+                                        size = 24.dp,
+                                        onClick = {
+                                            focusManager.clearFocus()
+                                            if (score > 1) onUpdateStat(key, score - 1)
+                                        }
+                                    )
+                                    StepIconButton(
+                                        label = "+",
+                                        color = AppColors.Teal,
+                                        size = 24.dp,
+                                        onClick = {
+                                            focusManager.clearFocus()
+                                            if (score < 50) onUpdateStat(key, score + 1)
+                                        }
+                                    )
+                                }
                             }
                         } else {
-                            Text(
-                                text = CharacterRules.formatModifier(mod),
-                                color = AppColors.Teal,
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.Bold
-                            )
+                            Surface(
+                                shape = RoundedCornerShape(50),
+                                color = AppColors.Card,
+                                border = BorderStroke(1.5.dp, AppColors.Teal),
+                                modifier = Modifier
+                                    .align(Alignment.BottomCenter)
+                                    .widthIn(min = 58.dp)
+                                    .height(30.dp)
+                            ) {
+                                Box(
+                                    contentAlignment = Alignment.Center,
+                                    modifier = Modifier.padding(horizontal = 12.dp)
+                                ) {
+                                    Text(
+                                        text = CharacterRules.formatModifier(mod),
+                                        color = AppColors.Teal,
+                                        fontSize = 15.sp,
+                                        lineHeight = 15.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        textAlign = TextAlign.Center,
+                                        style = CenteredButtonTextStyle
+                                    )
+                                }
+                            }
                         }
                     }
                 }
