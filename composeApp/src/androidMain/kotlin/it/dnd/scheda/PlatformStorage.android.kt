@@ -30,6 +30,8 @@ actual fun rememberPlatformBridge(): PlatformBridge {
     var onExportCallback by remember { mutableStateOf<((String) -> Unit)?>(null) }
     var onImportSuccess by remember { mutableStateOf<((String) -> Unit)?>(null) }
     var onImportError by remember { mutableStateOf<((String) -> Unit)?>(null) }
+    var pendingPdfBytes by remember { mutableStateOf<ByteArray?>(null) }
+    var pendingPdfCallback by remember { mutableStateOf<((String) -> Unit)?>(null) }
 
     val portraitLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
@@ -60,6 +62,27 @@ actual fun rememberPlatformBridge(): PlatformBridge {
             }
         }
         pendingExportJson = null
+    }
+
+    val exportPdfLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/pdf")
+    ) { uri: Uri? ->
+        val bytes = pendingPdfBytes
+        val callback = pendingPdfCallback
+        pendingPdfBytes = null
+        pendingPdfCallback = null
+
+        if (uri != null && bytes != null) {
+            runCatching {
+                context.contentResolver.openOutputStream(uri)?.use { out ->
+                    out.write(bytes)
+                }
+            }.onSuccess {
+                callback?.invoke("Scheda PDF esportata con successo.")
+            }.onFailure { e ->
+                callback?.invoke("Errore salvataggio PDF: ${e.message}")
+            }
+        }
     }
 
     val importLauncher = rememberLauncherForActivityResult(
@@ -97,7 +120,6 @@ actual fun rememberPlatformBridge(): PlatformBridge {
                 if (savedRoster != null) {
                     return SheetSerializer.decodeRoster(savedRoster)
                 }
-                // Migrazione eventuale vecchissima scheda singola
                 val legacy = context.getSharedPreferences("character_sheet", Context.MODE_PRIVATE)
                     .getString("data", null)
                 if (legacy != null) {
@@ -118,7 +140,7 @@ actual fun rememberPlatformBridge(): PlatformBridge {
                     .putString("characters", raw)
                     .apply()
             }
-            
+
             override fun loadSettings(): AppSettings {
                 val prefs = context.getSharedPreferences("app_settings", Context.MODE_PRIVATE)
                 val raw = prefs.getString("settings", null) ?: return AppSettings()
@@ -180,6 +202,20 @@ actual fun rememberPlatformBridge(): PlatformBridge {
                 onImportSuccess = onLoaded
                 onImportError = onError
                 importLauncher.launch(arrayOf("application/json", "*/*"))
+            }
+
+            override fun exportPdfFile(
+                suggestedFileName: String,
+                sheet: CharacterSheet,
+                onResult: (String) -> Unit
+            ) {
+                try {
+                    pendingPdfBytes = PdfSheetExporter.generateCharacterPdf(context, sheet)
+                    pendingPdfCallback = onResult
+                    exportPdfLauncher.launch(suggestedFileName)
+                } catch (e: Exception) {
+                    onResult("Errore generazione PDF: ${e.message}")
+                }
             }
         }
     }

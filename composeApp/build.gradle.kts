@@ -42,10 +42,12 @@ kotlin {
             implementation(compose.ui)
             implementation("androidx.activity:activity-compose:1.9.3")
             implementation("androidx.core:core-ktx:1.13.1")
+            implementation("com.tom-roush:pdfbox-android:2.0.27.0")
         }
 
         desktopMain.dependencies {
             implementation(compose.desktop.currentOs)
+            implementation("org.apache.pdfbox:pdfbox:2.0.31")
         }
     }
 }

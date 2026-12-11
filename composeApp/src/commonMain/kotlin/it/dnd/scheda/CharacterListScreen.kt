@@ -193,7 +193,7 @@ fun CharacterListScreen(
                                             height = 40.dp
                                         )
                                         SmallActionButton(
-                                            label = if (isCompactPhone) "ESPORTA" else "ESPORTA JSON",
+                                            label = if (isCompactPhone) "JSON" else "ESPORTA JSON",
                                             color = AppColors.Muted,
                                             onClick = {
                                                 val b64 = if (character.portraitUri.isNotBlank()) {
@@ -211,6 +211,22 @@ fun CharacterListScreen(
                                                 bridge.exportJsonFile(
                                                     suggestedFileName = "$safeName.json",
                                                     jsonContent = SheetSerializer.encodeSingle(exportObj),
+                                                    onResult = onShowMessage
+                                                )
+                                            },
+                                            modifier = Modifier.weight(1f),
+                                            height = 40.dp
+                                        )
+                                        SmallActionButton(
+                                            label = if (isCompactPhone) "PDF" else "ESPORTA PDF",
+                                            color = AppColors.Gold,
+                                            onClick = {
+                                                val safeName = character.name.trim()
+                                                    .replace(Regex("[^A-Za-z0-9_-]"), "_")
+                                                    .ifBlank { "personaggio" }
+                                                bridge.exportPdfFile(
+                                                    suggestedFileName = "$safeName.pdf",
+                                                    sheet = character,
                                                     onResult = onShowMessage
                                                 )
                                             },

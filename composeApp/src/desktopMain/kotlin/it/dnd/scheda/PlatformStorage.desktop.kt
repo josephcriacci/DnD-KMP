@@ -38,7 +38,7 @@ actual fun rememberPlatformBridge(): PlatformBridge {
                     )
                 }
             }
-            
+
             override fun loadSettings(): AppSettings {
                 if (!settingsFile.exists()) return AppSettings()
                 return runCatching {
@@ -149,6 +149,35 @@ actual fun rememberPlatformBridge(): PlatformBridge {
                         onLoaded(content)
                     }.onFailure {
                         onError("Impossibile importare: file JSON non valido o illeggibile.")
+                    }
+                }
+            }
+
+            override fun exportPdfFile(
+                suggestedFileName: String,
+                sheet: CharacterSheet,
+                onResult: (String) -> Unit
+            ) {
+                val pdfBytes = runCatching {
+                    PdfSheetExporter.generateCharacterPdf(sheet)
+                }.getOrElse { e ->
+                    onResult("Errore generazione PDF: ${e.message}")
+                    return
+                }
+
+                val dialog = FileDialog(null as Frame?, "Esporta scheda PDF", FileDialog.SAVE).apply {
+                    file = suggestedFileName
+                    isVisible = true
+                }
+                val file = dialog.file
+                val dir = dialog.directory
+                if (file != null && dir != null) {
+                    runCatching {
+                        File(dir, file).writeBytes(pdfBytes)
+                    }.onSuccess {
+                        onResult("Scheda PDF esportata con successo.")
+                    }.onFailure { e ->
+                        onResult("Errore salvataggio PDF: ${e.message}")
                     }
                 }
             }
