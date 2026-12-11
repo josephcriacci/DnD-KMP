@@ -204,6 +204,9 @@ object PdfSheetFieldMapper {
         }
         setText("CharacterName", sheet.name)
         setText("CharacterName 2", sheet.name)
+        if (sheet.race.isNotBlank()) {
+            setText("Race ", sheet.race)
+        }
         setText("ClassLevel", classLevelStr)
         setText("ProfBonus", formatMod(sheet.proficiency))
         setText("Inspiration", if (sheet.inspiration) "1" else "")

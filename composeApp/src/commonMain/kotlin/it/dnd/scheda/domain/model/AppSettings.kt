@@ -89,15 +89,18 @@ enum class WeightUnit(
     POUNDS("Libbre", "lb", 1.0),
     KILOGRAMS("Chilogrammi", "kg", 2.0);
 
-    fun format(pounds: Long, includeUnit: Boolean = true): String {
-        val safePounds = maxOf(0L, pounds)
+    fun format(pounds: Double, includeUnit: Boolean = true): String {
+        val safePounds = maxOf(0.0, pounds)
         val value = safePounds / poundsPerUnit
         val formattedNumber = formatNumber(value)
         return if (includeUnit) "$formattedNumber $shortLabel" else formattedNumber
     }
 
+    fun format(pounds: Long, includeUnit: Boolean = true): String =
+        format(pounds.toDouble(), includeUnit)
+
     fun format(pounds: Int, includeUnit: Boolean = true): String =
-        format(pounds.toLong(), includeUnit)
+        format(pounds.toDouble(), includeUnit)
 
     fun parseToPounds(input: String): Int? {
         val normalized = input.trim().replace(",", ".").toDoubleOrNull() ?: return null

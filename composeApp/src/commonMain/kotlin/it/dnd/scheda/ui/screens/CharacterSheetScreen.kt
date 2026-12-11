@@ -259,11 +259,15 @@ private fun CharacterHeaderSection(
 
         val subtitle = buildString {
             val parts = mutableListOf<String>()
+            val cleanRace = sheet.race.trim()
+            if (cleanRace.isNotBlank()) {
+                parts.add(cleanRace)
+            }
             classLevels.values.forEach { (displayClass, lvl) ->
                 parts.add("$displayClass $lvl")
             }
             if (unnamedCount > 0) {
-                if (parts.isNotEmpty() || unnamedCount > 1) {
+                if (classLevels.isNotEmpty() || unnamedCount > 1) {
                     parts.add("Senza classe $unnamedTotal")
                 } else {
                     parts.add("Livello $unnamedTotal")

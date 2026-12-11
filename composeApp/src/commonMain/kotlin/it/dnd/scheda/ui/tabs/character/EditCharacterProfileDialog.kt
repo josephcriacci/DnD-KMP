@@ -40,6 +40,8 @@ private data class HitDieDraft(
 
 private data class CharacterProfileDraft(
     val name: String,
+    val race: String,
+    val sizeIdx: Int,
     val hitDice: List<HitDieDraft>,
     val hpMax: Int,
     val speedText: String,
@@ -67,8 +69,15 @@ private fun CharacterSheet.toProfileDraft(distanceUnit: DistanceUnit): Character
         )
     }
 
+    val defaultMediumIdx = DnDConstants.CREATURE_SIZES.indexOf("Media").coerceAtLeast(0)
+    val resolvedSizeIdx = DnDConstants.CREATURE_SIZES.indexOf(size).let {
+        if (it >= 0) it else defaultMediumIdx
+    }
+
     return CharacterProfileDraft(
         name = name,
+        race = race,
+        sizeIdx = resolvedSizeIdx,
         hitDice = initialEntries,
         hpMax = hpMax,
         speedText = distanceUnit.format(speed, includeUnit = false),
@@ -140,6 +149,8 @@ private fun CharacterSheet.applyProfileDraft(
 
     return copy(
         name = draft.name.trim().ifBlank { "Personaggio" },
+        race = draft.race.trim(),
+        size = DnDConstants.CREATURE_SIZES.getOrElse(draft.sizeIdx) { "Media" },
         hitDice = normalizedEntries,
         hitDiceUsedBySize = clampedUsedBySize,
         shortRestsUsed = shortRestsUsed.coerceIn(0, newTotalLevel),
@@ -189,6 +200,13 @@ fun EditCharacterProfileDialog(
         )
 
         AppTextField("Nome personaggio", draft.name, { draft = draft.copy(name = it) })
+        AppTextField("Razza (es. Umano, Elfo Alto, Nano)", draft.race, { draft = draft.copy(race = it) })
+        DropdownSelector(
+            label = "Taglia",
+            options = DnDConstants.CREATURE_SIZES,
+            selectedIndex = draft.sizeIdx,
+            onSelect = { draft = draft.copy(sizeIdx = it) }
+        )
 
         HitDiceClassesEditor(
             entries = draft.hitDice,

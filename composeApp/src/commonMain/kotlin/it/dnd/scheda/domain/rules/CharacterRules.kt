@@ -134,6 +134,24 @@ object CharacterRules {
         return total
     }
 
+    fun sizeCarryMultiplier(size: String): Double = when (size.trim()) {
+        "Minuscola" -> 0.5
+        "Piccola", "Media", "" -> 1.0
+        "Grande" -> 2.0
+        "Enorme" -> 4.0
+        "Mastodontica" -> 8.0
+        else -> 1.0
+    }
+
+    fun carryingCapacityPounds(sheet: CharacterSheet): Double {
+        val strScore = (sheet.stats["for"] ?: 10).coerceAtLeast(0)
+        return strScore * 15.0 * sizeCarryMultiplier(sheet.size)
+    }
+
+    fun pushDragLiftPounds(sheet: CharacterSheet): Double {
+        return carryingCapacityPounds(sheet) * 2.0
+    }
+
     fun consumableTotalUses(item: EquipmentItem): Int {
         val qty = maxOf(0, item.quantity)
         if (qty <= 0) return 0

@@ -271,6 +271,14 @@ fun EquipmentTabContent(
         )
     }
 
+    val carryingCapacityBlock: @Composable () -> Unit = {
+        CarryingCapacitySectionCard(
+            sheet = sheet,
+            distanceUnit = distanceUnit,
+            weightUnit = weightUnit
+        )
+    }
+
     BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
         val isPhone = maxWidth < 720.dp
 
@@ -279,8 +287,9 @@ fun EquipmentTabContent(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                equipmentSectionBlock()
                 coinsSectionBlock()
+                carryingCapacityBlock()
+                equipmentSectionBlock()
             }
         } else {
             Row(
@@ -291,8 +300,12 @@ fun EquipmentTabContent(
                 Box(modifier = Modifier.weight(0.68f)) {
                     equipmentSectionBlock()
                 }
-                Box(modifier = Modifier.weight(0.32f)) {
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier.weight(0.32f)
+                ) {
                     coinsSectionBlock()
+                    carryingCapacityBlock()
                 }
             }
         }

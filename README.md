@@ -27,6 +27,7 @@ L'app è interamente in italiano, funziona completamente offline salvando i dati
    - Armi con calcolo automatico del tiro per colpire e danno (incluse competenze, danni aggiuntivi, proprietà, portata/gittata e uso a due mani).
    - Armature e scudi equipaggiabili con aggiornamento automatico della CA e gestione del limite di Destrezza.
    - Consumabili con tracciamento di istanze e usi residui per istanza.
+   - **Capacità di carico (Carrying Capacity)**: calcolo automatico secondo le regole 5e (`15 × FOR`, `2×` per spingere/trascinare/sollevare, moltiplicatori di taglia da *Minuscola* a *Mastodontica*) con barra di progresso, indicazione percentuale e avviso di sovraccarico.
    - **Monete** (Bronzo, Argento, Electrum, Oro, Platino) con pulsanti rapidi e finestra di transazione (spendi, guadagna, imposta).
 3. **Capacità**
    - Suddivise in **Capacità di Classe**, **Tratti Razziali** e **Misc**.
@@ -85,7 +86,7 @@ DnD-KMP/
 │       │           ├── screens/                    # Schermate principali (CharacterListScreen, CharacterSheetScreen, OptionsScreen)
 │       │           └── tabs/
 │       │               ├── character/              # Tab Personaggio, combattimento, riposi e modifica profilo
-│       │               ├── equipment/              # Tab Equipaggiamento, form oggetti e gestione monete
+│       │               ├── equipment/              # Tab Equipaggiamento, form oggetti, monete e capacità di carico
 │       │               ├── features/               # Tab Capacità e form capacità
 │       │               ├── spells/                 # Tab Incantesimi, selettore classi, slot, grimorio e dialoghi
 │       │               ├── companion/              # Tab Companion, combattimento, capacità ed equipaggiamento

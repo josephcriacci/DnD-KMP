@@ -74,6 +74,8 @@ data class CharacterSheet(
     val id: String = UUID.randomUUID().toString(),
     val schemaVersion: Int = 12,
     val name: String = "Nuovo personaggio",
+    val race: String = "",
+    val size: String = "Media",
     val className: String = "",
     val level: Int = 1,
     val hitDice: List<HitDieEntry> = emptyList(),

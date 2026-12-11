@@ -1,0 +1,182 @@
+package it.dnd.scheda.ui.tabs.equipment
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import it.dnd.scheda.domain.model.CharacterSheet
+import it.dnd.scheda.domain.model.DistanceUnit
+import it.dnd.scheda.domain.model.WeightUnit
+import it.dnd.scheda.domain.rules.CharacterRules
+import it.dnd.scheda.ui.components.SectionCard
+import it.dnd.scheda.ui.theme.AppColors
+import kotlin.math.roundToInt
+
+@Composable
+internal fun CarryingCapacitySectionCard(
+    sheet: CharacterSheet,
+    distanceUnit: DistanceUnit,
+    weightUnit: WeightUnit
+) {
+    val carriedLb = CharacterRules.totalEquipmentWeight(sheet).toDouble()
+    val capacityLb = CharacterRules.carryingCapacityPounds(sheet)
+    val pushDragLiftLb = CharacterRules.pushDragLiftPounds(sheet)
+    val strScore = (sheet.stats["for"] ?: 10).coerceAtLeast(0)
+    val sizeLabel = sheet.size.ifBlank { "Media" }
+    val sizeMultiplier = CharacterRules.sizeCarryMultiplier(sizeLabel)
+    val multiplierText = when (sizeMultiplier) {
+        0.5 -> "×0,5"
+        1.0 -> "×1"
+        else -> "×${sizeMultiplier.toInt()}"
+    }
+
+    val rawRatio = if (capacityLb > 0.0) (carriedLb / capacityLb).toFloat() else 0f
+    val progress = rawRatio.coerceIn(0f, 1f)
+    val percentage = (rawRatio * 100f).roundToInt()
+
+    val isOverCapacity = carriedLb > capacityLb
+    val isOverPushDragLift = carriedLb > pushDragLiftLb
+    val isNearCapacity = !isOverCapacity && rawRatio >= 0.8f
+
+    val statusColor = when {
+        isOverCapacity -> AppColors.RedAccent
+        isNearCapacity -> AppColors.Gold
+        else -> AppColors.Teal
+    }
+
+    SectionCard(
+        title = "CAPACITÀ DI CARICO",
+        icon = "⚖",
+        accent = statusColor
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text(
+                text = "${weightUnit.format(carriedLb)} / ${weightUnit.format(capacityLb)}",
+                color = AppColors.Text,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.weight(1f)
+            )
+            Text(
+                text = "$percentage%",
+                color = statusColor,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Bold
+            )
+        }
+
+        Spacer(Modifier.height(8.dp))
+
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(10.dp)
+                .clip(RoundedCornerShape(50))
+                .background(AppColors.CardLight)
+        ) {
+            if (progress > 0f) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxHeight()
+                        .fillMaxWidth(progress)
+                        .clip(RoundedCornerShape(50))
+                        .background(statusColor)
+                )
+            }
+        }
+
+        if (isOverCapacity) {
+            Spacer(Modifier.height(10.dp))
+            val warningText = if (isOverPushDragLift) {
+                "Limite massimo superato: il peso eccede anche ciò che puoi spingere, trascinare o sollevare."
+            } else {
+                "Oltre la capacità di carico: mentre spingi o trascini questo peso, la tua velocità scende a ${distanceUnit.format(1)}."
+            }
+            Surface(
+                shape = RoundedCornerShape(10.dp),
+                color = AppColors.RedAccent.copy(alpha = 0.14f),
+                border = BorderStroke(1.dp, AppColors.RedAccent.copy(alpha = 0.6f)),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(
+                    text = warningText,
+                    color = AppColors.RedAccent,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    lineHeight = 17.sp,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
+                )
+            }
+        }
+
+        HorizontalDivider(
+            color = AppColors.CardLight,
+            modifier = Modifier.padding(vertical = 10.dp)
+        )
+
+        CarryingCapacityRow(
+            label = "Capacità di carico",
+            value = weightUnit.format(capacityLb),
+            valueColor = AppColors.Teal
+        )
+        CarryingCapacityRow(
+            label = "Spingi / Trascina / Solleva",
+            value = weightUnit.format(pushDragLiftLb),
+            valueColor = AppColors.Gold
+        )
+        CarryingCapacityRow(
+            label = "Forza · Taglia",
+            value = "FOR $strScore · $sizeLabel ($multiplierText)",
+            valueColor = AppColors.Text
+        )
+
+        Text(
+            text = "Trasporto: 15 × FOR (× taglia). Spinta, trascinamento o sollevamento: fino a 2× la capacità; oltre la capacità di carico la velocità scende a ${distanceUnit.format(1)}.",
+            color = AppColors.Muted,
+            fontSize = 11.5.sp,
+            lineHeight = 16.sp,
+            modifier = Modifier.padding(top = 8.dp)
+        )
+    }
+}
+
+@Composable
+private fun CarryingCapacityRow(
+    label: String,
+    value: String,
+    valueColor: androidx.compose.ui.graphics.Color
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 3.dp)
+    ) {
+        Text(
+            text = label,
+            color = AppColors.Muted,
+            fontSize = 13.sp,
+            modifier = Modifier.weight(1f)
+        )
+        Spacer(Modifier.width(8.dp))
+        Text(
+            text = value,
+            color = valueColor,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.Bold
+        )
+    }
+}

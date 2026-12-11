@@ -66,6 +66,7 @@ object DnDConstants {
     val COIN_NAMES = listOf("Bronzo", "Argento", "Electrum", "Oro", "Platino")
     val SPEED_KEYS = listOf("speed", "swimSpeed", "flySpeed")
     val SPEED_LABELS = listOf("VELOCITÀ · TERRA", "VELOCITÀ · ACQUA", "VELOCITÀ · VOLO")
+    val CREATURE_SIZES = listOf("Minuscola", "Piccola", "Media", "Grande", "Enorme", "Mastodontica")
 
     val DEFAULT_NOTE_CATEGORIES = listOf(
         "Generale",

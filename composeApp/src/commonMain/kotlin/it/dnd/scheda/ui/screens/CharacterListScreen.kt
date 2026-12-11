@@ -173,6 +173,9 @@ fun CharacterListScreen(
                                                 fontWeight = FontWeight.Bold
                                             )
                                             val summary = buildString {
+                                                if (character.race.isNotBlank()) {
+                                                    append(character.race.trim()).append("  ·  ")
+                                                }
                                                 if (character.className.isNotBlank()) {
                                                     append(character.className.trim()).append("  ·  ")
                                                 }
