@@ -246,7 +246,8 @@ data class SpellItem(
     val ritual: Boolean = false,
     val description: String = "",
     val prepared: Boolean = false,
-    val cantripKnown: Boolean = false
+    val cantripKnown: Boolean = false,
+    val casterClassId: String = ""
 )
 
 // Nuova data class (accanto a SpellItem / FeatureItem):
@@ -263,7 +264,11 @@ data class HitDieEntry(
     val id: String = UUID.randomUUID().toString(),
     val className: String = "",
     val dieSize: Int = 8,
-    val count: Int = 1
+    val count: Int = 1,
+    val isSpellcaster: Boolean = false,
+    val castingAbility: String = "int",
+    val preparedSpellLimit: Int = 0,
+    val cantripLimit: Int = 0
 )
 
 @Serializable
@@ -367,16 +372,43 @@ data class CharacterSheet(
     val notes: List<NoteItem> = emptyList()
 ) {
     val effectiveHitDice: List<HitDieEntry>
-        get() = hitDice.ifEmpty {
-            listOf(
-                HitDieEntry(
-                    id = "legacy",
-                    className = className,
-                    dieSize = hitDie,
-                    count = level.coerceAtLeast(1)
+        get() {
+            if (hitDice.isEmpty()) {
+                return listOf(
+                    HitDieEntry(
+                        id = "legacy",
+                        className = className,
+                        dieSize = hitDie,
+                        count = level.coerceAtLeast(1),
+                        isSpellcaster = isSpellcaster,
+                        castingAbility = castingAbility,
+                        preparedSpellLimit = preparedSpellLimit,
+                        cantripLimit = cantripLimit
+                    )
                 )
-            )
+            }
+            if (isSpellcaster && hitDice.none { it.isSpellcaster }) {
+                return hitDice.mapIndexed { idx, entry ->
+                    if (idx == 0) {
+                        entry.copy(
+                            isSpellcaster = true,
+                            castingAbility = castingAbility,
+                            preparedSpellLimit = preparedSpellLimit,
+                            cantripLimit = cantripLimit
+                        )
+                    } else {
+                        entry
+                    }
+                }
+            }
+            return hitDice
         }
+
+    val spellcastingClasses: List<HitDieEntry>
+        get() = effectiveHitDice.filter { it.isSpellcaster }
+
+    val hasAnySpellcasting: Boolean
+        get() = spellcastingClasses.isNotEmpty()
 
     val totalLevel: Int
         get() = effectiveHitDice.sumOf { it.count.coerceAtLeast(1) }.coerceAtLeast(1)
@@ -720,6 +752,45 @@ object CharacterRules {
             strength = Collator.PRIMARY
         }
         return names.indices.sortedWith { a, b -> collator.compare(names[a], names[b]) }
+    }
+
+    fun casterClassDisplayName(entry: HitDieEntry, fallbackIndex: Int): String {
+        return entry.className.trim().ifBlank { "Classe ${fallbackIndex + 1}" }
+    }
+
+    fun effectiveSpellCasterClassId(sheet: CharacterSheet, spell: SpellItem): String {
+        val casters = sheet.spellcastingClasses
+        if (casters.isEmpty()) return spell.casterClassId
+        if (spell.casterClassId.isNotBlank() && casters.any { it.id == spell.casterClassId }) {
+            return spell.casterClassId
+        }
+        return casters.first().id
+    }
+
+    fun updateCasterSpellLimits(
+        sheet: CharacterSheet,
+        casterClassId: String,
+        cantripLimit: Int,
+        preparedSpellLimit: Int
+    ): CharacterSheet {
+        val updatedEntries = sheet.effectiveHitDice.map { entry ->
+            if (entry.id == casterClassId) {
+                entry.copy(
+                    cantripLimit = cantripLimit.coerceIn(0, 99),
+                    preparedSpellLimit = preparedSpellLimit.coerceIn(0, 99)
+                )
+            } else {
+                entry
+            }
+        }
+        val firstCaster = updatedEntries.firstOrNull { it.isSpellcaster }
+        return sheet.copy(
+            hitDice = updatedEntries,
+            isSpellcaster = firstCaster != null,
+            castingAbility = firstCaster?.castingAbility ?: sheet.castingAbility,
+            cantripLimit = firstCaster?.cantripLimit ?: sheet.cantripLimit,
+            preparedSpellLimit = firstCaster?.preparedSpellLimit ?: sheet.preparedSpellLimit
+        )
     }
 }
 

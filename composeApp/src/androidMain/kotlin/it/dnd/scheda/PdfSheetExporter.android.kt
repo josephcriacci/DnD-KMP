@@ -348,12 +348,40 @@ object PdfSheetExporter {
                 }
 
                 // 11. Incantesimi
-                if (sheet.isSpellcaster) {
-                    val castMod = abilityMod(sheet.stats[sheet.castingAbility] ?: 10)
-                    setText("Spellcasting Class 2", sheet.className)
-                    setText("SpellcastingAbility 2", sheet.castingAbility.uppercase())
-                    setText("SpellSaveDC  2", (8 + sheet.proficiency + castMod).toString())
-                    setText("SpellAtkBonus 2", formatMod(sheet.proficiency + castMod))
+                val casters = sheet.spellcastingClasses
+                if (casters.isNotEmpty()) {
+                    val casterNames = casters.mapIndexed { idx, entry ->
+                        CharacterRules.casterClassDisplayName(entry, idx)
+                    }
+                    val distinctAbilities = casters
+                        .map { it.castingAbility.ifBlank { "int" } }
+                        .distinct()
+                    val casterNameById = casters.mapIndexed { idx, entry ->
+                        entry.id to CharacterRules.casterClassDisplayName(entry, idx)
+                    }.toMap()
+
+                    setText(
+                        "Spellcasting Class 2",
+                        casterNames.joinToString(" / ").ifBlank { sheet.className }
+                    )
+                    setText(
+                        "SpellcastingAbility 2",
+                        distinctAbilities.joinToString(" / ") { it.uppercase() }
+                    )
+                    setText(
+                        "SpellSaveDC  2",
+                        distinctAbilities.joinToString(" / ") { abil ->
+                            val mod = abilityMod(sheet.stats[abil] ?: 10)
+                            (8 + sheet.proficiency + mod).toString()
+                        }
+                    )
+                    setText(
+                        "SpellAtkBonus 2",
+                        distinctAbilities.joinToString(" / ") { abil ->
+                            val mod = abilityMod(sheet.stats[abil] ?: 10)
+                            formatMod(sheet.proficiency + mod)
+                        }
+                    )
 
                     val spellsByLevel = sheet.spells.groupBy { it.level }
                     SPELL_LEVEL_BLOCKS.forEach { (lvl, block) ->
@@ -367,7 +395,14 @@ object PdfSheetExporter {
 
                         val levelSpells = spellsByLevel[lvl].orEmpty()
                         levelSpells.take(block.spellFields.size).forEachIndexed { idx, spell ->
-                            setText(block.spellFields[idx], spell.name)
+                            val label = if (casters.size > 1) {
+                                val cId = CharacterRules.effectiveSpellCasterClassId(sheet, spell)
+                                val cName = casterNameById[cId].orEmpty()
+                                if (cName.isNotBlank()) "${spell.name} ($cName)" else spell.name
+                            } else {
+                                spell.name
+                            }
+                            setText(block.spellFields[idx], label)
                             if (lvl > 0 && idx < block.prepCheckBoxes.size) {
                                 setCheck(block.prepCheckBoxes[idx], spell.prepared)
                             }

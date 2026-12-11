@@ -18,7 +18,11 @@ private data class HitDieDraft(
     val id: String = UUID.randomUUID().toString(),
     val className: String = "",
     val dieSizeIdx: Int = 1, // default d8
-    val count: Int = 1
+    val count: Int = 1,
+    val isSpellcaster: Boolean = false,
+    val castingAbilityIdx: Int = 0, // default Intelligenza
+    val preparedSpellLimit: Int = 0,
+    val cantripLimit: Int = 0
 )
 
 private data class CharacterProfileDraft(
@@ -29,8 +33,6 @@ private data class CharacterProfileDraft(
     val swimSpeedText: String,
     val flySpeedText: String,
     val portraitUri: String,
-    val isSpellcaster: Boolean,
-    val castingAbilityIdx: Int,
     val weaponProfs: Map<String, Boolean>,
     val armorProfs: Map<String, Boolean>
 ) {
@@ -44,7 +46,11 @@ private fun CharacterSheet.toProfileDraft(distanceUnit: DistanceUnit): Character
             id = entry.id.ifBlank { UUID.randomUUID().toString() },
             className = entry.className,
             dieSizeIdx = DnDConstants.HIT_DIE_SIZES.indexOf(entry.dieSize).coerceAtLeast(0),
-            count = entry.count.coerceAtLeast(1)
+            count = entry.count.coerceAtLeast(1),
+            isSpellcaster = entry.isSpellcaster,
+            castingAbilityIdx = DnDConstants.CASTING_ABILITY_KEYS.indexOf(entry.castingAbility).coerceAtLeast(0),
+            preparedSpellLimit = entry.preparedSpellLimit,
+            cantripLimit = entry.cantripLimit
         )
     }
 
@@ -56,8 +62,6 @@ private fun CharacterSheet.toProfileDraft(distanceUnit: DistanceUnit): Character
         swimSpeedText = distanceUnit.format(swimSpeed, includeUnit = false),
         flySpeedText = distanceUnit.format(flySpeed, includeUnit = false),
         portraitUri = portraitUri,
-        isSpellcaster = isSpellcaster,
-        castingAbilityIdx = DnDConstants.CASTING_ABILITY_KEYS.indexOf(castingAbility).coerceAtLeast(0),
         weaponProfs = weaponProficiencies,
         armorProfs = armorProficiencies
     )
@@ -73,7 +77,11 @@ private fun CharacterSheet.applyProfileDraft(
                 id = item.id.ifBlank { UUID.randomUUID().toString() },
                 className = item.className.trim(),
                 dieSize = DnDConstants.HIT_DIE_SIZES[item.dieSizeIdx],
-                count = item.count.coerceIn(1, 20)
+                count = item.count.coerceIn(1, 20),
+                isSpellcaster = item.isSpellcaster,
+                castingAbility = DnDConstants.CASTING_ABILITY_KEYS[item.castingAbilityIdx],
+                preparedSpellLimit = item.preparedSpellLimit.coerceIn(0, 99),
+                cantripLimit = item.cantripLimit.coerceIn(0, 99)
             )
         }
         .ifEmpty {
@@ -108,6 +116,15 @@ private fun CharacterSheet.applyProfileDraft(
     val flyCells = (distanceUnit.parseToCells(draft.flySpeedText) ?: flySpeed).coerceIn(0, 200)
 
     val primaryEntry = normalizedEntries.first()
+    val firstCaster = normalizedEntries.firstOrNull { it.isSpellcaster }
+
+    val updatedSpells = if (firstCaster != null && spells.any { it.casterClassId.isBlank() }) {
+        spells.map { spell ->
+            if (spell.casterClassId.isBlank()) spell.copy(casterClassId = firstCaster.id) else spell
+        }
+    } else {
+        spells
+    }
 
     return copy(
         name = draft.name.trim().ifBlank { "Personaggio" },
@@ -127,8 +144,11 @@ private fun CharacterSheet.applyProfileDraft(
         swimSpeed = swimCells,
         flySpeed = flyCells,
         portraitUri = draft.portraitUri,
-        isSpellcaster = draft.isSpellcaster,
-        castingAbility = DnDConstants.CASTING_ABILITY_KEYS[draft.castingAbilityIdx],
+        isSpellcaster = firstCaster != null,
+        castingAbility = firstCaster?.castingAbility ?: castingAbility,
+        preparedSpellLimit = firstCaster?.preparedSpellLimit ?: preparedSpellLimit,
+        cantripLimit = firstCaster?.cantripLimit ?: cantripLimit,
+        spells = updatedSpells,
         weaponProficiencies = draft.weaponProfs,
         armorProficiencies = draft.armorProfs
     )
@@ -169,16 +189,6 @@ fun EditCharacterProfileDialog(
         AppTextField("Velocità a terra (${distanceUnit.shortLabel})", draft.speedText, { draft = draft.copy(speedText = it) })
         AppTextField("Velocità in acqua (${distanceUnit.shortLabel})", draft.swimSpeedText, { draft = draft.copy(swimSpeedText = it) })
         AppTextField("Velocità di volo (${distanceUnit.shortLabel})", draft.flySpeedText, { draft = draft.copy(flySpeedText = it) })
-
-        AppCheckRow("Incantatore di incantesimi", draft.isSpellcaster, { draft = draft.copy(isSpellcaster = it) })
-        if (draft.isSpellcaster) {
-            DropdownSelector(
-                label = "Caratteristica da incantatore",
-                options = DnDConstants.CASTING_ABILITY_LABELS,
-                selectedIndex = draft.castingAbilityIdx,
-                onSelect = { draft = draft.copy(castingAbilityIdx = it) }
-            )
-        }
 
         ProficiencyChecklistSection(
             title = "COMPETENZE NELLE ARMI",
@@ -297,6 +307,29 @@ private fun HitDiceClassesEditor(
                             })
                         }
                     )
+
+                    AppCheckRow(
+                        label = "Incantatore di incantesimi",
+                        checked = entry.isSpellcaster,
+                        onCheckedChange = { checked ->
+                            onChange(entries.toMutableList().apply {
+                                this[idx] = entry.copy(isSpellcaster = checked)
+                            })
+                        }
+                    )
+
+                    if (entry.isSpellcaster) {
+                        DropdownSelector(
+                            label = "Caratteristica da incantatore",
+                            options = DnDConstants.CASTING_ABILITY_LABELS,
+                            selectedIndex = entry.castingAbilityIdx,
+                            onSelect = { selectedIdx ->
+                                onChange(entries.toMutableList().apply {
+                                    this[idx] = entry.copy(castingAbilityIdx = selectedIdx)
+                                })
+                            }
+                        )
+                    }
                 }
             }
         }

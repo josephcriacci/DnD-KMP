@@ -39,7 +39,8 @@ fun SpellsTabContent(
     sheet: CharacterSheet,
     onUpdateSheet: (CharacterSheet) -> Unit
 ) {
-    if (!sheet.isSpellcaster) {
+    val spellcastingClasses = sheet.spellcastingClasses
+    if (spellcastingClasses.isEmpty()) {
         NotASpellcasterCard()
         return
     }
@@ -47,12 +48,32 @@ fun SpellsTabContent(
     val currentSheet by rememberUpdatedState(sheet)
     val currentOnUpdateSheet by rememberUpdatedState(onUpdateSheet)
 
+    var selectedCasterId by remember(sheet.id) {
+        mutableStateOf(spellcastingClasses.first().id)
+    }
+
+    LaunchedEffect(spellcastingClasses) {
+        if (spellcastingClasses.none { it.id == selectedCasterId }) {
+            selectedCasterId = spellcastingClasses.first().id
+        }
+    }
+
+    val activeCasterIndex = spellcastingClasses.indexOfFirst { it.id == selectedCasterId }.let {
+        if (it >= 0) it else 0
+    }
+    val activeCaster = spellcastingClasses[activeCasterIndex]
+    val activeCasterName = CharacterRules.casterClassDisplayName(activeCaster, activeCasterIndex)
+    val hasMultipleCasters = spellcastingClasses.size > 1
+
     var editingSpell by remember { mutableStateOf<Pair<Int, SpellItem>?>(null) }
     var inspectSpell by remember { mutableStateOf<SpellItem?>(null) }
 
-    val sortedIndicesByLevel = remember(sheet.spells) {
+    val sortedIndicesByLevel = remember(sheet.spells, spellcastingClasses, activeCaster.id) {
         (0..9).associateWith { lvl ->
-            val baseSorted = sheet.spells.sortedIndicesWhere({ it.name }) { it.level == lvl }
+            val baseSorted = sheet.spells.sortedIndicesWhere({ it.name }) { spell ->
+                spell.level == lvl &&
+                    CharacterRules.effectiveSpellCasterClassId(sheet, spell) == activeCaster.id
+            }
             val (preparedOrKnown, unprepared) = baseSorted.partition { idx ->
                 val spell = sheet.spells[idx]
                 if (spell.level == 0) spell.cantripKnown else spell.prepared
@@ -75,7 +96,10 @@ fun SpellsTabContent(
     }
 
     fun saveSpell(index: Int, saved: SpellItem) {
-        val normalized = saved.copy(id = saved.id.ifBlank { UUID.randomUUID().toString() })
+        val normalized = saved.copy(
+            id = saved.id.ifBlank { UUID.randomUUID().toString() },
+            casterClassId = saved.casterClassId.ifBlank { activeCaster.id }
+        )
         val list = currentSheet.spells.toMutableList()
         if (index < 0) {
             list.add(normalized)
@@ -89,11 +113,17 @@ fun SpellsTabContent(
                 list[targetIdx] = normalized
             }
         }
+        selectedCasterId = normalized.casterClassId
         currentOnUpdateSheet(currentSheet.copy(spells = list))
     }
 
     val statsBlock: @Composable () -> Unit = {
-        SpellStatsCard(sheet = sheet)
+        SpellStatsCard(
+            sheet = sheet,
+            caster = activeCaster,
+            casterDisplayName = activeCasterName,
+            showClassName = hasMultipleCasters || activeCaster.className.isNotBlank()
+        )
     }
 
     val slotsBlock: @Composable () -> Unit = {
@@ -114,42 +144,63 @@ fun SpellsTabContent(
     val spellbookBlock: @Composable () -> Unit = {
         SpellbookCard(
             sheet = sheet,
+            activeCaster = activeCaster,
+            casterDisplayName = activeCasterName,
+            hasMultipleCasters = hasMultipleCasters,
             sortedIndicesByLevel = sortedIndicesByLevel,
             onUpdateSheet = { currentOnUpdateSheet(it) },
-            onAddSpell = { editingSpell = -1 to SpellItem() },
-            onEditSpell = { idx, spell -> editingSpell = idx to spell },
+            onAddSpell = { editingSpell = -1 to SpellItem(casterClassId = activeCaster.id) },
+            onEditSpell = { idx, spell ->
+                val resolvedSpell = spell.copy(
+                    casterClassId = CharacterRules.effectiveSpellCasterClassId(sheet, spell)
+                )
+                editingSpell = idx to resolvedSpell
+            },
             onDeleteSpell = ::deleteSpell,
             onInspectSpell = { inspectSpell = it }
         )
     }
 
-    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-        val isPhone = maxWidth < 720.dp
+    Column(
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        if (hasMultipleCasters) {
+            CasterClassSwitcherBar(
+                casters = spellcastingClasses,
+                selectedCasterId = activeCaster.id,
+                onSelect = { selectedCasterId = it }
+            )
+        }
 
-        if (isPhone) {
-            Column(
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                statsBlock()
-                slotsBlock()
-                spellbookBlock()
-            }
-        } else {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
-                verticalAlignment = Alignment.Top,
-                modifier = Modifier.fillMaxWidth()
-            ) {
+        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+            val isPhone = maxWidth < 720.dp
+
+            if (isPhone) {
                 Column(
                     verticalArrangement = Arrangement.spacedBy(12.dp),
-                    modifier = Modifier.weight(0.38f)
+                    modifier = Modifier.fillMaxWidth()
                 ) {
                     statsBlock()
                     slotsBlock()
-                }
-                Box(modifier = Modifier.weight(0.62f)) {
                     spellbookBlock()
+                }
+            } else {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    verticalAlignment = Alignment.Top,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                        modifier = Modifier.weight(0.38f)
+                    ) {
+                        statsBlock()
+                        slotsBlock()
+                    }
+                    Box(modifier = Modifier.weight(0.62f)) {
+                        spellbookBlock()
+                    }
                 }
             }
         }
@@ -158,6 +209,8 @@ fun SpellsTabContent(
     editingSpell?.let { (index, spell) ->
         SpellFormDialog(
             initialSpell = spell,
+            spellcastingClasses = spellcastingClasses,
+            defaultCasterClassId = activeCaster.id,
             isNew = index < 0,
             onDismiss = { editingSpell = null },
             onSave = { saved ->
@@ -168,7 +221,117 @@ fun SpellsTabContent(
     }
 
     inspectSpell?.let { spell ->
-        SpellDetailsDialog(spell = spell, onDismiss = { inspectSpell = null })
+        val casterLabel = if (hasMultipleCasters) {
+            val effectiveId = CharacterRules.effectiveSpellCasterClassId(sheet, spell)
+            val idx = spellcastingClasses.indexOfFirst { it.id == effectiveId }.coerceAtLeast(0)
+            CharacterRules.casterClassDisplayName(spellcastingClasses[idx], idx)
+        } else {
+            null
+        }
+        SpellDetailsDialog(
+            spell = spell,
+            casterClassName = casterLabel,
+            onDismiss = { inspectSpell = null }
+        )
+    }
+}
+
+// ==================== SELETTORE CLASSI INCANTATRICI ====================
+
+@Composable
+private fun CasterClassSwitcherBar(
+    casters: List<HitDieEntry>,
+    selectedCasterId: String,
+    onSelect: (String) -> Unit
+) {
+    BoxWithConstraints(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(AppColors.Card, RoundedCornerShape(14.dp))
+            .padding(8.dp)
+    ) {
+        val useScroll = casters.size > 4 && maxWidth < (casters.size * 130).dp
+
+        if (useScroll) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+            ) {
+                casters.forEachIndexed { idx, caster ->
+                    CasterClassSwitchButton(
+                        caster = caster,
+                        index = idx,
+                        isSelected = caster.id == selectedCasterId,
+                        onClick = { onSelect(caster.id) },
+                        modifier = Modifier
+                            .widthIn(min = 120.dp)
+                            .height(40.dp)
+                    )
+                }
+            }
+        } else {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                casters.forEachIndexed { idx, caster ->
+                    CasterClassSwitchButton(
+                        caster = caster,
+                        index = idx,
+                        isSelected = caster.id == selectedCasterId,
+                        onClick = { onSelect(caster.id) },
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(40.dp)
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CasterClassSwitchButton(
+    caster: HitDieEntry,
+    index: Int,
+    isSelected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val btnAccent = if (index % 2 == 0) AppColors.Teal else AppColors.Gold
+    val displayName = CharacterRules.casterClassDisplayName(caster, index)
+    val abilityShort = caster.castingAbility.ifBlank { "int" }.uppercase(Locale.ITALIAN)
+
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(10.dp),
+        color = if (isSelected) AppColors.CardEquipped else AppColors.CardLight,
+        border = BorderStroke(
+            width = if (isSelected) 1.5.dp else 1.dp,
+            color = if (isSelected) btnAccent else Color.Transparent
+        ),
+        modifier = modifier
+    ) {
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 8.dp)
+        ) {
+            Text(
+                text = "${displayName.uppercase(Locale.ITALIAN)} · $abilityShort",
+                color = if (isSelected) btnAccent else AppColors.Muted,
+                fontSize = 11.sp,
+                lineHeight = 12.sp,
+                fontWeight = FontWeight.Bold,
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                style = CenteredTagTextStyle
+            )
+        }
     }
 }
 
@@ -178,7 +341,7 @@ fun SpellsTabContent(
 private fun NotASpellcasterCard() {
     SectionCard(title = "INCANTESIMI", icon = "✧", accent = AppColors.Teal) {
         Text(
-            text = "Questo personaggio non è impostato come incantatore.\nAttiva \"Incantatore di incantesimi\" da Modifica personaggio per gestire slot, trucchetti e grimorio.",
+            text = "Questo personaggio non ha nessuna classe impostata come incantatore.\nAttiva \"Incantatore di incantesimi\" su una o più classi da Modifica personaggio per gestire slot, trucchetti e grimorio.",
             color = AppColors.Muted,
             fontSize = 14.sp,
             lineHeight = 20.sp
@@ -187,17 +350,27 @@ private fun NotASpellcasterCard() {
 }
 
 @Composable
-private fun SpellStatsCard(sheet: CharacterSheet) {
-    val abilityKey = sheet.castingAbility.ifBlank { "int" }
+private fun SpellStatsCard(
+    sheet: CharacterSheet,
+    caster: HitDieEntry,
+    casterDisplayName: String,
+    showClassName: Boolean
+) {
+    val abilityKey = caster.castingAbility.ifBlank { "int" }
     val abilityMod = CharacterRules.modifier(sheet.stats[abilityKey] ?: 10)
     val spellDc = 8 + sheet.proficiency + abilityMod
     val spellAtk = sheet.proficiency + abilityMod
 
     SectionCard(title = "STATISTICHE INCANTESIMI", icon = "✧", accent = AppColors.Teal) {
         Text(
-            text = "Caratteristica: ${CharacterRules.abilityName(abilityKey)}\n" +
-                "Tiro per colpire: ${CharacterRules.formatModifier(spellAtk)}\n" +
-                "CD: $spellDc",
+            text = buildString {
+                if (showClassName) {
+                    append("Classe: ").append(casterDisplayName).append('\n')
+                }
+                append("Caratteristica: ").append(CharacterRules.abilityName(abilityKey)).append('\n')
+                append("Tiro per colpire: ").append(CharacterRules.formatModifier(spellAtk)).append('\n')
+                append("CD: ").append(spellDc)
+            },
             color = AppColors.Text,
             fontSize = 14.sp,
             lineHeight = 22.sp
@@ -382,6 +555,9 @@ private fun SlotStepButton(
 @Composable
 private fun SpellbookCard(
     sheet: CharacterSheet,
+    activeCaster: HitDieEntry,
+    casterDisplayName: String,
+    hasMultipleCasters: Boolean,
     sortedIndicesByLevel: Map<Int, List<Int>>,
     onUpdateSheet: (CharacterSheet) -> Unit,
     onAddSpell: () -> Unit,
@@ -389,71 +565,97 @@ private fun SpellbookCard(
     onDeleteSpell: (Int, SpellItem) -> Unit,
     onInspectSpell: (SpellItem) -> Unit
 ) {
+    val activeClassSpellIndices = remember(sheet.spells, sheet.spellcastingClasses, activeCaster.id) {
+        sheet.spells.indices.filter { idx ->
+            CharacterRules.effectiveSpellCasterClassId(sheet, sheet.spells[idx]) == activeCaster.id
+        }
+    }
+
     val availableLevels = remember(sortedIndicesByLevel) {
         sortedIndicesByLevel.keys.sorted()
     }
 
-    var selectedLevels by remember(sheet.id) { mutableStateOf(availableLevels.toSet()) }
-    var knownLevelsSnapshot by remember(sheet.id) { mutableStateOf(availableLevels.toSet()) }
+    var selectedLevels by remember(sheet.id, activeCaster.id) { mutableStateOf(availableLevels.toSet()) }
+    var knownLevelsSnapshot by remember(sheet.id, activeCaster.id) { mutableStateOf(availableLevels.toSet()) }
 
-    LaunchedEffect(availableLevels) {
+    LaunchedEffect(activeCaster.id, availableLevels) {
         val currentSet = availableLevels.toSet()
         val newlyAdded = currentSet - knownLevelsSnapshot
         selectedLevels = (selectedLevels intersect currentSet) + newlyAdded
         knownLevelsSnapshot = currentSet
     }
 
-    var isEditingPrepared by remember { mutableStateOf(false) }
-    var tempCantripLimit by remember { mutableIntStateOf(sheet.cantripLimit.coerceIn(0, 99)) }
-    var tempPreparedLimit by remember { mutableIntStateOf(sheet.preparedSpellLimit.coerceIn(0, 99)) }
-    var tempSelectedIndices by remember { mutableStateOf(setOf<Int>()) }
+    var isEditingPrepared by remember(sheet.id, activeCaster.id) { mutableStateOf(false) }
+    var tempCantripLimit by remember(sheet.id, activeCaster.id) {
+        mutableIntStateOf(activeCaster.cantripLimit.coerceIn(0, 99))
+    }
+    var tempPreparedLimit by remember(sheet.id, activeCaster.id) {
+        mutableIntStateOf(activeCaster.preparedSpellLimit.coerceIn(0, 99))
+    }
+    var tempSelectedIndices by remember(sheet.id, activeCaster.id) { mutableStateOf(setOf<Int>()) }
 
     val currentCantripsCount = if (isEditingPrepared) {
         tempSelectedIndices.count { idx -> sheet.spells.getOrNull(idx)?.level == 0 }
     } else {
-        sheet.spells.count { it.level == 0 && it.cantripKnown }
+        activeClassSpellIndices.count { idx ->
+            val sp = sheet.spells[idx]
+            sp.level == 0 && sp.cantripKnown
+        }
     }
     val currentPreparedCount = if (isEditingPrepared) {
         tempSelectedIndices.count { idx -> (sheet.spells.getOrNull(idx)?.level ?: 0) > 0 }
     } else {
-        sheet.spells.count { it.level > 0 && it.prepared }
+        activeClassSpellIndices.count { idx ->
+            val sp = sheet.spells[idx]
+            sp.level > 0 && sp.prepared
+        }
     }
 
-    val displayCantripLimit = if (isEditingPrepared) tempCantripLimit else sheet.cantripLimit
-    val displayPreparedLimit = if (isEditingPrepared) tempPreparedLimit else sheet.preparedSpellLimit
+    val displayCantripLimit = if (isEditingPrepared) tempCantripLimit else activeCaster.cantripLimit
+    val displayPreparedLimit = if (isEditingPrepared) tempPreparedLimit else activeCaster.preparedSpellLimit
 
     val visibleLevels = remember(availableLevels, selectedLevels) {
         availableLevels.filter { it in selectedLevels }
     }
 
+    val cardTitle = if (hasMultipleCasters) {
+        "INCANTESIMI · ${casterDisplayName.uppercase(Locale.ITALIAN)}"
+    } else {
+        "INCANTESIMI CONOSCIUTI"
+    }
+
     SectionCard(
-        title = "INCANTESIMI CONOSCIUTI",
+        title = cardTitle,
         icon = "✧",
         accent = AppColors.Teal,
         actionLabel = if (isEditingPrepared) "SALVA" else "MODIFICA",
         actionColor = if (isEditingPrepared) AppColors.Gold else AppColors.Teal,
         onAction = {
             if (!isEditingPrepared) {
-                tempCantripLimit = sheet.cantripLimit.coerceIn(0, 99)
-                tempPreparedLimit = sheet.preparedSpellLimit.coerceIn(0, 99)
-                tempSelectedIndices = sheet.spells.indices.filter { idx ->
+                tempCantripLimit = activeCaster.cantripLimit.coerceIn(0, 99)
+                tempPreparedLimit = activeCaster.preparedSpellLimit.coerceIn(0, 99)
+                tempSelectedIndices = activeClassSpellIndices.filter { idx ->
                     val sp = sheet.spells[idx]
                     if (sp.level == 0) sp.cantripKnown else sp.prepared
                 }.toSet()
                 isEditingPrepared = true
             } else if (currentCantripsCount <= tempCantripLimit && currentPreparedCount <= tempPreparedLimit) {
                 val updatedSpells = sheet.spells.mapIndexed { idx, sp ->
-                    val sel = idx in tempSelectedIndices
-                    if (sp.level == 0) sp.copy(cantripKnown = sel, prepared = false)
-                    else sp.copy(prepared = sel, cantripKnown = false)
+                    if (CharacterRules.effectiveSpellCasterClassId(sheet, sp) != activeCaster.id) {
+                        sp
+                    } else {
+                        val sel = idx in tempSelectedIndices
+                        if (sp.level == 0) sp.copy(cantripKnown = sel, prepared = false)
+                        else sp.copy(prepared = sel, cantripKnown = false)
+                    }
                 }
-                onUpdateSheet(
-                    sheet.copy(
-                        cantripLimit = tempCantripLimit,
-                        preparedSpellLimit = tempPreparedLimit,
-                        spells = updatedSpells
-                    )
+                val sheetWithUpdatedLimits = CharacterRules.updateCasterSpellLimits(
+                    sheet = sheet,
+                    casterClassId = activeCaster.id,
+                    cantripLimit = tempCantripLimit,
+                    preparedSpellLimit = tempPreparedLimit
                 )
+                onUpdateSheet(sheetWithUpdatedLimits.copy(spells = updatedSpells))
                 isEditingPrepared = false
             }
         }
@@ -489,9 +691,13 @@ private fun SpellbookCard(
             }
         }
 
-        if (sheet.spells.isEmpty()) {
+        if (activeClassSpellIndices.isEmpty()) {
             Text(
-                text = "Nessun incantesimo aggiunto.",
+                text = if (hasMultipleCasters) {
+                    "Nessun incantesimo aggiunto per $casterDisplayName."
+                } else {
+                    "Nessun incantesimo aggiunto."
+                },
                 color = AppColors.Muted,
                 fontSize = 13.sp,
                 modifier = Modifier.padding(bottom = 8.dp)
@@ -649,7 +855,11 @@ private fun SpellbookCard(
         if (!isEditingPrepared) {
             Spacer(Modifier.height(4.dp))
             SmallActionButton(
-                label = "+ AGGIUNGI INCANTESIMO",
+                label = if (hasMultipleCasters) {
+                    "+ AGGIUNGI INCANTESIMO (${casterDisplayName.uppercase(Locale.ITALIAN)})"
+                } else {
+                    "+ AGGIUNGI INCANTESIMO"
+                },
                 color = AppColors.Teal,
                 onClick = onAddSpell,
                 modifier = Modifier.fillMaxWidth(),
@@ -805,6 +1015,8 @@ private fun SpellTagBadge(letter: String, accent: Color) {
 @Composable
 private fun SpellFormDialog(
     initialSpell: SpellItem,
+    spellcastingClasses: List<HitDieEntry>,
+    defaultCasterClassId: String,
     isNew: Boolean,
     onDismiss: () -> Unit,
     onSave: (SpellItem) -> Unit
@@ -814,9 +1026,22 @@ private fun SpellFormDialog(
     var schoolIdx by remember {
         mutableIntStateOf(DnDConstants.SPELL_SCHOOLS.indexOf(initialSpell.school).coerceAtLeast(0))
     }
+    var casterIdx by remember {
+        val targetId = initialSpell.casterClassId.ifBlank { defaultCasterClassId }
+        val found = spellcastingClasses.indexOfFirst { it.id == targetId }
+        mutableIntStateOf(if (found >= 0) found else 0)
+    }
     var concentration by remember { mutableStateOf(initialSpell.concentration) }
     var ritual by remember { mutableStateOf(initialSpell.ritual) }
     var description by remember { mutableStateOf(initialSpell.description) }
+
+    val casterOptions = remember(spellcastingClasses) {
+        spellcastingClasses.mapIndexed { idx, entry ->
+            val label = CharacterRules.casterClassDisplayName(entry, idx)
+            val abil = CharacterRules.abilityName(entry.castingAbility.ifBlank { "int" })
+            "$label ($abil)"
+        }
+    }
 
     val wasSelected = if (initialSpell.level == 0) initialSpell.cantripKnown else initialSpell.prepared
 
@@ -824,6 +1049,7 @@ private fun SpellFormDialog(
         title = if (isNew) "Nuovo incantesimo" else "Modifica incantesimo",
         onDismiss = onDismiss,
         onSave = {
+            val chosenCasterId = spellcastingClasses.getOrNull(casterIdx)?.id ?: defaultCasterClassId
             onSave(
                 initialSpell.copy(
                     id = initialSpell.id.ifBlank { UUID.randomUUID().toString() },
@@ -834,12 +1060,21 @@ private fun SpellFormDialog(
                     ritual = ritual,
                     cantripKnown = levelIdx == 0 && wasSelected,
                     prepared = levelIdx > 0 && wasSelected,
-                    description = description.trim()
+                    description = description.trim(),
+                    casterClassId = chosenCasterId
                 )
             )
         }
     ) {
         AppTextField("Nome", name, { name = it })
+        if (spellcastingClasses.size > 1) {
+            DropdownSelector(
+                label = "Classe incantatore",
+                options = casterOptions,
+                selectedIndex = casterIdx.coerceIn(0, casterOptions.lastIndex),
+                onSelect = { casterIdx = it }
+            )
+        }
         DropdownSelector("Livello", DnDConstants.SPELL_LEVEL_LABELS, levelIdx, { levelIdx = it })
         DropdownSelector("Scuola di magia", DnDConstants.SPELL_SCHOOLS, schoolIdx, { schoolIdx = it })
         AppCheckRow("Richiede concentrazione", concentration, { concentration = it })
@@ -851,10 +1086,12 @@ private fun SpellFormDialog(
 @Composable
 private fun SpellDetailsDialog(
     spell: SpellItem,
+    casterClassName: String?,
     onDismiss: () -> Unit
 ) {
     val lvlLabel = DnDConstants.SPELL_LEVEL_LABELS.getOrElse(spell.level) { "Trucchetto" }
     val meta = buildList {
+        if (!casterClassName.isNullOrBlank()) add("Classe" to casterClassName)
         if (spell.concentration) add("Concentrazione" to "Sì")
         if (spell.level == 0 && spell.cantripKnown) add("Stato" to "Conosciuto")
         if (spell.level > 0 && spell.prepared) add("Stato" to "Preparato")
