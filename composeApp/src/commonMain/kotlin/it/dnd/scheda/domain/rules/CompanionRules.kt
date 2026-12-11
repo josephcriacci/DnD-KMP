@@ -1,0 +1,62 @@
+package it.dnd.scheda.domain.rules
+
+import it.dnd.scheda.domain.model.CompanionSheet
+import it.dnd.scheda.domain.model.DistanceUnit
+import it.dnd.scheda.domain.model.EquipmentItem
+import it.dnd.scheda.domain.model.FeatureItem
+
+object CompanionRules {
+    fun armorClassBase(companion: CompanionSheet): Int {
+        var armorBase = companion.baseAc
+        val dexMod = CharacterRules.modifier(companion.stats["des"] ?: 10)
+        var dexCap = -1
+        var shieldBonus = 0
+        var armorExtraBonus = 0
+        var hasArmor = false
+
+        for (item in companion.equipment) {
+            if (!CharacterRules.isDefensiveType(item.type) || !item.equipped) continue
+            if (item.type == "Armatura") {
+                val base = if (item.armorBase > 0) item.armorBase else CharacterRules.defaultArmorBase(item.category)
+                if (!hasArmor || base > armorBase) {
+                    armorBase = base
+                    dexCap = item.maxDexBonus
+                    hasArmor = true
+                }
+                armorExtraBonus += item.armorClass
+            } else if (item.type == "Scudo") {
+                shieldBonus += item.armorClass
+            }
+        }
+        val effectiveDex = if (dexCap < 0) dexMod else minOf(dexMod, dexCap)
+        return armorBase + effectiveDex + shieldBonus + armorExtraBonus
+    }
+
+    fun armorClassTotal(companion: CompanionSheet): Int {
+        return armorClassBase(companion) + companion.tempAcBonus
+    }
+
+    fun featureMaxUses(companion: CompanionSheet, feature: FeatureItem): Int {
+        return CharacterRules.featureMaxUses(companion.toCharacterSheet(), feature)
+    }
+
+    fun totalEquipmentWeight(companion: CompanionSheet): Long {
+        return CharacterRules.totalEquipmentWeight(companion.toCharacterSheet())
+    }
+
+    fun isWeaponProficient(companion: CompanionSheet, item: EquipmentItem): Boolean {
+        return CharacterRules.isWeaponProficient(companion.toCharacterSheet(), item)
+    }
+
+    fun isArmorProficient(companion: CompanionSheet, item: EquipmentItem): Boolean {
+        return CharacterRules.isArmorProficient(companion.toCharacterSheet(), item)
+    }
+
+    fun equipmentSummary(
+        companion: CompanionSheet,
+        item: EquipmentItem,
+        distanceUnit: DistanceUnit = DistanceUnit.FEET
+    ): String {
+        return CharacterRules.equipmentSummary(companion.toCharacterSheet(), item, distanceUnit)
+    }
+}

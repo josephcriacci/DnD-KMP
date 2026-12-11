@@ -1,0 +1,435 @@
+package it.dnd.scheda.ui.components
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CheckboxDefaults
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import it.dnd.scheda.domain.model.CharacterSheet
+import it.dnd.scheda.domain.rules.CharacterRules
+import it.dnd.scheda.domain.rules.DnDConstants
+import it.dnd.scheda.ui.theme.AppColors
+import java.util.Locale
+
+@Composable
+fun AbilitiesSection(
+    sheet: CharacterSheet,
+    isEditing: Boolean,
+    tempStats: Map<String, Int>,
+    onToggleEdit: () -> Unit,
+    onUpdateStat: (String, Int) -> Unit
+) {
+    val focusManager = LocalFocusManager.current
+
+    SectionCard(
+        title = "CARATTERISTICHE",
+        icon = "✦",
+        accent = AppColors.Gold,
+        actionLabel = if (isEditing) "SALVA" else "MODIFICA",
+        actionColor = if (isEditing) AppColors.Teal else AppColors.Gold,
+        onAction = {
+            if (isEditing) focusManager.clearFocus()
+            onToggleEdit()
+        }
+    ) {
+        for (row in 0 until 2) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = if (row == 0) 8.dp else 0.dp)
+            ) {
+                for (col in 0 until 3) {
+                    val idx = row * 3 + col
+                    val key = DnDConstants.ABILITY_KEYS[idx]
+                    val score = if (isEditing) {
+                        tempStats[key] ?: (sheet.stats[key] ?: 10)
+                    } else {
+                        sheet.stats[key] ?: 10
+                    }
+                    val mod = CharacterRules.modifier(score)
+
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center,
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 104.dp)
+                            .background(AppColors.CardLight, RoundedCornerShape(14.dp))
+                            .padding(horizontal = 4.dp, vertical = 10.dp)
+                    ) {
+                        if (isEditing) {
+                            var textValue by remember(key, isEditing) {
+                                mutableStateOf(score.toString())
+                            }
+
+                            LaunchedEffect(score) {
+                                if (textValue != score.toString() && textValue.isNotEmpty()) {
+                                    textValue = score.toString()
+                                }
+                            }
+
+                            BasicTextField(
+                                value = textValue,
+                                onValueChange = { raw ->
+                                    val digits = raw.filter { it.isDigit() }.take(2)
+                                    textValue = digits
+                                    digits.toIntOrNull()?.let { parsed ->
+                                        onUpdateStat(key, parsed.coerceIn(1, 50))
+                                    }
+                                },
+                                singleLine = true,
+                                textStyle = TextStyle(
+                                    color = AppColors.Text,
+                                    fontSize = 22.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    textAlign = TextAlign.Center
+                                ),
+                                cursorBrush = SolidColor(AppColors.Teal),
+                                keyboardOptions = KeyboardOptions(
+                                    keyboardType = KeyboardType.Number,
+                                    imeAction = ImeAction.Done
+                                ),
+                                keyboardActions = KeyboardActions(
+                                    onDone = { focusManager.clearFocus() }
+                                ),
+                                decorationBox = { innerTextField ->
+                                    Box(
+                                        contentAlignment = Alignment.Center,
+                                        modifier = Modifier
+                                            .widthIn(min = 52.dp)
+                                            .background(AppColors.Card, RoundedCornerShape(8.dp))
+                                            .border(
+                                                width = 1.dp,
+                                                color = AppColors.Gold.copy(alpha = 0.5f),
+                                                shape = RoundedCornerShape(8.dp)
+                                            )
+                                            .padding(horizontal = 6.dp, vertical = 2.dp)
+                                    ) {
+                                        innerTextField()
+                                    }
+                                },
+                                modifier = Modifier.onFocusChanged { focusState ->
+                                    if (!focusState.isFocused && textValue.isEmpty()) {
+                                        textValue = score.toString()
+                                    }
+                                }
+                            )
+                        } else {
+                            Text(
+                                text = score.toString(),
+                                color = AppColors.Text,
+                                fontSize = 24.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+
+                        Text(
+                            text = DnDConstants.ABILITY_NAMES[idx].uppercase(Locale.ITALIAN),
+                            color = AppColors.Muted,
+                            fontSize = 9.sp,
+                            maxLines = 1,
+                            modifier = Modifier.padding(vertical = 4.dp)
+                        )
+
+                        if (isEditing) {
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                StepIconButton(
+                                    label = "−",
+                                    color = AppColors.Muted,
+                                    size = 28.dp,
+                                    onClick = {
+                                        focusManager.clearFocus()
+                                        if (score > 1) onUpdateStat(key, score - 1)
+                                    }
+                                )
+                                StepIconButton(
+                                    label = "+",
+                                    color = AppColors.Teal,
+                                    size = 28.dp,
+                                    onClick = {
+                                        focusManager.clearFocus()
+                                        if (score < 50) onUpdateStat(key, score + 1)
+                                    }
+                                )
+                            }
+                        } else {
+                            Text(
+                                text = CharacterRules.formatModifier(mod),
+                                color = AppColors.Teal,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun SavingThrowsSection(
+    sheet: CharacterSheet,
+    isEditing: Boolean,
+    tempSavingThrows: Map<String, Boolean>,
+    onToggleEdit: () -> Unit,
+    onUpdateTemp: (String, Boolean) -> Unit
+) {
+    SectionCard(
+        title = "TIRI SALVEZZA",
+        icon = "⬡",
+        accent = AppColors.Gold,
+        actionLabel = if (isEditing) "SALVA" else "MODIFICA",
+        actionColor = if (isEditing) AppColors.Teal else AppColors.Gold,
+        onAction = onToggleEdit
+    ) {
+        DnDConstants.ABILITY_KEYS.forEachIndexed { idx, key ->
+            val proficient = if (isEditing) {
+                tempSavingThrows[key] == true
+            } else {
+                sheet.saves[key] == true
+            }
+            val baseMod = CharacterRules.modifier(sheet.stats[key] ?: 10)
+            val bonus = baseMod + if (proficient) sheet.proficiency else 0
+
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(42.dp)
+                    .clickable(enabled = isEditing) {
+                        onUpdateTemp(key, !proficient)
+                    }
+            ) {
+                if (isEditing) {
+                    Checkbox(
+                        checked = proficient,
+                        onCheckedChange = { checked -> onUpdateTemp(key, checked) },
+                        colors = CheckboxDefaults.colors(
+                            checkedColor = AppColors.Teal,
+                            uncheckedColor = AppColors.Muted,
+                            checkmarkColor = AppColors.Bg
+                        )
+                    )
+                }
+                Text(
+                    text = DnDConstants.ABILITY_NAMES[idx],
+                    color = if (proficient) AppColors.Gold else AppColors.Text,
+                    fontSize = 15.sp,
+                    modifier = Modifier.weight(1f)
+                )
+                if (!isEditing) {
+                    Text(
+                        text = if (proficient) "★" else "☆",
+                        color = if (proficient) AppColors.Gold else AppColors.Muted,
+                        fontSize = 17.sp,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.width(32.dp)
+                    )
+                }
+                Text(
+                    text = CharacterRules.formatModifier(bonus),
+                    color = AppColors.Teal,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold,
+                    textAlign = TextAlign.End,
+                    modifier = Modifier.width(48.dp)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun SkillsSection(
+    sheet: CharacterSheet,
+    twoColumns: Boolean,
+    isEditing: Boolean,
+    tempSkills: Map<Int, Int>,
+    onToggleEdit: () -> Unit,
+    onCycleSkill: (Int, Int) -> Unit
+) {
+    SectionCard(
+        title = "ABILITÀ",
+        icon = "☷",
+        accent = AppColors.Teal,
+        actionLabel = if (isEditing) "SALVA" else "MODIFICA",
+        actionColor = if (isEditing) AppColors.Gold else AppColors.Teal,
+        onAction = onToggleEdit
+    ) {
+        if (isEditing) {
+            Text(
+                text = "Tocca l'indicatore per ciclare: ☆ Nessuna · ½ Mezza · ★ Competenza · ★★ Maestria",
+                color = AppColors.Muted,
+                fontSize = 12.sp,
+                lineHeight = 16.sp,
+                modifier = Modifier.padding(bottom = 8.dp)
+            )
+        }
+
+        if (twoColumns) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(24.dp),
+                verticalAlignment = Alignment.Top,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    listOf(0, 1, 3).forEach { abilityIdx ->
+                        SkillAbilityGroup(
+                            sheet = sheet,
+                            abilityIdx = abilityIdx,
+                            isEditing = isEditing,
+                            tempSkills = tempSkills,
+                            onCycleSkill = onCycleSkill
+                        )
+                    }
+                }
+                Column(modifier = Modifier.weight(1f)) {
+                    listOf(4, 5).forEach { abilityIdx ->
+                        SkillAbilityGroup(
+                            sheet = sheet,
+                            abilityIdx = abilityIdx,
+                            isEditing = isEditing,
+                            tempSkills = tempSkills,
+                            onCycleSkill = onCycleSkill
+                        )
+                    }
+                }
+            }
+        } else {
+            listOf(0, 1, 3, 4, 5).forEach { abilityIdx ->
+                SkillAbilityGroup(
+                    sheet = sheet,
+                    abilityIdx = abilityIdx,
+                    isEditing = isEditing,
+                    tempSkills = tempSkills,
+                    onCycleSkill = onCycleSkill
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SkillAbilityGroup(
+    sheet: CharacterSheet,
+    abilityIdx: Int,
+    isEditing: Boolean,
+    tempSkills: Map<Int, Int>,
+    onCycleSkill: (Int, Int) -> Unit
+) {
+    val abilityKey = DnDConstants.ABILITY_KEYS[abilityIdx]
+    val groupIndices = remember(abilityKey) { CharacterRules.skillsForAbilitySorted(abilityKey) }
+
+    Text(
+        text = DnDConstants.ABILITY_NAMES[abilityIdx].uppercase(Locale.ITALIAN),
+        color = AppColors.Gold,
+        fontSize = 12.sp,
+        fontWeight = FontWeight.Bold,
+        modifier = Modifier.padding(top = 8.dp, bottom = 4.dp)
+    )
+
+    groupIndices.forEach { skillIdx ->
+        val level = if (isEditing) {
+            tempSkills[skillIdx] ?: 0
+        } else {
+            CharacterRules.skillProficiencyLevel(sheet, skillIdx)
+        }
+        val baseMod = CharacterRules.modifier(sheet.stats[abilityKey] ?: 10)
+        val profBonus = CharacterRules.skillProficiencyBonus(level, sheet.proficiency)
+        val totalBonus = baseMod + profBonus
+        val symbol = when (level) {
+            1 -> "½"
+            2 -> "★"
+            3 -> "★★"
+            else -> "☆"
+        }
+        val symbolColor = when (level) {
+            1 -> AppColors.Teal
+            2, 3 -> AppColors.Gold
+            else -> AppColors.Muted
+        }
+
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(40.dp)
+                .clickable(enabled = isEditing) {
+                    onCycleSkill(skillIdx, (level + 1) % 4)
+                }
+        ) {
+            if (isEditing) {
+                Surface(
+                    onClick = { onCycleSkill(skillIdx, (level + 1) % 4) },
+                    shape = RoundedCornerShape(8.dp),
+                    color = AppColors.CardLight,
+                    border = BorderStroke(1.dp, if (level > 0) symbolColor else AppColors.Muted),
+                    modifier = Modifier.width(44.dp).height(32.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Text(
+                            text = symbol,
+                            color = symbolColor,
+                            fontSize = if (level == 3) 13.sp else 16.sp,
+                            fontWeight = if (level > 0) FontWeight.Bold else FontWeight.Normal
+                        )
+                    }
+                }
+                Spacer(Modifier.width(10.dp))
+            }
+
+            Text(
+                text = DnDConstants.SKILL_NAMES[skillIdx],
+                color = if (level > 0) AppColors.Teal else AppColors.Text,
+                fontSize = 15.sp,
+                modifier = Modifier.weight(1f)
+            )
+
+            if (!isEditing) {
+                Text(
+                    text = symbol,
+                    color = symbolColor,
+                    fontSize = if (level == 3) 13.sp else 16.sp,
+                    fontWeight = if (level > 0) FontWeight.Bold else FontWeight.Normal,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.width(36.dp)
+                )
+            }
+
+            Text(
+                text = CharacterRules.formatModifier(totalBonus),
+                color = AppColors.Teal,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Bold,
+                textAlign = TextAlign.End,
+                modifier = Modifier.width(44.dp)
+            )
+        }
+    }
+}

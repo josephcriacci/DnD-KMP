@@ -1,0 +1,161 @@
+package it.dnd.scheda.domain.model
+
+import it.dnd.scheda.domain.rules.DnDConstants
+import kotlinx.serialization.Serializable
+import java.util.UUID
+
+@Serializable
+data class HitDieEntry(
+    val id: String = UUID.randomUUID().toString(),
+    val className: String = "",
+    val dieSize: Int = 8,
+    val count: Int = 1,
+    val isSpellcaster: Boolean = false,
+    val castingAbility: String = "int",
+    val preparedSpellLimit: Int = 0,
+    val cantripLimit: Int = 0
+)
+
+@Serializable
+data class CompanionSheet(
+    val id: String = UUID.randomUUID().toString(),
+    val name: String = "Companion",
+    val roleOrType: String = "",
+    val level: Int = 1,
+    val proficiency: Int = 2,
+    val speed: Int = 6,
+    val swimSpeed: Int = 0,
+    val flySpeed: Int = 0,
+    val initiativeBonus: Int = 0,
+    val baseAc: Int = 10,
+    val hpMax: Int = 10,
+    val hpCurrent: Int = 10,
+    val tempHp: Int = 0,
+    val tempAcBonus: Int = 0,
+    val tempAcNote: String = "",
+    val conditions: List<String> = emptyList(),
+    val notes: String = "",
+    val stats: Map<String, Int> = DnDConstants.ABILITY_KEYS.associateWith { 10 },
+    val saves: Map<String, Boolean> = DnDConstants.ABILITY_KEYS.associateWith { false },
+    val skills: Map<String, Int> = (0 until DnDConstants.SKILL_NAMES.size).associate { it.toString() to 0 },
+    val weaponProficiencies: Map<String, Boolean> = DnDConstants.WEAPON_CATEGORIES.associateWith { false },
+    val armorProficiencies: Map<String, Boolean> = DnDConstants.ARMOR_PROFICIENCY_CATEGORIES.associateWith { false },
+    val equipment: List<EquipmentItem> = emptyList(),
+    val features: List<FeatureItem> = emptyList()
+) {
+    fun toCharacterSheet(): CharacterSheet = CharacterSheet(
+        id = id,
+        name = name,
+        className = roleOrType,
+        level = level.coerceAtLeast(1),
+        proficiency = proficiency,
+        speed = speed,
+        swimSpeed = swimSpeed,
+        flySpeed = flySpeed,
+        initiativeBonus = initiativeBonus,
+        hpMax = hpMax,
+        hpCurrent = hpCurrent,
+        stats = stats,
+        saves = saves,
+        skills = skills,
+        weaponProficiencies = weaponProficiencies,
+        armorProficiencies = armorProficiencies,
+        equipment = equipment,
+        features = features,
+        conditions = conditions,
+        tempHp = tempHp,
+        tempAcBonus = tempAcBonus,
+        tempAcNote = tempAcNote
+    )
+}
+
+@Serializable
+data class CharacterSheet(
+    val id: String = UUID.randomUUID().toString(),
+    val schemaVersion: Int = 12,
+    val name: String = "Nuovo personaggio",
+    val className: String = "",
+    val level: Int = 1,
+    val hitDice: List<HitDieEntry> = emptyList(),
+    val hitDiceUsedBySize: Map<Int, Int> = emptyMap(),
+    val shortRestsUsed: Int = 0,
+    val proficiency: Int = 2,
+    // Velocità memorizzate internamente in celle (1 cella = 5 ft = 1,5 m; 6 celle = 30 ft = 9 m)
+    val speed: Int = 6,
+    val swimSpeed: Int = 0,
+    val flySpeed: Int = 0,
+    val initiativeBonus: Int = 0,
+    val portraitUri: String = "",
+    val portraitBase64: String = "",
+    val isSpellcaster: Boolean = false,
+    val castingAbility: String = "int",
+    val preparedSpellLimit: Int = 0,
+    val cantripLimit: Int = 0,
+    val hpMax: Int = 10,
+    val hpCurrent: Int = 10,
+    val hitDie: Int = 8,
+    val hitDiceUsed: Int = 0,
+    val bronze: Int = 0,
+    val silver: Int = 0,
+    val electrum: Int = 0,
+    val gold: Int = 0,
+    val platinum: Int = 0,
+    val stats: Map<String, Int> = DnDConstants.ABILITY_KEYS.associateWith { 10 },
+    val saves: Map<String, Boolean> = DnDConstants.ABILITY_KEYS.associateWith { false },
+    val skills: Map<String, Int> = (0 until DnDConstants.SKILL_NAMES.size).associate { it.toString() to 0 },
+    val weaponProficiencies: Map<String, Boolean> = DnDConstants.WEAPON_CATEGORIES.associateWith { false },
+    val armorProficiencies: Map<String, Boolean> = DnDConstants.ARMOR_PROFICIENCY_CATEGORIES.associateWith { false },
+    val slots: Map<String, SpellSlot> = (1..9).associate { it.toString() to SpellSlot() },
+    val spells: List<SpellItem> = emptyList(),
+    val equipment: List<EquipmentItem> = emptyList(),
+    val features: List<FeatureItem> = emptyList(),
+    val companions: List<CompanionSheet> = emptyList(),
+    val inspiration: Boolean = false,
+    val conditions: List<String> = emptyList(),
+    val tempHp: Int = 0,
+    val tempAcBonus: Int = 0,
+    val tempAcNote: String = "",
+    val notes: List<NoteItem> = emptyList()
+) {
+    val effectiveHitDice: List<HitDieEntry>
+        get() {
+            if (hitDice.isEmpty()) {
+                return listOf(
+                    HitDieEntry(
+                        id = "legacy",
+                        className = className,
+                        dieSize = hitDie,
+                        count = level.coerceAtLeast(1),
+                        isSpellcaster = isSpellcaster,
+                        castingAbility = castingAbility,
+                        preparedSpellLimit = preparedSpellLimit,
+                        cantripLimit = cantripLimit
+                    )
+                )
+            }
+            if (isSpellcaster && hitDice.none { it.isSpellcaster }) {
+                return hitDice.mapIndexed { idx, entry ->
+                    if (idx == 0) {
+                        entry.copy(
+                            isSpellcaster = true,
+                            castingAbility = castingAbility,
+                            preparedSpellLimit = preparedSpellLimit,
+                            cantripLimit = cantripLimit
+                        )
+                    } else {
+                        entry
+                    }
+                }
+            }
+            return hitDice
+        }
+
+    val spellcastingClasses: List<HitDieEntry>
+        get() = effectiveHitDice.filter { it.isSpellcaster }
+
+    val hasAnySpellcasting: Boolean
+        get() = spellcastingClasses.isNotEmpty()
+
+    val totalLevel: Int
+        get() = effectiveHitDice.sumOf { it.count.coerceAtLeast(1) }.coerceAtLeast(1)
+}

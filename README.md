@@ -70,35 +70,41 @@ DnD-KMP/
 │       ├── commonMain/
 │       │   ├── composeResources/    # Risorse condivise Compose (app_icon.png)
 │       │   └── kotlin/it/dnd/scheda/
-│       │       ├── App.kt                   # Entry point Compose, tema e navigazione principale
-│       │       ├── AppThemeAndIcons.kt      # Palette colori e icone/tile disegnate su Canvas
-│       │       ├── CharacterListScreen.kt   # Schermata elenco personaggi (import/export JSON & PDF)
-│       │       ├── CharacterSheet.kt        # Container scheda con NavigationRail / NavigationBar
-│       │       ├── CharacterInfo.kt         # Modifica profilo personaggio, multiclasse e competenze
-│       │       ├── CharacterTab.kt          # Tab Personaggio (combattimento, stats, abilità, riposi)
-│       │       ├── EquipmentTab.kt          # Tab Equipaggiamento e Monete
-│       │       ├── EquipmentFormDialog.kt   # Dialog di creazione/modifica oggetti
-│       │       ├── FeaturesTab.kt           # Tab Capacità
-│       │       ├── SpellsTab.kt             # Tab Incantesimi e Slot
-│       │       ├── CompanionTab.kt          # Tab Companion
-│       │       ├── NotesTab.kt              # Tab Note di campagna
-│       │       ├── OptionsScreen.kt         # Preferenze globali (unità di misura)
-│       │       ├── DnDInfo.kt               # Modelli dati, regole 5e e serializzazione JSON
-│       │       ├── PlatformStorage.kt       # Interfaccia PlatformBridge (expect/actual)
-│       │       └── UiComponents.kt          # Componenti UI riutilizzabili e layout adattivi
+│       │       ├── App.kt                          # Entry point Compose, tema e navigazione principale
+│       │       ├── domain/
+│       │       │   ├── model/                      # Modelli dati (CharacterModels, SpellModels, EquipmentModels, FeatureAndNoteModels, AppSettings)
+│       │       │   └── rules/                      # Costanti e regole 5e (DnDConstants, CharacterRules, CompanionRules)
+│       │       ├── data/
+│       │       │   ├── serialization/              # Serializzazione JSON e migrazione legacy (SheetSerializer, SettingsSerializer)
+│       │       │   └── pdf/                        # Mapping condiviso dei campi AcroForm (PdfSheetFieldMapper)
+│       │       ├── platform/
+│       │       │   └── PlatformBridge.kt           # Interfaccia expect/actual per storage, file picker e PDF
+│       │       └── ui/
+│       │           ├── theme/                      # Palette e disegni Canvas (AppColors, CustomCanvas)
+│       │           ├── components/                 # Componenti riusabili (AppButtonsAndCards, AppInputs, AppDialogs, CombatDialogs, StatsSections)
+│       │           ├── screens/                    # Schermate principali (CharacterListScreen, CharacterSheetScreen, OptionsScreen)
+│       │           └── tabs/
+│       │               ├── character/              # Tab Personaggio, combattimento, riposi e modifica profilo
+│       │               ├── equipment/              # Tab Equipaggiamento, form oggetti e gestione monete
+│       │               ├── features/               # Tab Capacità e form capacità
+│       │               ├── spells/                 # Tab Incantesimi, selettore classi, slot, grimorio e dialoghi
+│       │               ├── companion/              # Tab Companion, combattimento, capacità ed equipaggiamento
+│       │               └── notes/                  # Tab Note di campagna
 │       ├── androidMain/
 │       │   ├── assets/5E_CharacterSheet_Fillable.pdf
 │       │   ├── AndroidManifest.xml
 │       │   └── kotlin/it/dnd/scheda/
 │       │       ├── MainActivity.kt
-│       │       ├── PlatformStorage.android.kt
-│       │       └── PdfSheetExporter.android.kt
+│       │       └── platform/
+│       │           ├── PlatformStorage.android.kt
+│       │           └── PdfSheetExporter.android.kt
 │       └── desktopMain/
 │           ├── resources/5E_CharacterSheet_Fillable.pdf
 │           └── kotlin/it/dnd/scheda/
 │               ├── Main.kt
-│               ├── PlatformStorage.desktop.kt
-│               └── PdfSheetExporter.desktop.kt
+│               └── platform/
+│                   ├── PlatformStorage.desktop.kt
+│                   └── PdfSheetExporter.desktop.kt
 ├── build.gradle.kts
 ├── settings.gradle.kts
 └── gradle.properties
@@ -106,7 +112,7 @@ DnD-KMP/
 
 ### Architettura e persistenza
 
-Tutta la logica di dominio (`DnDInfo.kt`) e l'interfaccia utente risiedono in `commonMain`. Le funzionalità specifiche di piattaforma (persistenza, selezione file/immagini, import/export JSON ed esportazione PDF) sono astratte tramite l'interfaccia `PlatformBridge` (`expect fun rememberPlatformBridge()`):
+Il progetto è strutturato a livelli in `commonMain` (`domain`, `data`, `platform`, `ui`): tutta la logica di dominio, le regole 5e, la serializzazione JSON e il mapping dei campi PDF risiedono in moduli puri e condivisi. Le funzionalità specifiche di piattaforma (persistenza, selezione file/immagini, import/export JSON ed esportazione PDF) sono astratte tramite `it.dnd.scheda.platform.PlatformBridge` (`expect fun rememberPlatformBridge()`):
 
 - **Desktop**: i dati vengono salvati nella directory `~/.dnd_scheda/` (`characters.json`, `settings.json` e sottocartella `portraits/`).
 - **Android**: i dati vengono salvati tramite `SharedPreferences` (`character_roster` e `app_settings`) e i ritratti importati nella memoria interna dell'app; i file JSON/PDF utilizzano lo Storage Access Framework (`ActivityResultContracts`).
