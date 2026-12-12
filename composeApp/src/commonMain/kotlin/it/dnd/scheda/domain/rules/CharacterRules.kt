@@ -91,7 +91,10 @@ object CharacterRules {
 
     fun isArmorProficient(sheet: CharacterSheet, item: EquipmentItem): Boolean {
         val cat = if (item.type == "Scudo" || item.category == "Scudo") "Scudi" else item.category
-        return (sheet.armorProficiencies[cat] == true) || item.manualProficient
+        val matchesSpecific = sheet.otherArmorProficiencies.any {
+            it.trim().equals(item.name.trim(), ignoreCase = true)
+        }
+        return (sheet.armorProficiencies[cat] == true) || item.manualProficient || matchesSpecific
     }
 
     fun armorClassBase(sheet: CharacterSheet): Int {
@@ -343,6 +346,11 @@ object CharacterRules {
             strength = Collator.PRIMARY
         }
         return names.indices.sortedWith { a, b -> collator.compare(names[a], names[b]) }
+    }
+
+    fun sortItalianStrings(items: List<String>): List<String> {
+        if (items.size <= 1) return items
+        return sortByItalianName(items).map { items[it] }
     }
 
     fun casterClassDisplayName(entry: HitDieEntry, fallbackIndex: Int): String {

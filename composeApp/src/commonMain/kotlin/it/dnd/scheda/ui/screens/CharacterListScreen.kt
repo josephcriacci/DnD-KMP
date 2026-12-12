@@ -15,6 +15,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import it.dnd.scheda.data.serialization.SheetSerializer
 import it.dnd.scheda.domain.model.CharacterSheet
+import it.dnd.scheda.domain.rules.CharacterRules
 import it.dnd.scheda.platform.PlatformBridge
 import it.dnd.scheda.ui.components.AdaptiveMasonryColumns
 import it.dnd.scheda.ui.components.CharacterPortrait
@@ -149,7 +150,13 @@ fun CharacterListScreen(
                             )
                         }
                     } else {
-                        val characterBlocks = characters.map { character ->
+                        val sortedCharacters = remember(characters) {
+                            val order = CharacterRules.sortByItalianName(
+                                characters.map { it.name.trim().ifBlank { "Personaggio" } }
+                            )
+                            order.map { characters[it] }
+                        }
+                        val characterBlocks = sortedCharacters.map { character ->
                             val block: @Composable () -> Unit = {
                                 Column(
                                     modifier = Modifier

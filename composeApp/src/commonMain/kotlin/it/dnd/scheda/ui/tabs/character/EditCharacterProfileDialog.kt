@@ -17,6 +17,7 @@ import it.dnd.scheda.domain.model.DistanceUnit
 import it.dnd.scheda.domain.model.HitDieEntry
 import it.dnd.scheda.domain.rules.DnDConstants
 import it.dnd.scheda.platform.PlatformBridge
+import it.dnd.scheda.ui.components.AppCheckRow
 import it.dnd.scheda.ui.components.AppIntField
 import it.dnd.scheda.ui.components.AppTextField
 import it.dnd.scheda.ui.components.CharacterPortrait
@@ -51,7 +52,8 @@ private data class CharacterProfileDraft(
     val speedText: String,
     val swimSpeedText: String,
     val flySpeedText: String,
-    val portraitUri: String
+    val portraitUri: String,
+    val hasCompanions: Boolean
 ) {
     val totalLevel: Int
         get() = hitDice.sumOf { maxOf(1, it.count) }.coerceAtLeast(1)
@@ -91,7 +93,8 @@ private fun CharacterSheet.toProfileDraft(distanceUnit: DistanceUnit): Character
         speedText = distanceUnit.format(speed, includeUnit = false),
         swimSpeedText = distanceUnit.format(swimSpeed, includeUnit = false),
         flySpeedText = distanceUnit.format(flySpeed, includeUnit = false),
-        portraitUri = portraitUri
+        portraitUri = portraitUri,
+        hasCompanions = effectiveHasCompanions
     )
 }
 
@@ -179,7 +182,8 @@ private fun CharacterSheet.applyProfileDraft(
         castingAbility = firstCaster?.castingAbility ?: castingAbility,
         preparedSpellLimit = firstCaster?.preparedSpellLimit ?: preparedSpellLimit,
         cantripLimit = firstCaster?.cantripLimit ?: cantripLimit,
-        spells = updatedSpells
+        spells = updatedSpells,
+        hasCompanions = draft.hasCompanions
     )
 }
 
@@ -225,6 +229,13 @@ fun EditCharacterProfileDialog(
         AppTextField("Velocità a terra (${distanceUnit.shortLabel})", draft.speedText, { draft = draft.copy(speedText = it) })
         AppTextField("Velocità in acqua (${distanceUnit.shortLabel})", draft.swimSpeedText, { draft = draft.copy(swimSpeedText = it) })
         AppTextField("Velocità di volo (${distanceUnit.shortLabel})", draft.flySpeedText, { draft = draft.copy(flySpeedText = it) })
+
+        HorizontalDivider(color = AppColors.CardLight, modifier = Modifier.padding(vertical = 8.dp))
+        AppCheckRow(
+            label = "Ha famiglio, compagno o cavalcatura",
+            checked = draft.hasCompanions,
+            onCheckedChange = { draft = draft.copy(hasCompanions = it) }
+        )
     }
 }
 

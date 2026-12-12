@@ -20,6 +20,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import it.dnd.scheda.domain.model.CharacterSheet
+import it.dnd.scheda.domain.rules.CharacterRules
 import it.dnd.scheda.domain.rules.DnDConstants
 import it.dnd.scheda.ui.components.AppCheckRow
 import it.dnd.scheda.ui.components.SectionCard
@@ -37,25 +38,30 @@ internal fun ProficienciesAndLanguagesSection(
     var tempWeaponProfs by remember(sheet.id) { mutableStateOf(sheet.weaponProficiencies) }
     var tempArmorProfs by remember(sheet.id) { mutableStateOf(sheet.armorProficiencies) }
     var tempOtherWeapons by remember(sheet.id) { mutableStateOf(sheet.otherWeaponProficiencies) }
+    var tempOtherArmors by remember(sheet.id) { mutableStateOf(sheet.otherArmorProficiencies) }
     var tempTools by remember(sheet.id) { mutableStateOf(sheet.toolProficiencies) }
     var tempLanguages by remember(sheet.id) { mutableStateOf(sheet.languages) }
 
     var newWeaponInput by remember(sheet.id) { mutableStateOf("") }
+    var newArmorInput by remember(sheet.id) { mutableStateOf("") }
     var newToolInput by remember(sheet.id) { mutableStateOf("") }
     var newLanguageInput by remember(sheet.id) { mutableStateOf("") }
+
+    fun normalizeSorted(items: List<String>): List<String> =
+        CharacterRules.sortItalianStrings(items.map { it.trim() }.filter { it.isNotBlank() })
 
     fun appendItems(existing: List<String>, rawInput: String): List<String> {
         val additions = rawInput.split(",")
             .map { it.trim() }
             .filter { it.isNotBlank() }
-        if (additions.isEmpty()) return existing
-        val result = existing.toMutableList()
+        if (additions.isEmpty()) return normalizeSorted(existing)
+        val result = existing.map { it.trim() }.filter { it.isNotBlank() }.toMutableList()
         additions.forEach { item ->
             if (result.none { it.equals(item, ignoreCase = true) }) {
                 result.add(item)
             }
         }
-        return result
+        return CharacterRules.sortItalianStrings(result)
     }
 
     SectionCard(
@@ -68,15 +74,18 @@ internal fun ProficienciesAndLanguagesSection(
             if (!isEditing) {
                 tempWeaponProfs = sheet.weaponProficiencies
                 tempArmorProfs = sheet.armorProficiencies
-                tempOtherWeapons = sheet.otherWeaponProficiencies
-                tempTools = sheet.toolProficiencies
-                tempLanguages = sheet.languages
+                tempOtherWeapons = normalizeSorted(sheet.otherWeaponProficiencies)
+                tempOtherArmors = normalizeSorted(sheet.otherArmorProficiencies)
+                tempTools = normalizeSorted(sheet.toolProficiencies)
+                tempLanguages = normalizeSorted(sheet.languages)
                 newWeaponInput = ""
+                newArmorInput = ""
                 newToolInput = ""
                 newLanguageInput = ""
                 isEditing = true
             } else {
                 val finalOtherWeapons = appendItems(tempOtherWeapons, newWeaponInput)
+                val finalOtherArmors = appendItems(tempOtherArmors, newArmorInput)
                 val finalTools = appendItems(tempTools, newToolInput)
                 val finalLanguages = appendItems(tempLanguages, newLanguageInput)
                 onUpdateSheet(
@@ -84,11 +93,13 @@ internal fun ProficienciesAndLanguagesSection(
                         weaponProficiencies = tempWeaponProfs,
                         armorProficiencies = tempArmorProfs,
                         otherWeaponProficiencies = finalOtherWeapons,
+                        otherArmorProficiencies = finalOtherArmors,
                         toolProficiencies = finalTools,
                         languages = finalLanguages
                     )
                 )
                 newWeaponInput = ""
+                newArmorInput = ""
                 newToolInput = ""
                 newLanguageInput = ""
                 isEditing = false
@@ -96,9 +107,9 @@ internal fun ProficienciesAndLanguagesSection(
         }
     ) {
         if (!isEditing) {
-            val languagesList = sheet.languages.map { it.trim() }.filter { it.isNotBlank() }
+            val languagesList = normalizeSorted(sheet.languages)
             val weaponsList = DnDConstants.WEAPON_CATEGORIES.filter { sheet.weaponProficiencies[it] == true } +
-                sheet.otherWeaponProficiencies.map { it.trim() }.filter { it.isNotBlank() }
+                normalizeSorted(sheet.otherWeaponProficiencies)
             val armorsList = DnDConstants.ARMOR_PROFICIENCY_CATEGORIES.filter {
                 it != "Scudi" && sheet.armorProficiencies[it] == true
             }
@@ -106,8 +117,9 @@ internal fun ProficienciesAndLanguagesSection(
             val armorAndShieldsList = buildList {
                 addAll(armorsList)
                 if (hasShields) add("Scudi")
+                addAll(normalizeSorted(sheet.otherArmorProficiencies))
             }
-            val toolsList = sheet.toolProficiencies.map { it.trim() }.filter { it.isNotBlank() }
+            val toolsList = normalizeSorted(sheet.toolProficiencies)
 
             val languagesBlock: @Composable () -> Unit = {
                 ProficiencyViewGroup(
@@ -262,6 +274,20 @@ internal fun ProficienciesAndLanguagesSection(
                             }
                         )
                     }
+                    Spacer(Modifier.height(6.dp))
+                    TagListEditor(
+                        title = "ARMATURE O SCUDI SPECIFICI (FACOLTATIVI)",
+                        placeholder = "Es. Giaco di maglia, Scudo torre",
+                        items = tempOtherArmors,
+                        input = newArmorInput,
+                        accent = AppColors.Gold,
+                        onInputChange = { newArmorInput = it },
+                        onAdd = {
+                            tempOtherArmors = appendItems(tempOtherArmors, newArmorInput)
+                            newArmorInput = ""
+                        },
+                        onRemove = { target -> tempOtherArmors = tempOtherArmors.filterNot { it == target } }
+                    )
                 }
             }
 

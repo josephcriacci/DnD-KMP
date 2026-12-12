@@ -111,12 +111,14 @@ data class CharacterSheet(
     val weaponProficiencies: Map<String, Boolean> = DnDConstants.WEAPON_CATEGORIES.associateWith { false },
     val armorProficiencies: Map<String, Boolean> = DnDConstants.ARMOR_PROFICIENCY_CATEGORIES.associateWith { false },
     val otherWeaponProficiencies: List<String> = emptyList(),
+    val otherArmorProficiencies: List<String> = emptyList(),
     val toolProficiencies: List<String> = emptyList(),
     val languages: List<String> = emptyList(),
     val slots: Map<String, SpellSlot> = (1..9).associate { it.toString() to SpellSlot() },
     val spells: List<SpellItem> = emptyList(),
     val equipment: List<EquipmentItem> = emptyList(),
     val features: List<FeatureItem> = emptyList(),
+    val hasCompanions: Boolean? = null,
     val companions: List<CompanionSheet> = emptyList(),
     val inspiration: Boolean = false,
     val conditions: List<String> = emptyList(),
@@ -163,6 +165,9 @@ data class CharacterSheet(
 
     val hasAnySpellcasting: Boolean
         get() = spellcastingClasses.isNotEmpty()
+
+    val effectiveHasCompanions: Boolean
+        get() = hasCompanions ?: companions.isNotEmpty()
 
     val totalLevel: Int
         get() = effectiveHitDice.sumOf { it.count.coerceAtLeast(1) }.coerceAtLeast(1)

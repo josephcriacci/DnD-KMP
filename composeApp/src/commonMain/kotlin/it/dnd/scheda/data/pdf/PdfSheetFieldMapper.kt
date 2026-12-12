@@ -324,19 +324,27 @@ object PdfSheetFieldMapper {
 
         // 8. Lingue e Competenze
         val profLines = buildList {
-            val langs = sheet.languages.map { it.trim() }.filter { it.isNotBlank() }
+            val langs = CharacterRules.sortItalianStrings(
+                sheet.languages.map { it.trim() }.filter { it.isNotBlank() }
+            )
             if (langs.isNotEmpty()) add("Lingue: ${langs.joinToString(", ")}")
 
             val wProfs = DnDConstants.WEAPON_CATEGORIES.filter { sheet.weaponProficiencies[it] == true } +
-                sheet.otherWeaponProficiencies.map { it.trim() }.filter { it.isNotBlank() }
+                CharacterRules.sortItalianStrings(
+                    sheet.otherWeaponProficiencies.map { it.trim() }.filter { it.isNotBlank() }
+                )
             if (wProfs.isNotEmpty()) add("Armi: ${wProfs.joinToString(", ")}")
 
             val armorAndShields = DnDConstants.ARMOR_PROFICIENCY_CATEGORIES.filter {
                 sheet.armorProficiencies[it] == true
-            }
+            } + CharacterRules.sortItalianStrings(
+                sheet.otherArmorProficiencies.map { it.trim() }.filter { it.isNotBlank() }
+            )
             if (armorAndShields.isNotEmpty()) add("Armature e Scudi: ${armorAndShields.joinToString(", ")}")
 
-            val tools = sheet.toolProficiencies.map { it.trim() }.filter { it.isNotBlank() }
+            val tools = CharacterRules.sortItalianStrings(
+                sheet.toolProficiencies.map { it.trim() }.filter { it.isNotBlank() }
+            )
             if (tools.isNotEmpty()) add("Strumenti: ${tools.joinToString(", ")}")
         }.joinToString("\n")
         setText("ProficienciesLang", profLines)
@@ -348,7 +356,7 @@ object PdfSheetFieldMapper {
         setText("Feat+Traits", featuresList.drop(midpoint).joinToString("\n"))
 
         // 10. Companion / Famigli
-        if (sheet.companions.isNotEmpty()) {
+        if (sheet.effectiveHasCompanions && sheet.companions.isNotEmpty()) {
             val alliesText = sheet.companions.joinToString("\n\n") { comp ->
                 val compSheet = comp.toCharacterSheet()
                 val header = if (comp.roleOrType.isNotBlank()) {

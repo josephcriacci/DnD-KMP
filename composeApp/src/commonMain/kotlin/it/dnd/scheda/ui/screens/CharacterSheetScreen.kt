@@ -27,6 +27,15 @@ import it.dnd.scheda.ui.tabs.spells.SpellsTabContent
 import it.dnd.scheda.ui.theme.AppColors
 import it.dnd.scheda.ui.theme.NavIconCanvas
 
+private enum class SheetTab(val title: String, val iconPage: Int) {
+    CHARACTER("Personaggio", 0),
+    EQUIPMENT("Equipaggiamento", 1),
+    FEATURES("Capacità", 2),
+    SPELLS("Incantesimi", 3),
+    COMPANIONS("Companion", 4),
+    NOTES("Note", 5)
+}
+
 @Composable
 fun CharacterSheetScreen(
     sheet: CharacterSheet,
@@ -36,10 +45,27 @@ fun CharacterSheetScreen(
     onUpdateSheet: (CharacterSheet) -> Unit,
     onBackToRoster: () -> Unit
 ) {
-    var selectedTab by remember { mutableIntStateOf(0) }
+    val visibleTabs = remember(sheet.hasAnySpellcasting, sheet.effectiveHasCompanions) {
+        buildList {
+            add(SheetTab.CHARACTER)
+            add(SheetTab.EQUIPMENT)
+            add(SheetTab.FEATURES)
+            if (sheet.hasAnySpellcasting) add(SheetTab.SPELLS)
+            if (sheet.effectiveHasCompanions) add(SheetTab.COMPANIONS)
+            add(SheetTab.NOTES)
+        }
+    }
+
+    var selectedTab by remember(sheet.id) { mutableStateOf(SheetTab.CHARACTER) }
     var showEditProfile by remember { mutableStateOf(false) }
 
-    val tabTitles = listOf("Personaggio", "Equipaggiamento", "Capacità", "Incantesimi", "Companion", "Note")
+    LaunchedEffect(visibleTabs) {
+        if (selectedTab !in visibleTabs) {
+            selectedTab = SheetTab.CHARACTER
+        }
+    }
+
+    val activeTab = if (selectedTab in visibleTabs) selectedTab else SheetTab.CHARACTER
 
     BoxWithConstraints(
         modifier = Modifier
@@ -55,14 +81,14 @@ fun CharacterSheetScreen(
                     modifier = Modifier.fillMaxHeight()
                 ) {
                     Spacer(Modifier.height(16.dp))
-                    tabTitles.forEachIndexed { idx, _ ->
-                        val selected = selectedTab == idx
+                    visibleTabs.forEach { tab ->
+                        val selected = activeTab == tab
                         NavigationRailItem(
                             selected = selected,
-                            onClick = { selectedTab = idx },
+                            onClick = { selectedTab = tab },
                             icon = {
                                 NavIconCanvas(
-                                    page = idx,
+                                    page = tab.iconPage,
                                     color = if (selected) AppColors.Teal else AppColors.Muted,
                                     selected = selected
                                 )
@@ -93,19 +119,19 @@ fun CharacterSheetScreen(
                         Column {
                             CharacterHeaderSection(
                                 sheet = sheet,
-                                currentTabTitle = tabTitles[selectedTab],
+                                currentTabTitle = activeTab.title,
                                 bridge = bridge,
                                 onBack = onBackToRoster,
                                 onEdit = { showEditProfile = true }
                             )
                             Spacer(Modifier.height(14.dp))
-                            when (selectedTab) {
-                                0 -> CharacterTabContent(sheet, distanceUnit, onUpdateSheet)
-                                1 -> EquipmentTabContent(sheet, distanceUnit, weightUnit, onUpdateSheet)
-                                2 -> FeaturesTabContent(sheet, onUpdateSheet)
-                                3 -> SpellsTabContent(sheet, onUpdateSheet)
-                                4 -> CompanionTabContent(sheet, distanceUnit, weightUnit, onUpdateSheet)
-                                5 -> NotesTabContent(sheet, onUpdateSheet)
+                            when (activeTab) {
+                                SheetTab.CHARACTER -> CharacterTabContent(sheet, distanceUnit, onUpdateSheet)
+                                SheetTab.EQUIPMENT -> EquipmentTabContent(sheet, distanceUnit, weightUnit, onUpdateSheet)
+                                SheetTab.FEATURES -> FeaturesTabContent(sheet, onUpdateSheet)
+                                SheetTab.SPELLS -> SpellsTabContent(sheet, onUpdateSheet)
+                                SheetTab.COMPANIONS -> CompanionTabContent(sheet, distanceUnit, weightUnit, onUpdateSheet)
+                                SheetTab.NOTES -> NotesTabContent(sheet, onUpdateSheet)
                             }
                         }
                     }
@@ -116,14 +142,14 @@ fun CharacterSheetScreen(
                 containerColor = AppColors.Bg,
                 bottomBar = {
                     NavigationBar(containerColor = AppColors.Card) {
-                        tabTitles.forEachIndexed { idx, _ ->
-                            val selected = selectedTab == idx
+                        visibleTabs.forEach { tab ->
+                            val selected = activeTab == tab
                             NavigationBarItem(
                                 selected = selected,
-                                onClick = { selectedTab = idx },
+                                onClick = { selectedTab = tab },
                                 icon = {
                                     NavIconCanvas(
-                                        page = idx,
+                                        page = tab.iconPage,
                                         color = if (selected) AppColors.Teal else AppColors.Muted,
                                         selected = selected
                                     )
@@ -148,19 +174,19 @@ fun CharacterSheetScreen(
                 ) {
                     CharacterHeaderSection(
                         sheet = sheet,
-                        currentTabTitle = tabTitles[selectedTab],
+                        currentTabTitle = activeTab.title,
                         bridge = bridge,
                         onBack = onBackToRoster,
                         onEdit = { showEditProfile = true }
                     )
                     Spacer(Modifier.height(12.dp))
-                    when (selectedTab) {
-                        0 -> CharacterTabContent(sheet, distanceUnit, onUpdateSheet)
-                        1 -> EquipmentTabContent(sheet, distanceUnit, weightUnit, onUpdateSheet)
-                        2 -> FeaturesTabContent(sheet, onUpdateSheet)
-                        3 -> SpellsTabContent(sheet, onUpdateSheet)
-                        4 -> CompanionTabContent(sheet, distanceUnit, weightUnit, onUpdateSheet)
-                        5 -> NotesTabContent(sheet, onUpdateSheet = onUpdateSheet)
+                    when (activeTab) {
+                        SheetTab.CHARACTER -> CharacterTabContent(sheet, distanceUnit, onUpdateSheet)
+                        SheetTab.EQUIPMENT -> EquipmentTabContent(sheet, distanceUnit, weightUnit, onUpdateSheet)
+                        SheetTab.FEATURES -> FeaturesTabContent(sheet, onUpdateSheet)
+                        SheetTab.SPELLS -> SpellsTabContent(sheet, onUpdateSheet)
+                        SheetTab.COMPANIONS -> CompanionTabContent(sheet, distanceUnit, weightUnit, onUpdateSheet)
+                        SheetTab.NOTES -> NotesTabContent(sheet, onUpdateSheet = onUpdateSheet)
                     }
                 }
             }
