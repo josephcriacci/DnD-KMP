@@ -259,9 +259,7 @@ object PdfSheetFieldMapper {
 
         // 5. CA, Iniziativa, Velocità, PF, Dadi Vita
         val dexMod = abilityMod(sheet.stats["des"] ?: 10)
-        val equippedArmor = sheet.equipment.firstOrNull { it.equipped && it.armorClass > 0 }
-        val baseAc = equippedArmor?.armorClass ?: (10 + dexMod)
-        setText("AC", (baseAc + sheet.tempAcBonus).toString())
+        setText("AC", CharacterRules.armorClassTotal(sheet).toString())
         setText("Initiative", formatMod(dexMod + sheet.initiativeBonus))
         setText("Speed", "${sheet.speed * 5} ft.")
 

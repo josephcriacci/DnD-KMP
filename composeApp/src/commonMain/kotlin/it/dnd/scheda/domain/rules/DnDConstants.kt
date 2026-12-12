@@ -44,7 +44,7 @@ object DnDConstants {
     )
 
     val WEAPON_CATEGORIES = listOf("Semplice", "Da guerra")
-    val ARMOR_CATEGORIES = listOf("Leggera", "Media", "Pesante")
+    val ARMOR_CATEGORIES = listOf("Leggera", "Media", "Pesante", "Speciale")
     val WEAPON_TYPES = listOf("Mischia", "Distanza")
     val DEX_CAP_LABELS = listOf("Nessun limite", "+0", "+1", "+2", "+3", "+4", "+5", "+6")
     val ARMOR_PROFICIENCY_CATEGORIES = listOf("Leggera", "Media", "Pesante", "Scudi")

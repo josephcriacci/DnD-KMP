@@ -7,6 +7,7 @@ import it.dnd.scheda.domain.model.FeatureItem
 
 object CompanionRules {
     fun armorClassBase(companion: CompanionSheet): Int {
+        val asSheet = companion.toCharacterSheet()
         var armorBase = companion.baseAc
         val dexMod = CharacterRules.modifier(companion.stats["des"] ?: 10)
         var dexCap = -1
@@ -17,10 +18,13 @@ object CompanionRules {
         for (item in companion.equipment) {
             if (!CharacterRules.isDefensiveType(item.type) || !item.equipped) continue
             if (item.type == "Armatura") {
-                val base = if (item.armorBase > 0) item.armorBase else CharacterRules.defaultArmorBase(item.category)
-                if (!hasArmor || base > armorBase) {
+                val base = CharacterRules.armorEffectiveBase(asSheet, item)
+                val itemDexCap = if (item.category == "Speciale") -1 else item.maxDexBonus
+                val itemAcWithDex = base + (if (itemDexCap < 0) dexMod else minOf(dexMod, itemDexCap))
+                val currentAcWithDex = armorBase + (if (dexCap < 0) dexMod else minOf(dexMod, dexCap))
+                if (!hasArmor || itemAcWithDex > currentAcWithDex) {
                     armorBase = base
-                    dexCap = item.maxDexBonus
+                    dexCap = itemDexCap
                     hasArmor = true
                 }
                 armorExtraBonus += item.armorClass

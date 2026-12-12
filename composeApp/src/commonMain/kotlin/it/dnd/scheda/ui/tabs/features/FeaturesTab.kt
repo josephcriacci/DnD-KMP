@@ -244,14 +244,17 @@ fun FeaturesTabContent(
 
     inspectFeature?.let { feature ->
         val maxUses = CharacterRules.featureMaxUses(sheet, feature)
+        val isUnlimited = feature.unlimitedUses || maxUses <= 0
         val meta = buildList {
             add("Categoria" to feature.category)
             if (feature.isPassive) {
                 add("Tipo" to "Capacità passiva")
             } else {
-                add("Ricarica" to feature.recharge)
+                if (!isUnlimited) {
+                    add("Ricarica" to feature.recharge)
+                }
                 add(
-                    "Utilizzi" to if (maxUses <= 0) "Illimitati"
+                    "Utilizzi" to if (isUnlimited) "Illimitati"
                     else "${maxUses - feature.used.coerceIn(0, maxUses)} / $maxUses"
                 )
             }
@@ -298,7 +301,7 @@ private fun FeatureCardRow(
 
         val metaText = when {
             feature.isPassive -> "Passiva"
-            maxUses <= 0 -> "Utilizzi illimitati · ${feature.recharge}"
+            feature.unlimitedUses || maxUses <= 0 -> "Utilizzi illimitati"
             else -> "Utilizzi Rimasti: ${maxUses - used} / $maxUses · ${feature.recharge}"
         }
         Text(
@@ -373,7 +376,7 @@ fun FeatureFormDialog(
                     unlimitedUses = isPassive || unlimitedUses,
                     baseUses = maxOf(0, baseUses),
                     useScaling = DnDConstants.FEATURE_USE_SCALING_KEYS[scalingIdx],
-                    recharge = DnDConstants.ABILITY_RECHARGES[rechargeIdx],
+                    recharge = if (isPassive || unlimitedUses) "Mai" else DnDConstants.ABILITY_RECHARGES[rechargeIdx],
                     description = description.trim()
                 )
             )
@@ -393,13 +396,13 @@ fun FeatureFormDialog(
                     selectedIndex = scalingIdx,
                     onSelect = { scalingIdx = it }
                 )
+                DropdownSelector(
+                    label = "Ricarica",
+                    options = DnDConstants.ABILITY_RECHARGES,
+                    selectedIndex = rechargeIdx,
+                    onSelect = { rechargeIdx = it }
+                )
             }
-            DropdownSelector(
-                label = "Ricarica",
-                options = DnDConstants.ABILITY_RECHARGES,
-                selectedIndex = rechargeIdx,
-                onSelect = { rechargeIdx = it }
-            )
         }
 
         AppTextField("Descrizione", description, { description = it }, singleLine = false, minLines = 10)

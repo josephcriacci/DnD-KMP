@@ -77,6 +77,7 @@ object CharacterRules {
         "Media" -> 13
         "Pesante" -> 16
         "Leggera" -> 11
+        "Speciale" -> 10
         else -> 0
     }
 
@@ -90,11 +91,20 @@ object CharacterRules {
     }
 
     fun isArmorProficient(sheet: CharacterSheet, item: EquipmentItem): Boolean {
+        if (item.type == "Armatura" && item.category == "Speciale") return true
         val cat = if (item.type == "Scudo" || item.category == "Scudo") "Scudi" else item.category
         val matchesSpecific = sheet.otherArmorProficiencies.any {
             it.trim().equals(item.name.trim(), ignoreCase = true)
         }
         return (sheet.armorProficiencies[cat] == true) || item.manualProficient || matchesSpecific
+    }
+
+    fun armorEffectiveBase(sheet: CharacterSheet, item: EquipmentItem): Int {
+        return if (item.category == "Speciale") {
+            10 + abilityModifierByName(sheet, item.armorAbility)
+        } else {
+            if (item.armorBase > 0) item.armorBase else defaultArmorBase(item.category)
+        }
     }
 
     fun armorClassBase(sheet: CharacterSheet): Int {
@@ -108,10 +118,13 @@ object CharacterRules {
         for (item in sheet.equipment) {
             if (!isDefensiveType(item.type) || !item.equipped) continue
             if (item.type == "Armatura") {
-                val base = if (item.armorBase > 0) item.armorBase else defaultArmorBase(item.category)
-                if (!hasArmor || base > armorBase) {
+                val base = armorEffectiveBase(sheet, item)
+                val itemDexCap = if (item.category == "Speciale") -1 else item.maxDexBonus
+                val itemAcWithDex = base + (if (itemDexCap < 0) dexMod else minOf(dexMod, itemDexCap))
+                val currentAcWithDex = armorBase + (if (dexCap < 0) dexMod else minOf(dexMod, dexCap))
+                if (!hasArmor || itemAcWithDex > currentAcWithDex) {
                     armorBase = base
-                    dexCap = item.maxDexBonus
+                    dexCap = itemDexCap
                     hasArmor = true
                 }
                 armorExtraBonus += item.armorClass
@@ -328,10 +341,18 @@ object CharacterRules {
             return buildString {
                 append(item.category)
                 if (item.type == "Armatura") {
-                    append(" · CA base ").append(item.armorBase)
-                    append(" · DES max ").append(
-                        if (item.maxDexBonus < 0) "illimitata" else formatModifier(item.maxDexBonus)
-                    )
+                    if (item.category == "Speciale") {
+                        val abilMod = abilityModifierByName(sheet, item.armorAbility)
+                        val dexMod = modifier(sheet.stats["des"] ?: 10)
+                        val totalSpecialAc = 10 + abilMod + dexMod + item.armorClass
+                        append(" · 10 + ").append(item.armorAbility).append(" + DES")
+                        append(" (CA ").append(totalSpecialAc).append(")")
+                    } else {
+                        append(" · CA base ").append(item.armorBase)
+                        append(" · DES max ").append(
+                            if (item.maxDexBonus < 0) "illimitata" else formatModifier(item.maxDexBonus)
+                        )
+                    }
                 }
                 if (item.armorClass != 0) {
                     append(" · Bonus CA ").append(formatModifier(item.armorClass))

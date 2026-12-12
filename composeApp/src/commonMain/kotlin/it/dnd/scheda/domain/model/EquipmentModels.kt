@@ -31,6 +31,7 @@ data class EquipmentItem(
     // Campi Armatura / Scudo
     val maxDexBonus: Int = -1,
     val armorBase: Int = 11,
+    val armorAbility: String = "Costituzione",
     val armorClass: Int = 0,
     val equipped: Boolean = false,
     val manualProficient: Boolean = false,

@@ -236,14 +236,17 @@ internal fun CompanionFeaturesSection(
 
     inspectFeature?.let { feature ->
         val maxUses = CompanionRules.featureMaxUses(companion, feature)
+        val isUnlimited = feature.unlimitedUses || maxUses <= 0
         val meta = buildList {
             add("Categoria" to feature.category)
             if (feature.isPassive) {
                 add("Tipo" to "Capacità passiva")
             } else {
-                add("Ricarica" to feature.recharge)
+                if (!isUnlimited) {
+                    add("Ricarica" to feature.recharge)
+                }
                 add(
-                    "Utilizzi" to if (maxUses <= 0) "Illimitati"
+                    "Utilizzi" to if (isUnlimited) "Illimitati"
                     else "${maxUses - feature.used.coerceIn(0, maxUses)} / $maxUses"
                 )
             }
@@ -290,7 +293,7 @@ private fun CompanionFeatureCardRow(
 
         val metaText = when {
             feature.isPassive -> "Passiva"
-            maxUses <= 0 -> "Utilizzi illimitati · ${feature.recharge}"
+            feature.unlimitedUses || maxUses <= 0 -> "Utilizzi illimitati"
             else -> "Utilizzi Rimasti: ${maxUses - used} / $maxUses · ${feature.recharge}"
         }
         Text(

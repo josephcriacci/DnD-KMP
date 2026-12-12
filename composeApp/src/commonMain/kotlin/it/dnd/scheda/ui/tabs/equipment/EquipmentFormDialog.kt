@@ -56,6 +56,9 @@ private class EquipmentFormState(
     // Armatura / Scudo
     var armorCatIdx by mutableIntStateOf(DnDConstants.ARMOR_CATEGORIES.indexOf(initial.category).coerceAtLeast(0))
     var armorBase by mutableIntStateOf(initial.armorBase)
+    var armorAbilityIdx by mutableIntStateOf(
+        DnDConstants.ABILITY_NAMES.indexOf(initial.armorAbility).let { if (it >= 0) it else 2 }
+    )
     var maxDexIdx by mutableIntStateOf(if (initial.maxDexBonus < 0) 0 else (initial.maxDexBonus + 1).coerceIn(0, 7))
     var armorClassBonus by mutableIntStateOf(initial.armorClass)
     var equipped by mutableStateOf(initial.equipped)
@@ -94,19 +97,24 @@ private class EquipmentFormState(
                 weight = cleanWeight,
                 description = cleanDesc
             )
-            "Armatura" -> initial.copy(
-                id = baseId,
-                name = name.trim().ifBlank { "Armatura" },
-                type = "Armatura",
-                category = DnDConstants.ARMOR_CATEGORIES[armorCatIdx],
-                armorBase = maxOf(0, armorBase),
-                maxDexBonus = if (maxDexIdx == 0) -1 else (maxDexIdx - 1),
-                armorClass = armorClassBonus,
-                equipped = equipped,
-                manualProficient = manualProficient,
-                weight = cleanWeight,
-                description = cleanDesc
-            )
+            "Armatura" -> {
+                val armorCategory = DnDConstants.ARMOR_CATEGORIES[armorCatIdx]
+                val isSpecial = armorCategory == "Speciale"
+                initial.copy(
+                    id = baseId,
+                    name = name.trim().ifBlank { "Armatura" },
+                    type = "Armatura",
+                    category = armorCategory,
+                    armorBase = if (isSpecial) 10 else maxOf(0, armorBase),
+                    armorAbility = DnDConstants.ABILITY_NAMES[armorAbilityIdx],
+                    maxDexBonus = if (isSpecial || maxDexIdx == 0) -1 else (maxDexIdx - 1),
+                    armorClass = armorClassBonus,
+                    equipped = equipped,
+                    manualProficient = if (isSpecial) true else manualProficient,
+                    weight = cleanWeight,
+                    description = cleanDesc
+                )
+            }
             "Scudo" -> initial.copy(
                 id = baseId,
                 name = name.trim().ifBlank { "Scudo" },
@@ -261,18 +269,37 @@ private fun ExtraDamagesEditor(
 
 @Composable
 private fun ArmorFormFields(state: EquipmentFormState) {
+    val selectedCategory = DnDConstants.ARMOR_CATEGORIES.getOrElse(state.armorCatIdx) { "Leggera" }
+    val isSpecialArmor = selectedCategory == "Speciale"
+
     DropdownSelector("Categoria armatura", DnDConstants.ARMOR_CATEGORIES, state.armorCatIdx, { sel ->
         state.armorCatIdx = sel
         val cat = DnDConstants.ARMOR_CATEGORIES[sel]
-        state.armorBase = CharacterRules.defaultArmorBase(cat)
-        val cap = CharacterRules.defaultDexterityCap(cat)
-        state.maxDexIdx = if (cap < 0) 0 else (cap + 1)
+        if (cat == "Speciale") {
+            state.armorBase = 10
+            state.maxDexIdx = 0
+        } else {
+            state.armorBase = CharacterRules.defaultArmorBase(cat)
+            val cap = CharacterRules.defaultDexterityCap(cat)
+            state.maxDexIdx = if (cap < 0) 0 else (cap + 1)
+        }
     })
-    AppIntField("CA base armatura", state.armorBase, { state.armorBase = it })
-    DropdownSelector("Bonus DES massimo", DnDConstants.DEX_CAP_LABELS, state.maxDexIdx, { state.maxDexIdx = it })
+    if (isSpecialArmor) {
+        DropdownSelector(
+            label = "Caratteristica CA (10 + Car. + DES)",
+            options = DnDConstants.ABILITY_NAMES,
+            selectedIndex = state.armorAbilityIdx,
+            onSelect = { state.armorAbilityIdx = it }
+        )
+    } else {
+        AppIntField("CA base armatura", state.armorBase, { state.armorBase = it })
+        DropdownSelector("Bonus DES massimo", DnDConstants.DEX_CAP_LABELS, state.maxDexIdx, { state.maxDexIdx = it })
+    }
     AppIntField("Bonus CA aggiuntivo", state.armorClassBonus, { state.armorClassBonus = it })
     AppCheckRow("Equipaggiata", state.equipped, { state.equipped = it })
-    AppCheckRow("Competenza manuale", state.manualProficient, { state.manualProficient = it })
+    if (!isSpecialArmor) {
+        AppCheckRow("Competenza manuale", state.manualProficient, { state.manualProficient = it })
+    }
 }
 
 @Composable
