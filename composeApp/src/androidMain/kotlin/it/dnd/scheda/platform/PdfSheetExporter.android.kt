@@ -7,13 +7,19 @@ import com.tom_roush.pdfbox.pdmodel.interactive.form.PDCheckBox
 import com.tom_roush.pdfbox.pdmodel.interactive.form.PDTextField
 import it.dnd.scheda.data.pdf.PdfSheetFieldMapper
 import it.dnd.scheda.domain.model.CharacterSheet
+import it.dnd.scheda.ui.i18n.AppStrings
+import it.dnd.scheda.ui.i18n.StringsIt
 import java.io.ByteArrayOutputStream
 
 object PdfSheetExporter {
-    fun generateCharacterPdf(context: Context, sheet: CharacterSheet): ByteArray {
+    fun generateCharacterPdf(
+        context: Context,
+        sheet: CharacterSheet,
+        strings: AppStrings = StringsIt
+    ): ByteArray {
         PDFBoxResourceLoader.init(context.applicationContext)
 
-        val formValues = PdfSheetFieldMapper.map(sheet)
+        val formValues = PdfSheetFieldMapper.map(sheet, strings)
 
         context.assets.open("5E_CharacterSheet_Fillable.pdf").use { inputStream ->
             PDDocument.load(inputStream).use { document ->

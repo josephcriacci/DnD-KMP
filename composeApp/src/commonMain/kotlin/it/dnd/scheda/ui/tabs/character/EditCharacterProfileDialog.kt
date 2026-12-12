@@ -24,6 +24,8 @@ import it.dnd.scheda.ui.components.CharacterPortrait
 import it.dnd.scheda.ui.components.DropdownSelector
 import it.dnd.scheda.ui.components.FormDialog
 import it.dnd.scheda.ui.components.SmallActionButton
+import it.dnd.scheda.ui.i18n.AppStrings
+import it.dnd.scheda.ui.i18n.LocalStrings
 import it.dnd.scheda.ui.theme.AppColors
 import java.util.UUID
 
@@ -59,7 +61,10 @@ private data class CharacterProfileDraft(
         get() = hitDice.sumOf { maxOf(1, it.count) }.coerceAtLeast(1)
 }
 
-private fun CharacterSheet.toProfileDraft(distanceUnit: DistanceUnit): CharacterProfileDraft {
+private fun CharacterSheet.toProfileDraft(
+    distanceUnit: DistanceUnit,
+    strings: AppStrings
+): CharacterProfileDraft {
     val initialEntries = effectiveHitDice.map { entry ->
         HitDieDraft(
             id = entry.id.ifBlank { UUID.randomUUID().toString() },
@@ -79,7 +84,7 @@ private fun CharacterSheet.toProfileDraft(distanceUnit: DistanceUnit): Character
         )
     }
 
-    val defaultMediumIdx = DnDConstants.CREATURE_SIZES.indexOf("Media").coerceAtLeast(0)
+    val defaultMediumIdx = DnDConstants.CREATURE_SIZES.indexOf("Medium").coerceAtLeast(0)
     val resolvedSizeIdx = DnDConstants.CREATURE_SIZES.indexOf(size).let {
         if (it >= 0) it else defaultMediumIdx
     }
@@ -90,9 +95,9 @@ private fun CharacterSheet.toProfileDraft(distanceUnit: DistanceUnit): Character
         sizeIdx = resolvedSizeIdx,
         hitDice = initialEntries,
         hpMax = hpMax,
-        speedText = distanceUnit.format(speed, includeUnit = false),
-        swimSpeedText = distanceUnit.format(swimSpeed, includeUnit = false),
-        flySpeedText = distanceUnit.format(flySpeed, includeUnit = false),
+        speedText = distanceUnit.format(speed, includeUnit = false, strings = strings),
+        swimSpeedText = distanceUnit.format(swimSpeed, includeUnit = false, strings = strings),
+        flySpeedText = distanceUnit.format(flySpeed, includeUnit = false, strings = strings),
         portraitUri = portraitUri,
         hasCompanions = effectiveHasCompanions
     )
@@ -100,7 +105,8 @@ private fun CharacterSheet.toProfileDraft(distanceUnit: DistanceUnit): Character
 
 private fun CharacterSheet.applyProfileDraft(
     draft: CharacterProfileDraft,
-    distanceUnit: DistanceUnit
+    distanceUnit: DistanceUnit,
+    strings: AppStrings
 ): CharacterSheet {
     val normalizedEntries = draft.hitDice
         .map { item ->
@@ -160,9 +166,9 @@ private fun CharacterSheet.applyProfileDraft(
     }
 
     return copy(
-        name = draft.name.trim().ifBlank { "Personaggio" },
+        name = draft.name.trim().ifBlank { strings.defaultCharacterFallbackName },
         race = draft.race.trim(),
-        size = DnDConstants.CREATURE_SIZES.getOrElse(draft.sizeIdx) { "Media" },
+        size = DnDConstants.CREATURE_SIZES.getOrElse(draft.sizeIdx) { "Medium" },
         hitDice = normalizedEntries,
         hitDiceUsedBySize = clampedUsedBySize,
         shortRestsUsed = shortRestsUsed.coerceIn(0, newTotalLevel),
@@ -195,14 +201,19 @@ fun EditCharacterProfileDialog(
     onDismiss: () -> Unit,
     onSave: (CharacterSheet) -> Unit
 ) {
-    var draft by remember(sheet, distanceUnit) {
-        mutableStateOf(sheet.toProfileDraft(distanceUnit))
+    val strings = LocalStrings.current
+    var draft by remember(sheet, distanceUnit, strings.language) {
+        mutableStateOf(sheet.toProfileDraft(distanceUnit, strings))
     }
+    val sizeLabels = remember(strings.language) {
+        DnDConstants.CREATURE_SIZES.map { strings.creatureSizeName(it) }
+    }
+    val unitShort = strings.distanceUnitShort(distanceUnit)
 
     FormDialog(
-        title = "Scheda personaggio",
+        title = strings.editProfileDialogTitle,
         onDismiss = onDismiss,
-        onSave = { onSave(sheet.applyProfileDraft(draft, distanceUnit)) }
+        onSave = { onSave(sheet.applyProfileDraft(draft, distanceUnit, strings)) }
     ) {
         CharacterPortraitPickerRow(
             portraitUri = draft.portraitUri,
@@ -210,11 +221,11 @@ fun EditCharacterProfileDialog(
             onPortraitChange = { draft = draft.copy(portraitUri = it) }
         )
 
-        AppTextField("Nome personaggio", draft.name, { draft = draft.copy(name = it) })
-        AppTextField("Razza (es. Umano, Elfo Alto, Nano)", draft.race, { draft = draft.copy(race = it) })
+        AppTextField(strings.characterNameLabel, draft.name, { draft = draft.copy(name = it) })
+        AppTextField(strings.racePlaceholderLabel, draft.race, { draft = draft.copy(race = it) })
         DropdownSelector(
-            label = "Taglia",
-            options = DnDConstants.CREATURE_SIZES,
+            label = strings.sizeLabel,
+            options = sizeLabels,
             selectedIndex = draft.sizeIdx,
             onSelect = { draft = draft.copy(sizeIdx = it) }
         )
@@ -225,14 +236,14 @@ fun EditCharacterProfileDialog(
             onChange = { updated -> draft = draft.copy(hitDice = updated) }
         )
 
-        AppIntField("Punti ferita massimi", draft.hpMax, { draft = draft.copy(hpMax = it) })
-        AppTextField("Velocità a terra (${distanceUnit.shortLabel})", draft.speedText, { draft = draft.copy(speedText = it) })
-        AppTextField("Velocità in acqua (${distanceUnit.shortLabel})", draft.swimSpeedText, { draft = draft.copy(swimSpeedText = it) })
-        AppTextField("Velocità di volo (${distanceUnit.shortLabel})", draft.flySpeedText, { draft = draft.copy(flySpeedText = it) })
+        AppIntField(strings.maxHpLabel, draft.hpMax, { draft = draft.copy(hpMax = it) })
+        AppTextField(strings.groundSpeedLabel(unitShort), draft.speedText, { draft = draft.copy(speedText = it) })
+        AppTextField(strings.swimSpeedLabel(unitShort), draft.swimSpeedText, { draft = draft.copy(swimSpeedText = it) })
+        AppTextField(strings.flySpeedLabel(unitShort), draft.flySpeedText, { draft = draft.copy(flySpeedText = it) })
 
         HorizontalDivider(color = AppColors.CardLight, modifier = Modifier.padding(vertical = 8.dp))
         AppCheckRow(
-            label = "Ha famiglio, compagno o cavalcatura",
+            label = strings.hasCompanionsCheckLabel,
             checked = draft.hasCompanions,
             onCheckedChange = { draft = draft.copy(hasCompanions = it) }
         )
@@ -245,6 +256,11 @@ private fun HitDiceClassesEditor(
     totalLevel: Int,
     onChange: (List<HitDieDraft>) -> Unit
 ) {
+    val strings = LocalStrings.current
+    val castingAbilityLabels = remember(strings.language) {
+        DnDConstants.CASTING_ABILITY_KEYS.map { strings.abilityName(it) }
+    }
+
     HorizontalDivider(color = AppColors.CardLight, modifier = Modifier.padding(vertical = 8.dp))
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -253,14 +269,14 @@ private fun HitDiceClassesEditor(
             .padding(bottom = 6.dp)
     ) {
         Text(
-            text = "DADI VITA E CLASSI",
+            text = strings.hitDiceAndClassesUpper,
             color = AppColors.Gold,
             fontSize = 12.sp,
             fontWeight = FontWeight.Bold,
             modifier = Modifier.weight(1f)
         )
         Text(
-            text = "Livello totale: $totalLevel",
+            text = strings.totalLevelLabel(totalLevel),
             color = AppColors.Teal,
             fontSize = 12.sp,
             fontWeight = FontWeight.Bold
@@ -287,7 +303,7 @@ private fun HitDiceClassesEditor(
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text(
-                            text = "CLASSE ${idx + 1}",
+                            text = strings.classIndexHeader(idx),
                             color = AppColors.Gold,
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
@@ -296,7 +312,7 @@ private fun HitDiceClassesEditor(
                         )
                         if (entries.size > 1) {
                             SmallActionButton(
-                                label = "Rimuovi",
+                                label = strings.removeLabel,
                                 color = AppColors.RedAccent,
                                 onClick = {
                                     onChange(entries.toMutableList().apply { removeAt(idx) })
@@ -307,7 +323,7 @@ private fun HitDiceClassesEditor(
                     }
 
                     AppTextField(
-                        label = "Classe associata (es. Mago, Bardo, Ladro)",
+                        label = strings.associatedClassLabel,
                         value = entry.className,
                         onValueChange = { newClass ->
                             onChange(entries.toMutableList().apply {
@@ -317,7 +333,7 @@ private fun HitDiceClassesEditor(
                     )
 
                     DropdownSelector(
-                        label = "Tipo dado vita",
+                        label = strings.hitDieTypeLabel,
                         options = DnDConstants.HIT_DIE_LABELS,
                         selectedIndex = entry.dieSizeIdx,
                         onSelect = { selectedIdx ->
@@ -328,7 +344,7 @@ private fun HitDiceClassesEditor(
                     )
 
                     AppIntField(
-                        label = "Numero di dadi vita (livelli nella classe)",
+                        label = strings.hitDieCountLabel,
                         value = entry.count,
                         onValueChange = { newCount ->
                             onChange(entries.toMutableList().apply {
@@ -338,8 +354,8 @@ private fun HitDiceClassesEditor(
                     )
 
                     DropdownSelector(
-                        label = "Tipo di incantatore",
-                        options = DnDConstants.CASTER_TYPE_LABELS,
+                        label = strings.casterTypeLabel,
+                        options = strings.casterTypeLabels,
                         selectedIndex = entry.casterTypeIdx,
                         onSelect = { selectedIdx ->
                             onChange(entries.toMutableList().apply {
@@ -350,8 +366,8 @@ private fun HitDiceClassesEditor(
 
                     if (entry.isSpellcaster) {
                         DropdownSelector(
-                            label = "Caratteristica da incantatore",
-                            options = DnDConstants.CASTING_ABILITY_LABELS,
+                            label = strings.castingAbilityLabel,
+                            options = castingAbilityLabels,
                             selectedIndex = entry.castingAbilityIdx,
                             onSelect = { selectedIdx ->
                                 onChange(entries.toMutableList().apply {
@@ -362,8 +378,8 @@ private fun HitDiceClassesEditor(
 
                         if (entry.isPreparedCaster) {
                             DropdownSelector(
-                                label = "Progressione incantatore",
-                                options = DnDConstants.PREPARED_CASTER_PROGRESSION_LABELS,
+                                label = strings.casterProgressionLabel,
+                                options = strings.preparedCasterProgressionLabels,
                                 selectedIndex = if (entry.isHalfCaster) 1 else 0,
                                 onSelect = { selectedIdx ->
                                     onChange(entries.toMutableList().apply {
@@ -379,7 +395,7 @@ private fun HitDiceClassesEditor(
     }
 
     SmallActionButton(
-        label = "+ Aggiungi dado vita / classe",
+        label = strings.addClassButton,
         color = AppColors.Teal,
         onClick = {
             onChange(entries + HitDieDraft())
@@ -398,6 +414,7 @@ private fun CharacterPortraitPickerRow(
     bridge: PlatformBridge,
     onPortraitChange: (String) -> Unit
 ) {
+    val strings = LocalStrings.current
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -406,14 +423,14 @@ private fun CharacterPortraitPickerRow(
         CharacterPortrait(uriOrPath = portraitUri, bridge = bridge, size = 64.dp)
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             SmallActionButton(
-                label = "SCEGLI FOTO",
+                label = strings.choosePhotoUpper,
                 color = AppColors.Teal,
                 onClick = { bridge.pickPortraitImage { selected -> onPortraitChange(selected) } },
                 height = 42.dp
             )
             if (portraitUri.isNotBlank()) {
                 SmallActionButton(
-                    label = "RIMUOVI FOTO",
+                    label = strings.removePhotoUpper,
                     color = AppColors.RedAccent,
                     onClick = { onPortraitChange("") },
                     height = 36.dp

@@ -1,41 +1,42 @@
 package it.dnd.scheda.domain.model
 
+import it.dnd.scheda.domain.rules.DnDConstants
 import kotlinx.serialization.Serializable
 import java.util.UUID
 
 @Serializable
 data class ExtraDamage(
     val dice: String = "",
-    val damageType: String = "Nessuno"
+    val damageType: String = DnDConstants.DAMAGE_TYPE_NONE
 )
 
 @Serializable
 data class EquipmentItem(
     val id: String = UUID.randomUUID().toString(),
-    val name: String = "Oggetto",
-    val type: String = "Altro", // "Arma", "Armatura", "Scudo", "Consumabile", "Altro"
-    // Campi Arma (reach e range salvati internamente come numero di celle, es. "1" o "16/64")
-    val category: String = "Semplice",
-    val attackType: String = "Mischia",
+    val name: String = "Item",
+    val type: String = "Other", // "Weapon", "Armor", "Shield", "Consumable", "Other"
+    // Weapon fields (reach and range stored internally in cells, e.g. "1" or "16/64")
+    val category: String = "Simple",
+    val attackType: String = "Melee",
     val twoHanded: Boolean = false,
     val properties: String = "",
     val reach: String = "",
     val range: String = "",
     val dice: String = "",
-    val damageAbility: String = "Forza",
-    val attackAbility: String = "Forza",
-    val damageType: String = "Nessuno",
+    val damageAbility: String = "Strength",
+    val attackAbility: String = "Strength",
+    val damageType: String = DnDConstants.DAMAGE_TYPE_NONE,
     val attackBonus: Int = 0,
     val damageBonus: Int = 0,
     val extraDamage: List<ExtraDamage> = emptyList(),
-    // Campi Armatura / Scudo
+    // Armor / Shield fields
     val maxDexBonus: Int = -1,
     val armorBase: Int = 11,
-    val armorAbility: String = "Costituzione",
+    val armorAbility: String = "Constitution",
     val armorClass: Int = 0,
     val equipped: Boolean = false,
     val manualProficient: Boolean = false,
-    // Campi Comuni / Consumabili / Misc
+    // Common / Consumable / Misc fields (weight stored internally in pounds)
     val weight: Int = 0,
     val quantity: Int = 1,
     val usesPerUnit: Int = 1,

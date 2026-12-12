@@ -27,9 +27,9 @@ import it.dnd.scheda.ui.components.DetailsOverlayDialog
 import it.dnd.scheda.ui.components.ItemOptionsMenu
 import it.dnd.scheda.ui.components.SectionCard
 import it.dnd.scheda.ui.components.SmallActionButton
+import it.dnd.scheda.ui.i18n.LocalStrings
 import it.dnd.scheda.ui.tabs.equipment.EquipmentFormDialog
 import it.dnd.scheda.ui.theme.AppColors
-import java.util.Locale
 import java.util.UUID
 
 @Composable
@@ -39,6 +39,7 @@ internal fun CompanionEquipmentSection(
     weightUnit: WeightUnit,
     onUpdateCompanion: (CompanionSheet) -> Unit
 ) {
+    val strings = LocalStrings.current
     val currentCompanion by rememberUpdatedState(companion)
     val currentOnUpdateCompanion by rememberUpdatedState(onUpdateCompanion)
 
@@ -46,19 +47,24 @@ internal fun CompanionEquipmentSection(
     var editingEquipment by remember(companion.id) { mutableStateOf<Pair<Int, EquipmentItem>?>(null) }
     var inspectEquipment by remember(companion.id) { mutableStateOf<EquipmentItem?>(null) }
 
-    val tabLabels = listOf("Armi", "Difesa", "Consum.", "Misc")
+    val tabLabels = listOf(
+        strings.equipmentTabWeapons,
+        strings.equipmentTabDefense,
+        strings.equipmentTabConsumables,
+        strings.equipmentTabMisc
+    )
     val tabAccents = listOf(AppColors.Teal, AppColors.Gold, AppColors.Teal, AppColors.Muted)
     val activeAccent = tabAccents[selectedTabIdx]
 
-    val filteredIndices = remember(companion.equipment, selectedTabIdx) {
-        companion.equipment.sortedEquipmentIndicesWhere { item ->
+    val filteredIndices = remember(companion.equipment, selectedTabIdx, strings.language) {
+        companion.equipment.sortedEquipmentIndicesWhere(strings.locale) { item ->
             when (selectedTabIdx) {
-                0 -> item.type == "Arma"
+                0 -> item.type == "Weapon"
                 1 -> CharacterRules.isDefensiveType(item.type)
-                2 -> item.type == "Consumabile"
-                else -> item.type != "Arma" &&
+                2 -> item.type == "Consumable"
+                else -> item.type != "Weapon" &&
                     !CharacterRules.isDefensiveType(item.type) &&
-                    item.type != "Consumabile"
+                    item.type != "Consumable"
             }
         }
     }
@@ -108,7 +114,7 @@ internal fun CompanionEquipmentSection(
     }
 
     SectionCard(
-        title = "EQUIPAGGIAMENTO",
+        title = strings.equipmentTitle,
         icon = "⚔",
         accent = activeAccent
     ) {
@@ -141,7 +147,7 @@ internal fun CompanionEquipmentSection(
                             .padding(horizontal = 4.dp)
                     ) {
                         Text(
-                            text = label.uppercase(Locale.ITALIAN),
+                            text = label.uppercase(strings.locale),
                             color = if (isSelected) btnAccent else AppColors.Muted,
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
@@ -156,7 +162,9 @@ internal fun CompanionEquipmentSection(
         }
 
         Text(
-            text = "Peso totale equipaggiamento: ${weightUnit.format(CompanionRules.totalEquipmentWeight(companion))}",
+            text = strings.totalEquipmentWeight(
+                weightUnit.format(CompanionRules.totalEquipmentWeight(companion), strings = strings)
+            ),
             color = AppColors.Muted,
             fontSize = 12.sp,
             modifier = Modifier.padding(bottom = 10.dp)
@@ -164,10 +172,10 @@ internal fun CompanionEquipmentSection(
 
         if (filteredIndices.isEmpty()) {
             val emptyLabel = when (selectedTabIdx) {
-                0 -> "Nessuna arma"
-                1 -> "Nessuna armatura o scudo"
-                2 -> "Nessun consumabile"
-                else -> "Nessun oggetto misc"
+                0 -> strings.emptyWeapons
+                1 -> strings.emptyDefense
+                2 -> strings.emptyConsumables
+                else -> strings.emptyMisc
             }
             Text(
                 text = emptyLabel,
@@ -232,10 +240,10 @@ internal fun CompanionEquipmentSection(
         }
 
         val addLabel = when (selectedTabIdx) {
-            0 -> "+ AGGIUNGI ARMA"
-            1 -> "+ AGGIUNGI ARMATURA O SCUDO"
-            2 -> "+ AGGIUNGI CONSUMABILE"
-            else -> "+ AGGIUNGI MISC"
+            0 -> strings.addWeaponUpper
+            1 -> strings.addDefenseUpper
+            2 -> strings.addConsumableUpper
+            else -> strings.addMiscUpper
         }
 
         SmallActionButton(
@@ -243,15 +251,16 @@ internal fun CompanionEquipmentSection(
             color = activeAccent,
             onClick = {
                 editingEquipment = -1 to when (selectedTabIdx) {
-                    0 -> EquipmentItem(type = "Arma", category = "Semplice")
+                    0 -> EquipmentItem(name = strings.equipmentTypeName("Weapon"), type = "Weapon", category = "Simple")
                     1 -> EquipmentItem(
-                        type = "Armatura",
-                        category = "Leggera",
+                        name = strings.equipmentTypeName("Armor"),
+                        type = "Armor",
+                        category = "Light",
                         armorBase = 11,
                         maxDexBonus = -1
                     )
-                    2 -> EquipmentItem(type = "Consumabile", quantity = 1, usesPerUnit = 1)
-                    else -> EquipmentItem(type = "Altro", quantity = 1)
+                    2 -> EquipmentItem(name = strings.equipmentTypeName("Consumable"), type = "Consumable", quantity = 1, usesPerUnit = 1)
+                    else -> EquipmentItem(name = strings.equipmentTypeName("Other"), type = "Other", quantity = 1)
                 }
             },
             modifier = Modifier.fillMaxWidth(),
@@ -269,9 +278,9 @@ internal fun CompanionEquipmentSection(
             onSave = { savedItem ->
                 saveEquipment(index, savedItem)
                 selectedTabIdx = when {
-                    savedItem.type == "Arma" -> 0
+                    savedItem.type == "Weapon" -> 0
                     CharacterRules.isDefensiveType(savedItem.type) -> 1
-                    savedItem.type == "Consumabile" -> 2
+                    savedItem.type == "Consumable" -> 2
                     else -> 3
                 }
                 editingEquipment = null
@@ -280,20 +289,21 @@ internal fun CompanionEquipmentSection(
     }
 
     inspectEquipment?.let { item ->
+        val typeLabel = strings.equipmentTypeName(item.type)
         val meta = buildList {
-            add("Tipo" to item.type)
-            if (item.weight > 0) add("Peso" to weightUnit.format(item.weight))
-            if (item.type == "Consumabile") {
-                add("Istanze" to maxOf(0, item.quantity).toString())
-                add("Usi/istanza" to maxOf(1, item.usesPerUnit).toString())
-                add("Usi rimanenti" to CharacterRules.consumableTotalUses(item).toString())
-            } else if (item.type == "Altro") {
-                add("Quantità" to maxOf(0, item.quantity).toString())
+            add(strings.type to typeLabel)
+            if (item.weight > 0) add(strings.detailWeight to weightUnit.format(item.weight, strings = strings))
+            if (item.type == "Consumable") {
+                add(strings.detailInstances to maxOf(0, item.quantity).toString())
+                add(strings.detailUsesPerInstance to maxOf(1, item.usesPerUnit).toString())
+                add(strings.detailUsesRemaining to CharacterRules.consumableTotalUses(item).toString())
+            } else if (item.type == "Other") {
+                add(strings.quantity to maxOf(0, item.quantity).toString())
             }
         }
         DetailsOverlayDialog(
             title = item.name,
-            subtitle = item.type,
+            subtitle = typeLabel,
             metadata = meta,
             description = item.description,
             onDismiss = { inspectEquipment = null }
@@ -314,10 +324,11 @@ private fun CompanionEquipmentCardRow(
     onDelete: () -> Unit,
     onInspect: () -> Unit
 ) {
-    val isWeapon = item.type == "Arma"
+    val strings = LocalStrings.current
+    val isWeapon = item.type == "Weapon"
     val isArmorOrShield = CharacterRules.isDefensiveType(item.type)
     val isEquippable = isWeapon || isArmorOrShield
-    val isConsumable = item.type == "Consumabile"
+    val isConsumable = item.type == "Consumable"
     val cardBg = if (isEquippable && item.equipped) AppColors.CardEquipped else AppColors.CardLight
 
     Column(
@@ -337,14 +348,14 @@ private fun CompanionEquipmentCardRow(
             if (isConsumable) {
                 val totalUses = CharacterRules.consumableTotalUses(item)
                 Text(
-                    text = "Usi: $totalUses",
+                    text = strings.usesLabel(totalUses),
                     color = AppColors.Gold,
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.padding(end = 8.dp)
                 )
                 SmallActionButton(
-                    label = "USA",
+                    label = strings.useUpper,
                     color = AppColors.Teal,
                     enabled = totalUses > 0,
                     onClick = onUseConsumable,
@@ -370,7 +381,7 @@ private fun CompanionEquipmentCardRow(
 
         if (item.description.isNotBlank()) {
             Text(
-                text = "Mostra tutto",
+                text = strings.showAll,
                 color = AppColors.Teal,
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Bold,
@@ -391,30 +402,31 @@ private fun CompanionEquipmentCardMetadata(
     isArmorOrShield: Boolean,
     isConsumable: Boolean
 ) {
-    val formattedWeight = weightUnit.format(maxOf(0, item.weight))
+    val strings = LocalStrings.current
+    val formattedWeight = weightUnit.format(maxOf(0, item.weight), strings = strings)
     when {
-        item.type == "Arma" || isArmorOrShield -> {
+        item.type == "Weapon" || isArmorOrShield -> {
             Text(
-                text = CompanionRules.equipmentSummary(companion, item, distanceUnit),
+                text = CompanionRules.equipmentSummary(companion, item, distanceUnit, strings),
                 color = AppColors.Muted,
                 fontSize = 13.sp,
                 lineHeight = 18.sp,
                 modifier = Modifier.padding(top = 4.dp)
             )
-            val prof = if (item.type == "Arma") {
+            val prof = if (item.type == "Weapon") {
                 CompanionRules.isWeaponProficient(companion, item)
             } else {
                 CompanionRules.isArmorProficient(companion, item)
             }
             Text(
-                text = "Competenza: ${if (prof) "★ Sì" else "No"}",
+                text = strings.proficiencyLabel(prof),
                 color = if (prof) AppColors.Gold else AppColors.Muted,
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier.padding(top = 6.dp)
             )
             Text(
-                text = "PESO: $formattedWeight",
+                text = strings.weightUpperLabel(formattedWeight),
                 color = AppColors.Muted,
                 fontSize = 12.sp,
                 modifier = Modifier.padding(top = 4.dp)
@@ -422,7 +434,7 @@ private fun CompanionEquipmentCardMetadata(
         }
         isConsumable -> {
             Text(
-                text = "Istanze: ${maxOf(0, item.quantity)}  ·  Usi/istanza: ${maxOf(1, item.usesPerUnit)}  ·  Peso: $formattedWeight",
+                text = strings.consumableMeta(maxOf(0, item.quantity), maxOf(1, item.usesPerUnit), formattedWeight),
                 color = AppColors.Muted,
                 fontSize = 12.sp,
                 modifier = Modifier.padding(top = 4.dp)
@@ -430,7 +442,7 @@ private fun CompanionEquipmentCardMetadata(
         }
         else -> {
             Text(
-                text = "Peso: $formattedWeight  ·  Quantità: ${maxOf(0, item.quantity)}",
+                text = strings.otherMeta(formattedWeight, maxOf(0, item.quantity)),
                 color = AppColors.Muted,
                 fontSize = 12.sp,
                 modifier = Modifier.padding(top = 4.dp)

@@ -6,6 +6,8 @@ import it.dnd.scheda.domain.model.EquipmentItem
 import it.dnd.scheda.domain.model.FeatureItem
 import it.dnd.scheda.domain.model.HitDieEntry
 import it.dnd.scheda.domain.model.SpellItem
+import it.dnd.scheda.ui.i18n.AppStrings
+import it.dnd.scheda.ui.i18n.StringsIt
 import java.text.Collator
 import java.util.Locale
 import kotlin.math.floor
@@ -15,15 +17,24 @@ object CharacterRules {
 
     fun formatModifier(value: Int): String = if (value >= 0) "+$value" else value.toString()
 
-    fun abilityName(key: String): String {
-        val idx = DnDConstants.ABILITY_KEYS.indexOf(key)
-        return if (idx >= 0) DnDConstants.ABILITY_NAMES[idx] else key
+    fun abilityName(key: String, strings: AppStrings = StringsIt): String = strings.abilityName(key)
+
+    fun abilityKeyFromName(name: String): String {
+        val idx = DnDConstants.ABILITY_NAMES.indexOfFirst { it.equals(name.trim(), ignoreCase = true) }
+        if (idx >= 0) return DnDConstants.ABILITY_KEYS[idx]
+        return when (name.trim().lowercase(Locale.ROOT)) {
+            "str", "for", "forza" -> "str"
+            "dex", "des", "destrezza" -> "dex"
+            "con", "cos", "costituzione" -> "con"
+            "int", "intelligenza" -> "int"
+            "wis", "sag", "saggezza" -> "wis"
+            "cha", "car", "carisma" -> "cha"
+            else -> "str"
+        }
     }
 
     fun abilityModifierByName(sheet: CharacterSheet, name: String): Int {
-        val idx = DnDConstants.ABILITY_NAMES.indexOf(name)
-        if (idx < 0) return 0
-        val key = DnDConstants.ABILITY_KEYS[idx]
+        val key = abilityKeyFromName(name)
         return modifier(sheet.stats[key] ?: 10)
     }
 
@@ -45,11 +56,11 @@ object CharacterRules {
         return baseMod + skillProficiencyBonus(level, sheet.proficiency)
     }
 
-    fun skillsForAbilitySorted(abilityKey: String): List<Int> {
-        val collator = Collator.getInstance(Locale.ITALIAN)
+    fun skillsForAbilitySorted(abilityKey: String, strings: AppStrings = StringsIt): List<Int> {
+        val collator = Collator.getInstance(strings.locale)
         return DnDConstants.SKILL_ABILITIES.indices
             .filter { DnDConstants.SKILL_ABILITIES[it] == abilityKey }
-            .sortedWith { a, b -> collator.compare(DnDConstants.SKILL_NAMES[a], DnDConstants.SKILL_NAMES[b]) }
+            .sortedWith { a, b -> collator.compare(strings.skillName(a), strings.skillName(b)) }
     }
 
     fun savingThrowBonus(sheet: CharacterSheet, abilityKey: String): Int {
@@ -59,29 +70,29 @@ object CharacterRules {
     }
 
     fun passivePerception(sheet: CharacterSheet): Int {
-        val perceptionIndex = 12 // "Percezione"
+        val perceptionIndex = 12 // Perception
         return 10 + skillBonus(sheet, perceptionIndex)
     }
 
     fun initiativeTotal(sheet: CharacterSheet): Int {
-        return modifier(sheet.stats["des"] ?: 10) + sheet.initiativeBonus
+        return modifier(sheet.stats["dex"] ?: 10) + sheet.initiativeBonus
     }
 
     fun defaultDexterityCap(category: String): Int = when (category) {
-        "Media" -> 2
-        "Pesante" -> 0
+        "Medium" -> 2
+        "Heavy" -> 0
         else -> -1
     }
 
     fun defaultArmorBase(category: String): Int = when (category) {
-        "Media" -> 13
-        "Pesante" -> 16
-        "Leggera" -> 11
-        "Speciale" -> 10
+        "Medium" -> 13
+        "Heavy" -> 16
+        "Light" -> 11
+        "Special" -> 10
         else -> 0
     }
 
-    fun isDefensiveType(type: String): Boolean = type == "Armatura" || type == "Scudo"
+    fun isDefensiveType(type: String): Boolean = type == "Armor" || type == "Shield"
 
     fun isWeaponProficient(sheet: CharacterSheet, item: EquipmentItem): Boolean {
         val matchesSpecific = sheet.otherWeaponProficiencies.any {
@@ -91,8 +102,8 @@ object CharacterRules {
     }
 
     fun isArmorProficient(sheet: CharacterSheet, item: EquipmentItem): Boolean {
-        if (item.type == "Armatura" && item.category == "Speciale") return true
-        val cat = if (item.type == "Scudo" || item.category == "Scudo") "Scudi" else item.category
+        if (item.type == "Armor" && item.category == "Special") return true
+        val cat = if (item.type == "Shield" || item.category == "Shield") "Shields" else item.category
         val matchesSpecific = sheet.otherArmorProficiencies.any {
             it.trim().equals(item.name.trim(), ignoreCase = true)
         }
@@ -100,7 +111,7 @@ object CharacterRules {
     }
 
     fun armorEffectiveBase(sheet: CharacterSheet, item: EquipmentItem): Int {
-        return if (item.category == "Speciale") {
+        return if (item.category == "Special") {
             10 + abilityModifierByName(sheet, item.armorAbility)
         } else {
             if (item.armorBase > 0) item.armorBase else defaultArmorBase(item.category)
@@ -109,7 +120,7 @@ object CharacterRules {
 
     fun armorClassBase(sheet: CharacterSheet): Int {
         var armorBase = 10
-        val dexMod = modifier(sheet.stats["des"] ?: 10)
+        val dexMod = modifier(sheet.stats["dex"] ?: 10)
         var dexCap = -1
         var shieldBonus = 0
         var armorExtraBonus = 0
@@ -117,9 +128,9 @@ object CharacterRules {
 
         for (item in sheet.equipment) {
             if (!isDefensiveType(item.type) || !item.equipped) continue
-            if (item.type == "Armatura") {
+            if (item.type == "Armor") {
                 val base = armorEffectiveBase(sheet, item)
-                val itemDexCap = if (item.category == "Speciale") -1 else item.maxDexBonus
+                val itemDexCap = if (item.category == "Special") -1 else item.maxDexBonus
                 val itemAcWithDex = base + (if (itemDexCap < 0) dexMod else minOf(dexMod, itemDexCap))
                 val currentAcWithDex = armorBase + (if (dexCap < 0) dexMod else minOf(dexMod, dexCap))
                 if (!hasArmor || itemAcWithDex > currentAcWithDex) {
@@ -128,7 +139,7 @@ object CharacterRules {
                     hasArmor = true
                 }
                 armorExtraBonus += item.armorClass
-            } else if (item.type == "Scudo") {
+            } else if (item.type == "Shield") {
                 shieldBonus += item.armorClass
             }
         }
@@ -143,7 +154,7 @@ object CharacterRules {
     fun totalEquipmentWeight(sheet: CharacterSheet): Long {
         var total = 0L
         for (item in sheet.equipment) {
-            val qty = if (item.type == "Altro" || item.type == "Consumabile") {
+            val qty = if (item.type == "Other" || item.type == "Consumable") {
                 maxOf(0, item.quantity).toLong()
             } else {
                 1L
@@ -154,16 +165,16 @@ object CharacterRules {
     }
 
     fun sizeCarryMultiplier(size: String): Double = when (size.trim()) {
-        "Minuscola" -> 0.5
-        "Piccola", "Media", "" -> 1.0
-        "Grande" -> 2.0
-        "Enorme" -> 4.0
-        "Mastodontica" -> 8.0
+        "Tiny" -> 0.5
+        "Small", "Medium", "" -> 1.0
+        "Large" -> 2.0
+        "Huge" -> 4.0
+        "Gargantuan" -> 8.0
         else -> 1.0
     }
 
     fun carryingCapacityPounds(sheet: CharacterSheet): Double {
-        val strScore = (sheet.stats["for"] ?: 10).coerceAtLeast(0)
+        val strScore = (sheet.stats["str"] ?: 10).coerceAtLeast(0)
         return strScore * 15.0 * sizeCarryMultiplier(sheet.size)
     }
 
@@ -245,7 +256,7 @@ object CharacterRules {
         }
 
         val updatedFeatures = sheet.features.map { f ->
-            if (f.recharge == "Riposo breve" && featureMaxUses(sheet, f) > 0) {
+            if (f.recharge == "Short Rest" && featureMaxUses(sheet, f) > 0) {
                 f.copy(used = 0)
             } else f
         }
@@ -281,7 +292,7 @@ object CharacterRules {
     fun completeLongRest(sheet: CharacterSheet): CharacterSheet {
         val resetSlots = sheet.slots.mapValues { (_, slot) -> slot.copy(used = 0) }
         val resetFeatures = sheet.features.map { f ->
-            if ((f.recharge == "Riposo lungo" || f.recharge == "Riposo breve") && featureMaxUses(sheet, f) > 0) {
+            if ((f.recharge == "Long Rest" || f.recharge == "Short Rest") && featureMaxUses(sheet, f) > 0) {
                 f.copy(used = 0)
             } else f
         }
@@ -300,9 +311,10 @@ object CharacterRules {
     fun equipmentSummary(
         sheet: CharacterSheet,
         item: EquipmentItem,
-        distanceUnit: DistanceUnit = DistanceUnit.FEET
+        distanceUnit: DistanceUnit = DistanceUnit.FEET,
+        strings: AppStrings = StringsIt
     ): String {
-        if (item.type == "Arma") {
+        if (item.type == "Weapon") {
             val atkBonus = (if (isWeaponProficient(sheet, item)) sheet.proficiency else 0) +
                 abilityModifierByName(sheet, item.attackAbility) + item.attackBonus
             val dmgBonus = abilityModifierByName(sheet, item.damageAbility) + item.damageBonus
@@ -311,27 +323,27 @@ object CharacterRules {
 
             val props = buildList {
                 if (item.properties.isNotBlank()) add(item.properties.trim())
-                if (item.twoHanded) add("A due mani")
-                add(item.category)
-                add(item.attackType)
+                if (item.twoHanded) add(strings.summaryTwoHanded)
+                add(strings.weaponCategoryName(item.category))
+                add(strings.weaponTypeName(item.attackType))
             }.joinToString(", ")
 
-            val rawRangeCells = if (item.attackType == "Distanza") item.range else item.reach
-            val formattedRange = distanceUnit.formatCellRangeString(rawRangeCells)
+            val rawRangeCells = if (item.attackType == "Ranged") item.range else item.reach
+            val formattedRange = distanceUnit.formatCellRangeString(rawRangeCells, strings = strings)
             val rangeStr = formattedRange.ifEmpty { "—" }
-            val rangeLabel = if (item.attackType == "Distanza") "Gittata" else "Portata"
+            val rangeLabel = if (item.attackType == "Ranged") strings.summaryRange else strings.summaryReach
 
             return buildString {
-                append("Attacco: ").append(formatModifier(atkBonus))
-                append("\nDanno: ").append(damageStr)
-                append("\nTipo: ").append(item.damageType)
-                append("\nProprietà: ").append(props)
-                append("\n").append(rangeLabel).append(": ").append(rangeStr)
+                append(strings.summaryAttack).append(": ").append(formatModifier(atkBonus))
+                append('\n').append(strings.summaryDamage).append(": ").append(damageStr)
+                append('\n').append(strings.summaryType).append(": ").append(strings.damageTypeName(item.damageType))
+                append('\n').append(strings.summaryProperties).append(": ").append(props)
+                append('\n').append(rangeLabel).append(": ").append(rangeStr)
                 for (extra in item.extraDamage) {
                     if (extra.dice.isNotBlank()) {
-                        append("\nDanno aggiuntivo: ").append(extra.dice.trim())
-                        if (extra.damageType != "Nessuno") {
-                            append(" · ").append(extra.damageType)
+                        append('\n').append(strings.summaryExtraDamage).append(": ").append(extra.dice.trim())
+                        if (extra.damageType != DnDConstants.DAMAGE_TYPE_NONE) {
+                            append(" · ").append(strings.damageTypeName(extra.damageType))
                         }
                     }
                 }
@@ -339,43 +351,44 @@ object CharacterRules {
         }
         if (isDefensiveType(item.type)) {
             return buildString {
-                append(item.category)
-                if (item.type == "Armatura") {
-                    if (item.category == "Speciale") {
+                append(strings.armorCategoryName(item.category))
+                if (item.type == "Armor") {
+                    if (item.category == "Special") {
                         val abilMod = abilityModifierByName(sheet, item.armorAbility)
-                        val dexMod = modifier(sheet.stats["des"] ?: 10)
+                        val dexMod = modifier(sheet.stats["dex"] ?: 10)
                         val totalSpecialAc = 10 + abilMod + dexMod + item.armorClass
-                        append(" · 10 + ").append(item.armorAbility).append(" + DES")
-                        append(" (CA ").append(totalSpecialAc).append(")")
+                        append(" · 10 + ").append(strings.abilityName(item.armorAbility))
+                            .append(" + ").append(strings.abilityShort("dex"))
+                        append(" (").append(strings.summaryAcShort).append(' ').append(totalSpecialAc).append(")")
                     } else {
-                        append(" · CA base ").append(item.armorBase)
-                        append(" · DES max ").append(
-                            if (item.maxDexBonus < 0) "illimitata" else formatModifier(item.maxDexBonus)
+                        append(" · ").append(strings.summaryBaseAc).append(' ').append(item.armorBase)
+                        append(" · ").append(strings.summaryMaxDex).append(' ').append(
+                            if (item.maxDexBonus < 0) strings.summaryUnlimited else formatModifier(item.maxDexBonus)
                         )
                     }
                 }
                 if (item.armorClass != 0) {
-                    append(" · Bonus CA ").append(formatModifier(item.armorClass))
+                    append(" · ").append(strings.summaryAcBonus).append(' ').append(formatModifier(item.armorClass))
                 }
             }
         }
-        return item.type
+        return strings.equipmentTypeName(item.type)
     }
 
-    fun sortByItalianName(names: List<String>): List<Int> {
-        val collator = Collator.getInstance(Locale.ITALIAN).apply {
+    fun sortByLocaleName(names: List<String>, locale: Locale = Locale.ITALIAN): List<Int> {
+        val collator = Collator.getInstance(locale).apply {
             strength = Collator.PRIMARY
         }
         return names.indices.sortedWith { a, b -> collator.compare(names[a], names[b]) }
     }
 
-    fun sortItalianStrings(items: List<String>): List<String> {
+    fun sortStringsByLocale(items: List<String>, locale: Locale = Locale.ITALIAN): List<String> {
         if (items.size <= 1) return items
-        return sortByItalianName(items).map { items[it] }
+        return sortByLocaleName(items, locale).map { items[it] }
     }
 
-    fun casterClassDisplayName(entry: HitDieEntry, fallbackIndex: Int): String {
-        return entry.className.trim().ifBlank { "Classe ${fallbackIndex + 1}" }
+    fun casterClassDisplayName(entry: HitDieEntry, fallbackIndex: Int, strings: AppStrings = StringsIt): String {
+        return entry.className.trim().ifBlank { strings.defaultCasterClassName(fallbackIndex) }
     }
 
     fun effectiveSpellCasterClassId(sheet: CharacterSheet, spell: SpellItem): String {
@@ -434,20 +447,22 @@ object CharacterRules {
 
 fun <T> List<T>.sortedIndicesWhere(
     nameSelector: (T) -> String,
+    locale: Locale = Locale.ITALIAN,
     predicate: (T) -> Boolean
 ): List<Int> {
     val matching = indices.filter { predicate(this[it]) }
-    return CharacterRules.sortByItalianName(matching.map { nameSelector(this[it]) })
+    return CharacterRules.sortByLocaleName(matching.map { nameSelector(this[it]) }, locale)
         .map { matching[it] }
 }
 
 fun List<EquipmentItem>.sortedEquipmentIndicesWhere(
+    locale: Locale = Locale.ITALIAN,
     predicate: (EquipmentItem) -> Boolean
 ): List<Int> {
-    val baseSorted = sortedIndicesWhere({ it.name }, predicate)
+    val baseSorted = sortedIndicesWhere({ it.name }, locale, predicate)
     val (equipped, unequipped) = baseSorted.partition { idx ->
         val item = this[idx]
-        (item.type == "Arma" || CharacterRules.isDefensiveType(item.type)) && item.equipped
+        (item.type == "Weapon" || CharacterRules.isDefensiveType(item.type)) && item.equipped
     }
     return equipped + unequipped
 }

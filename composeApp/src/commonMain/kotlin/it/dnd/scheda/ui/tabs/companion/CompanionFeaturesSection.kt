@@ -26,9 +26,9 @@ import it.dnd.scheda.ui.components.ItemOptionsMenu
 import it.dnd.scheda.ui.components.SectionCard
 import it.dnd.scheda.ui.components.SmallActionButton
 import it.dnd.scheda.ui.components.StepIconButton
+import it.dnd.scheda.ui.i18n.LocalStrings
 import it.dnd.scheda.ui.tabs.features.FeatureFormDialog
 import it.dnd.scheda.ui.theme.AppColors
-import java.util.Locale
 import java.util.UUID
 
 @Composable
@@ -36,6 +36,7 @@ internal fun CompanionFeaturesSection(
     companion: CompanionSheet,
     onUpdateCompanion: (CompanionSheet) -> Unit
 ) {
+    val strings = LocalStrings.current
     val currentCompanion by rememberUpdatedState(companion)
     val currentOnUpdateCompanion by rememberUpdatedState(onUpdateCompanion)
 
@@ -92,8 +93,8 @@ internal fun CompanionFeaturesSection(
         currentOnUpdateCompanion(currentCompanion.copy(features = list))
     }
 
-    val sortedIndices = remember(companion.features, activeCategory) {
-        companion.features.sortedIndicesWhere({ it.name }) { feature ->
+    val sortedIndices = remember(companion.features, activeCategory, strings.language) {
+        companion.features.sortedIndicesWhere({ it.name }, strings.locale) { feature ->
             if (feature.category in categories) {
                 feature.category == activeCategory
             } else {
@@ -103,7 +104,7 @@ internal fun CompanionFeaturesSection(
     }
 
     SectionCard(
-        title = "CAPACITÀ",
+        title = strings.featuresTitle,
         icon = "✦",
         accent = activeAccent
     ) {
@@ -116,11 +117,7 @@ internal fun CompanionFeaturesSection(
             categories.forEachIndexed { idx, categoryName ->
                 val isSelected = idx == safeCatIdx
                 val btnAccent = if (idx == 0) AppColors.Gold else AppColors.Teal
-                val shortLabel = when {
-                    categoryName.contains("Classe", ignoreCase = true) -> "Classe"
-                    categoryName.contains("Razz", ignoreCase = true) -> "Razziali"
-                    else -> categoryName
-                }
+                val shortLabel = strings.featureCategoryShort(categoryName)
 
                 Surface(
                     onClick = { selectedCategoryIdx = idx },
@@ -141,7 +138,7 @@ internal fun CompanionFeaturesSection(
                             .padding(horizontal = 4.dp)
                     ) {
                         Text(
-                            text = shortLabel.uppercase(Locale.ITALIAN),
+                            text = shortLabel.uppercase(strings.locale),
                             color = if (isSelected) btnAccent else AppColors.Muted,
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
@@ -157,7 +154,7 @@ internal fun CompanionFeaturesSection(
 
         if (sortedIndices.isEmpty()) {
             Text(
-                text = "Nessuna voce in ${activeCategory.lowercase(Locale.ITALIAN)}",
+                text = strings.emptyFeatureCategory(strings.featureCategoryName(activeCategory).lowercase(strings.locale)),
                 color = AppColors.Muted,
                 fontSize = 13.sp,
                 modifier = Modifier.padding(bottom = 10.dp)
@@ -212,9 +209,9 @@ internal fun CompanionFeaturesSection(
         }
 
         SmallActionButton(
-            label = "+ AGGIUNGI (${activeCategory.uppercase(Locale.ITALIAN)})",
+            label = strings.addCategoryUpper(strings.featureCategoryName(activeCategory).uppercase(strings.locale)),
             color = activeAccent,
-            onClick = { editingFeature = -1 to FeatureItem(category = activeCategory) },
+            onClick = { editingFeature = -1 to FeatureItem(name = strings.defaultFeatureName, category = activeCategory) },
             modifier = Modifier.fillMaxWidth(),
             height = 42.dp
         )
@@ -237,23 +234,24 @@ internal fun CompanionFeaturesSection(
     inspectFeature?.let { feature ->
         val maxUses = CompanionRules.featureMaxUses(companion, feature)
         val isUnlimited = feature.unlimitedUses || maxUses <= 0
+        val catLabel = strings.featureCategoryName(feature.category)
         val meta = buildList {
-            add("Categoria" to feature.category)
+            add(strings.category to catLabel)
             if (feature.isPassive) {
-                add("Tipo" to "Capacità passiva")
+                add(strings.type to strings.passiveTypeLabel)
             } else {
                 if (!isUnlimited) {
-                    add("Ricarica" to feature.recharge)
+                    add(strings.rechargeLabel to strings.rechargeName(feature.recharge))
                 }
                 add(
-                    "Utilizzi" to if (isUnlimited) "Illimitati"
+                    strings.usesDetailLabel to if (isUnlimited) strings.unlimitedLabel
                     else "${maxUses - feature.used.coerceIn(0, maxUses)} / $maxUses"
                 )
             }
         }
         DetailsOverlayDialog(
             title = feature.name,
-            subtitle = feature.category,
+            subtitle = catLabel,
             metadata = meta,
             description = feature.description,
             onDismiss = { inspectFeature = null }
@@ -271,6 +269,7 @@ private fun CompanionFeatureCardRow(
     onInspect: () -> Unit,
     onUpdateUsed: (Int) -> Unit
 ) {
+    val strings = LocalStrings.current
     val maxUses = CompanionRules.featureMaxUses(companion, feature)
     val used = feature.used.coerceIn(0, maxUses)
 
@@ -292,9 +291,9 @@ private fun CompanionFeatureCardRow(
         }
 
         val metaText = when {
-            feature.isPassive -> "Passiva"
-            feature.unlimitedUses || maxUses <= 0 -> "Utilizzi illimitati"
-            else -> "Utilizzi Rimasti: ${maxUses - used} / $maxUses · ${feature.recharge}"
+            feature.isPassive -> strings.passiveShortLabel
+            feature.unlimitedUses || maxUses <= 0 -> strings.unlimitedUsesLabel
+            else -> strings.usesRemainingLabel(maxUses - used, maxUses, strings.rechargeName(feature.recharge))
         }
         Text(
             text = metaText,
@@ -309,7 +308,7 @@ private fun CompanionFeatureCardRow(
                 modifier = Modifier.padding(top = 6.dp)
             ) {
                 Text(
-                    text = "Descrizione",
+                    text = strings.description,
                     color = AppColors.Teal,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,

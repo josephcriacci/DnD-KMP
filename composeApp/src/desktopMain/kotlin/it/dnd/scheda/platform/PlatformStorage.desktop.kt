@@ -1,13 +1,16 @@
 package it.dnd.scheda.platform
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.toComposeImageBitmap
 import it.dnd.scheda.data.serialization.SettingsSerializer
 import it.dnd.scheda.data.serialization.SheetSerializer
 import it.dnd.scheda.domain.model.AppSettings
 import it.dnd.scheda.domain.model.CharacterSheet
+import it.dnd.scheda.ui.i18n.AppStrings
 import org.jetbrains.skia.Image
 import java.awt.FileDialog
 import java.awt.Frame
@@ -19,7 +22,9 @@ import java.util.UUID
 import javax.imageio.ImageIO
 
 @Composable
-actual fun rememberPlatformBridge(): PlatformBridge {
+actual fun rememberPlatformBridge(stringsProvider: () -> AppStrings): PlatformBridge {
+    val currentStringsProvider by rememberUpdatedState(stringsProvider)
+
     return remember {
         val appDir = File(System.getProperty("user.home"), ".dnd_scheda").apply { mkdirs() }
         val portraitsDir = File(appDir, "portraits").apply { mkdirs() }
@@ -60,7 +65,7 @@ actual fun rememberPlatformBridge(): PlatformBridge {
             }
 
             override fun pickPortraitImage(onSelected: (String) -> Unit) {
-                val dialog = FileDialog(null as Frame?, "Scegli foto personaggio", FileDialog.LOAD).apply {
+                val dialog = FileDialog(null as Frame?, currentStringsProvider().pickPortraitDialogTitle, FileDialog.LOAD).apply {
                     setFilenameFilter { _, name ->
                         val lower = name.lowercase()
                         lower.endsWith(".png") || lower.endsWith(".jpg") ||
@@ -117,7 +122,8 @@ actual fun rememberPlatformBridge(): PlatformBridge {
                 jsonContent: String,
                 onResult: (String) -> Unit
             ) {
-                val dialog = FileDialog(null as Frame?, "Esporta personaggio JSON", FileDialog.SAVE).apply {
+                val activeStrings = currentStringsProvider()
+                val dialog = FileDialog(null as Frame?, activeStrings.exportJsonDialogTitle, FileDialog.SAVE).apply {
                     file = suggestedFileName
                     isVisible = true
                 }
@@ -127,9 +133,9 @@ actual fun rememberPlatformBridge(): PlatformBridge {
                     runCatching {
                         File(dir, file).writeText(jsonContent, StandardCharsets.UTF_8)
                     }.onSuccess {
-                        onResult("Personaggio esportato.")
+                        onResult(activeStrings.jsonExportSuccess)
                     }.onFailure {
-                        onResult("Impossibile scrivere il file JSON.")
+                        onResult(activeStrings.jsonExportError)
                     }
                 }
             }
@@ -138,7 +144,8 @@ actual fun rememberPlatformBridge(): PlatformBridge {
                 onLoaded: (String) -> Unit,
                 onError: (String) -> Unit
             ) {
-                val dialog = FileDialog(null as Frame?, "Importa personaggio JSON", FileDialog.LOAD).apply {
+                val activeStrings = currentStringsProvider()
+                val dialog = FileDialog(null as Frame?, activeStrings.importJsonDialogTitle, FileDialog.LOAD).apply {
                     setFilenameFilter { _, name -> name.lowercase().endsWith(".json") }
                     isVisible = true
                 }
@@ -147,12 +154,12 @@ actual fun rememberPlatformBridge(): PlatformBridge {
                 if (file != null && dir != null) {
                     runCatching {
                         val target = File(dir, file)
-                        require(target.length() <= 10 * 1024 * 1024) { "File troppo grande" }
+                        require(target.length() <= 10 * 1024 * 1024) { activeStrings.fileTooLargeError }
                         target.readText(StandardCharsets.UTF_8)
                     }.onSuccess { content ->
                         onLoaded(content)
                     }.onFailure {
-                        onError("Impossibile importare: file JSON non valido o illeggibile.")
+                        onError(activeStrings.jsonImportError)
                     }
                 }
             }
@@ -162,14 +169,15 @@ actual fun rememberPlatformBridge(): PlatformBridge {
                 sheet: CharacterSheet,
                 onResult: (String) -> Unit
             ) {
+                val activeStrings = currentStringsProvider()
                 val pdfBytes = runCatching {
-                    PdfSheetExporter.generateCharacterPdf(sheet)
+                    PdfSheetExporter.generateCharacterPdf(sheet, activeStrings)
                 }.getOrElse { e ->
-                    onResult("Errore generazione PDF: ${e.message}")
+                    onResult(activeStrings.pdfGenerateError(e.message))
                     return
                 }
 
-                val dialog = FileDialog(null as Frame?, "Esporta scheda PDF", FileDialog.SAVE).apply {
+                val dialog = FileDialog(null as Frame?, activeStrings.exportPdfDialogTitle, FileDialog.SAVE).apply {
                     file = suggestedFileName
                     isVisible = true
                 }
@@ -179,9 +187,9 @@ actual fun rememberPlatformBridge(): PlatformBridge {
                     runCatching {
                         File(dir, file).writeBytes(pdfBytes)
                     }.onSuccess {
-                        onResult("Scheda PDF esportata con successo.")
+                        onResult(activeStrings.pdfExportSuccess)
                     }.onFailure { e ->
-                        onResult("Errore salvataggio PDF: ${e.message}")
+                        onResult(activeStrings.pdfSaveError(e.message))
                     }
                 }
             }

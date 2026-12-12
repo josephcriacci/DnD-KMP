@@ -21,39 +21,41 @@ import it.dnd.scheda.ui.components.AppTextField
 import it.dnd.scheda.ui.components.DropdownSelector
 import it.dnd.scheda.ui.components.FormDialog
 import it.dnd.scheda.ui.components.SmallActionButton
+import it.dnd.scheda.ui.i18n.AppStrings
+import it.dnd.scheda.ui.i18n.LocalStrings
 import it.dnd.scheda.ui.theme.AppColors
 import java.util.UUID
 
-private val EQUIPMENT_TYPES = listOf("Arma", "Armatura", "Scudo", "Consumabile", "Altro")
-private val DAMAGE_TYPE_OPTIONS = listOf("Nessuno") + DnDConstants.DAMAGE_TYPES
+private val DAMAGE_TYPE_KEYS = listOf(DnDConstants.DAMAGE_TYPE_NONE) + DnDConstants.DAMAGE_TYPES
 
 @Stable
 private class EquipmentFormState(
     private val initial: EquipmentItem,
     private val distanceUnit: DistanceUnit,
-    private val weightUnit: WeightUnit
+    private val weightUnit: WeightUnit,
+    private val strings: AppStrings
 ) {
     var name by mutableStateOf(initial.name)
-    var typeIndex by mutableIntStateOf(EQUIPMENT_TYPES.indexOf(initial.type).coerceAtLeast(0))
-    var weightText by mutableStateOf(weightUnit.format(initial.weight, includeUnit = false))
+    var typeIndex by mutableIntStateOf(DnDConstants.EQUIPMENT_TYPES.indexOf(initial.type).coerceAtLeast(0))
+    var weightText by mutableStateOf(weightUnit.format(initial.weight, includeUnit = false, strings = strings))
     var description by mutableStateOf(initial.description)
 
-    // Arma
+    // Weapon
     var weaponCatIdx by mutableIntStateOf(DnDConstants.WEAPON_CATEGORIES.indexOf(initial.category).coerceAtLeast(0))
     var weaponTypeIdx by mutableIntStateOf(DnDConstants.WEAPON_TYPES.indexOf(initial.attackType).coerceAtLeast(0))
     var twoHanded by mutableStateOf(initial.twoHanded)
     var properties by mutableStateOf(initial.properties)
-    var reach by mutableStateOf(distanceUnit.formatCellRangeString(initial.reach, includeUnit = false))
-    var range by mutableStateOf(distanceUnit.formatCellRangeString(initial.range, includeUnit = false))
+    var reach by mutableStateOf(distanceUnit.formatCellRangeString(initial.reach, includeUnit = false, strings = strings))
+    var range by mutableStateOf(distanceUnit.formatCellRangeString(initial.range, includeUnit = false, strings = strings))
     var dice by mutableStateOf(initial.dice)
     var atkAbilityIdx by mutableIntStateOf(DnDConstants.ABILITY_NAMES.indexOf(initial.attackAbility).coerceAtLeast(0))
     var dmgAbilityIdx by mutableIntStateOf(DnDConstants.ABILITY_NAMES.indexOf(initial.damageAbility).coerceAtLeast(0))
-    var dmgTypeIdx by mutableIntStateOf(DAMAGE_TYPE_OPTIONS.indexOf(initial.damageType).coerceAtLeast(0))
+    var dmgTypeIdx by mutableIntStateOf(DAMAGE_TYPE_KEYS.indexOf(initial.damageType).coerceAtLeast(0))
     var attackBonus by mutableIntStateOf(initial.attackBonus)
     var damageBonus by mutableIntStateOf(initial.damageBonus)
     var extraDamages by mutableStateOf(initial.extraDamage)
 
-    // Armatura / Scudo
+    // Armor / Shield
     var armorCatIdx by mutableIntStateOf(DnDConstants.ARMOR_CATEGORIES.indexOf(initial.category).coerceAtLeast(0))
     var armorBase by mutableIntStateOf(initial.armorBase)
     var armorAbilityIdx by mutableIntStateOf(
@@ -64,11 +66,11 @@ private class EquipmentFormState(
     var equipped by mutableStateOf(initial.equipped)
     var manualProficient by mutableStateOf(initial.manualProficient)
 
-    // Consumabile / Altro
+    // Consumable / Other
     var quantity by mutableIntStateOf(maxOf(1, initial.quantity))
     var usesPerUnit by mutableIntStateOf(maxOf(1, initial.usesPerUnit))
 
-    val selectedType: String get() = EQUIPMENT_TYPES[typeIndex]
+    val selectedType: String get() = DnDConstants.EQUIPMENT_TYPES[typeIndex]
 
     fun buildItem(): EquipmentItem {
         val baseId = initial.id.ifBlank { UUID.randomUUID().toString() }
@@ -76,10 +78,10 @@ private class EquipmentFormState(
         val cleanDesc = description.trim()
 
         return when (selectedType) {
-            "Arma" -> initial.copy(
+            "Weapon" -> initial.copy(
                 id = baseId,
-                name = name.trim().ifBlank { "Arma" },
-                type = "Arma",
+                name = name.trim().ifBlank { strings.equipmentTypeName("Weapon") },
+                type = "Weapon",
                 category = DnDConstants.WEAPON_CATEGORIES[weaponCatIdx],
                 attackType = DnDConstants.WEAPON_TYPES[weaponTypeIdx],
                 twoHanded = twoHanded,
@@ -89,7 +91,7 @@ private class EquipmentFormState(
                 dice = dice.trim(),
                 attackAbility = DnDConstants.ABILITY_NAMES[atkAbilityIdx],
                 damageAbility = DnDConstants.ABILITY_NAMES[dmgAbilityIdx],
-                damageType = DAMAGE_TYPE_OPTIONS[dmgTypeIdx],
+                damageType = DAMAGE_TYPE_KEYS[dmgTypeIdx],
                 attackBonus = attackBonus,
                 damageBonus = damageBonus,
                 extraDamage = extraDamages.filter { it.dice.isNotBlank() },
@@ -97,13 +99,13 @@ private class EquipmentFormState(
                 weight = cleanWeight,
                 description = cleanDesc
             )
-            "Armatura" -> {
+            "Armor" -> {
                 val armorCategory = DnDConstants.ARMOR_CATEGORIES[armorCatIdx]
-                val isSpecial = armorCategory == "Speciale"
+                val isSpecial = armorCategory == "Special"
                 initial.copy(
                     id = baseId,
-                    name = name.trim().ifBlank { "Armatura" },
-                    type = "Armatura",
+                    name = name.trim().ifBlank { strings.equipmentTypeName("Armor") },
+                    type = "Armor",
                     category = armorCategory,
                     armorBase = if (isSpecial) 10 else maxOf(0, armorBase),
                     armorAbility = DnDConstants.ABILITY_NAMES[armorAbilityIdx],
@@ -115,21 +117,21 @@ private class EquipmentFormState(
                     description = cleanDesc
                 )
             }
-            "Scudo" -> initial.copy(
+            "Shield" -> initial.copy(
                 id = baseId,
-                name = name.trim().ifBlank { "Scudo" },
-                type = "Scudo",
-                category = "Scudo",
+                name = name.trim().ifBlank { strings.equipmentTypeName("Shield") },
+                type = "Shield",
+                category = "Shield",
                 armorClass = armorClassBonus,
                 equipped = equipped,
                 manualProficient = manualProficient,
                 weight = cleanWeight,
                 description = cleanDesc
             )
-            "Consumabile" -> initial.copy(
+            "Consumable" -> initial.copy(
                 id = baseId,
-                name = name.trim().ifBlank { "Consumabile" },
-                type = "Consumabile",
+                name = name.trim().ifBlank { strings.equipmentTypeName("Consumable") },
+                type = "Consumable",
                 quantity = maxOf(1, quantity),
                 usesPerUnit = maxOf(1, usesPerUnit),
                 currentUnitUsed = initial.currentUnitUsed.coerceIn(0, maxOf(1, usesPerUnit) - 1),
@@ -138,8 +140,8 @@ private class EquipmentFormState(
             )
             else -> initial.copy(
                 id = baseId,
-                name = name.trim().ifBlank { "Oggetto" },
-                type = "Altro",
+                name = name.trim().ifBlank { strings.equipmentTypeName("Other") },
+                type = "Other",
                 quantity = maxOf(1, quantity),
                 weight = cleanWeight,
                 description = cleanDesc
@@ -157,73 +159,82 @@ fun EquipmentFormDialog(
     onDismiss: () -> Unit,
     onSave: (EquipmentItem) -> Unit
 ) {
-    val state = remember(initialItem, distanceUnit, weightUnit) {
-        EquipmentFormState(initialItem, distanceUnit, weightUnit)
+    val strings = LocalStrings.current
+    val state = remember(initialItem, distanceUnit, weightUnit, strings.language) {
+        EquipmentFormState(initialItem, distanceUnit, weightUnit, strings)
+    }
+    val typeLabels = remember(strings.language) {
+        DnDConstants.EQUIPMENT_TYPES.map { strings.equipmentTypeName(it) }
     }
 
     FormDialog(
-        title = if (isNew) "Nuovo oggetto" else "Modifica oggetto",
+        title = if (isNew) strings.newItemTitle else strings.editItemTitle,
         onDismiss = onDismiss,
         onSave = { onSave(state.buildItem()) }
     ) {
-        AppTextField("Nome", state.name, { state.name = it })
-        DropdownSelector("Tipo", EQUIPMENT_TYPES, state.typeIndex, { state.typeIndex = it })
+        AppTextField(strings.name, state.name, { state.name = it })
+        DropdownSelector(strings.type, typeLabels, state.typeIndex, { state.typeIndex = it })
 
         when (state.selectedType) {
-            "Arma" -> WeaponFormFields(state, distanceUnit)
-            "Armatura" -> ArmorFormFields(state)
-            "Scudo" -> ShieldFormFields(state)
-            "Consumabile" -> {
-                AppIntField("Istanze (quantità)", state.quantity, { state.quantity = it })
-                AppIntField("Usi per istanza", state.usesPerUnit, { state.usesPerUnit = it })
+            "Weapon" -> WeaponFormFields(state, distanceUnit)
+            "Armor" -> ArmorFormFields(state)
+            "Shield" -> ShieldFormFields(state)
+            "Consumable" -> {
+                AppIntField(strings.instancesQuantityLabel, state.quantity, { state.quantity = it })
+                AppIntField(strings.usesPerInstanceLabel, state.usesPerUnit, { state.usesPerUnit = it })
             }
-            else -> AppIntField("Quantità", state.quantity, { state.quantity = it })
+            else -> AppIntField(strings.quantity, state.quantity, { state.quantity = it })
         }
 
         AppTextField(
-            label = "Peso unitario (${weightUnit.shortLabel})",
+            label = strings.unitWeightLabel(strings.weightUnitShort(weightUnit)),
             value = state.weightText,
             onValueChange = { state.weightText = it },
             isNumber = weightUnit == WeightUnit.POUNDS
         )
-        AppTextField("Descrizione", state.description, { state.description = it }, singleLine = false, minLines = 3)
+        AppTextField(strings.description, state.description, { state.description = it }, singleLine = false, minLines = 3)
     }
 }
 
 @Composable
 private fun WeaponFormFields(state: EquipmentFormState, distanceUnit: DistanceUnit) {
-    val reachExample = when (distanceUnit) {
-        DistanceUnit.CELLS -> "es. 1 o 2"
-        DistanceUnit.METERS -> "es. 1,5 o 3"
-        DistanceUnit.FEET -> "es. 5 o 10"
+    val strings = LocalStrings.current
+    val unitShort = strings.distanceUnitShort(distanceUnit)
+    val weaponCatLabels = remember(strings.language) {
+        DnDConstants.WEAPON_CATEGORIES.map { strings.weaponCategoryName(it) }
     }
-    val rangeExample = when (distanceUnit) {
-        DistanceUnit.CELLS -> "es. 16/64"
-        DistanceUnit.METERS -> "es. 24/96"
-        DistanceUnit.FEET -> "es. 80/320"
+    val weaponTypeLabels = remember(strings.language) {
+        DnDConstants.WEAPON_TYPES.map { strings.weaponTypeName(it) }
+    }
+    val abilityLabels = remember(strings.language) {
+        DnDConstants.ABILITY_NAMES.map { strings.abilityName(it) }
+    }
+    val damageTypeLabels = remember(strings.language) {
+        DAMAGE_TYPE_KEYS.map { strings.damageTypeName(it) }
     }
 
-    DropdownSelector("Categoria", DnDConstants.WEAPON_CATEGORIES, state.weaponCatIdx, { state.weaponCatIdx = it })
-    DropdownSelector("Tipo attacco", DnDConstants.WEAPON_TYPES, state.weaponTypeIdx, { state.weaponTypeIdx = it })
-    AppCheckRow("Arma a due mani", state.twoHanded, { state.twoHanded = it })
-    AppCheckRow("Competenza manuale su questa arma", state.manualProficient, { state.manualProficient = it })
-    AppTextField("Proprietà (es. Leggera, Accurata)", state.properties, { state.properties = it })
+    DropdownSelector(strings.weaponCategoryLabel, weaponCatLabels, state.weaponCatIdx, { state.weaponCatIdx = it })
+    DropdownSelector(strings.attackTypeLabel, weaponTypeLabels, state.weaponTypeIdx, { state.weaponTypeIdx = it })
+    AppCheckRow(strings.twoHandedCheckLabel, state.twoHanded, { state.twoHanded = it })
+    AppCheckRow(strings.manualWeaponProfLabel, state.manualProficient, { state.manualProficient = it })
+    AppTextField(strings.weaponPropertiesLabel, state.properties, { state.properties = it })
 
     if (state.weaponTypeIdx == 0) {
-        AppTextField("Portata in ${distanceUnit.shortLabel} ($reachExample)", state.reach, { state.reach = it })
+        AppTextField(strings.reachLabel(unitShort, strings.reachExample(distanceUnit)), state.reach, { state.reach = it })
     } else {
-        AppTextField("Gittata in ${distanceUnit.shortLabel} ($rangeExample)", state.range, { state.range = it })
+        AppTextField(strings.rangeLabel(unitShort, strings.rangeExample(distanceUnit)), state.range, { state.range = it })
     }
 
-    AppTextField("Dado danno (es. 1d8)", state.dice, { state.dice = it })
-    DropdownSelector("Caratteristica tiro per colpire", DnDConstants.ABILITY_NAMES, state.atkAbilityIdx, { state.atkAbilityIdx = it })
-    DropdownSelector("Caratteristica danno", DnDConstants.ABILITY_NAMES, state.dmgAbilityIdx, { state.dmgAbilityIdx = it })
-    DropdownSelector("Tipo danno", DAMAGE_TYPE_OPTIONS, state.dmgTypeIdx, { state.dmgTypeIdx = it })
-    AppIntField("Bonus tiro per colpire", state.attackBonus, { state.attackBonus = it })
-    AppIntField("Bonus danno", state.damageBonus, { state.damageBonus = it })
+    AppTextField(strings.damageDiceLabel, state.dice, { state.dice = it })
+    DropdownSelector(strings.attackAbilityLabel, abilityLabels, state.atkAbilityIdx, { state.atkAbilityIdx = it })
+    DropdownSelector(strings.damageAbilityLabel, abilityLabels, state.dmgAbilityIdx, { state.dmgAbilityIdx = it })
+    DropdownSelector(strings.damageTypeLabel, damageTypeLabels, state.dmgTypeIdx, { state.dmgTypeIdx = it })
+    AppIntField(strings.attackBonusLabel, state.attackBonus, { state.attackBonus = it })
+    AppIntField(strings.damageBonusLabel, state.damageBonus, { state.damageBonus = it })
 
     ExtraDamagesEditor(
         extraDamages = state.extraDamages,
+        damageTypeLabels = damageTypeLabels,
         onChange = { state.extraDamages = it }
     )
 }
@@ -231,10 +242,12 @@ private fun WeaponFormFields(state: EquipmentFormState, distanceUnit: DistanceUn
 @Composable
 private fun ExtraDamagesEditor(
     extraDamages: List<ExtraDamage>,
+    damageTypeLabels: List<String>,
     onChange: (List<ExtraDamage>) -> Unit
 ) {
+    val strings = LocalStrings.current
     Spacer(Modifier.height(6.dp))
-    Text("Danni aggiuntivi", color = AppColors.Gold, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+    Text(strings.extraDamagesTitle, color = AppColors.Gold, fontSize = 13.sp, fontWeight = FontWeight.Bold)
     extraDamages.forEachIndexed { idx, extra ->
         Column(
             modifier = Modifier
@@ -243,15 +256,15 @@ private fun ExtraDamagesEditor(
                 .background(AppColors.CardLight, RoundedCornerShape(10.dp))
                 .padding(8.dp)
         ) {
-            AppTextField("Dado extra (es. 1d6)", extra.dice, { newDice ->
+            AppTextField(strings.extraDiceLabel, extra.dice, { newDice ->
                 onChange(extraDamages.toMutableList().apply { this[idx] = extra.copy(dice = newDice) })
             })
-            val exTypeIdx = DAMAGE_TYPE_OPTIONS.indexOf(extra.damageType).coerceAtLeast(0)
-            DropdownSelector("Tipo danno extra", DAMAGE_TYPE_OPTIONS, exTypeIdx, { sel ->
-                onChange(extraDamages.toMutableList().apply { this[idx] = extra.copy(damageType = DAMAGE_TYPE_OPTIONS[sel]) })
+            val exTypeIdx = DAMAGE_TYPE_KEYS.indexOf(extra.damageType).coerceAtLeast(0)
+            DropdownSelector(strings.extraDamageTypeLabel, damageTypeLabels, exTypeIdx, { sel ->
+                onChange(extraDamages.toMutableList().apply { this[idx] = extra.copy(damageType = DAMAGE_TYPE_KEYS[sel]) })
             })
             SmallActionButton(
-                label = "Rimuovi danno extra",
+                label = strings.removeExtraDamageLabel,
                 color = AppColors.RedAccent,
                 onClick = { onChange(extraDamages.toMutableList().apply { removeAt(idx) }) },
                 height = 34.dp
@@ -259,7 +272,7 @@ private fun ExtraDamagesEditor(
         }
     }
     SmallActionButton(
-        label = "+ Aggiungi danno extra",
+        label = strings.addExtraDamageLabel,
         color = AppColors.Teal,
         onClick = { onChange(extraDamages + ExtraDamage()) },
         modifier = Modifier.padding(vertical = 4.dp),
@@ -269,13 +282,24 @@ private fun ExtraDamagesEditor(
 
 @Composable
 private fun ArmorFormFields(state: EquipmentFormState) {
-    val selectedCategory = DnDConstants.ARMOR_CATEGORIES.getOrElse(state.armorCatIdx) { "Leggera" }
-    val isSpecialArmor = selectedCategory == "Speciale"
+    val strings = LocalStrings.current
+    val selectedCategory = DnDConstants.ARMOR_CATEGORIES.getOrElse(state.armorCatIdx) { "Light" }
+    val isSpecialArmor = selectedCategory == "Special"
 
-    DropdownSelector("Categoria armatura", DnDConstants.ARMOR_CATEGORIES, state.armorCatIdx, { sel ->
+    val armorCatLabels = remember(strings.language) {
+        DnDConstants.ARMOR_CATEGORIES.map { strings.armorCategoryName(it) }
+    }
+    val abilityLabels = remember(strings.language) {
+        DnDConstants.ABILITY_NAMES.map { strings.abilityName(it) }
+    }
+    val dexCapLabels = remember(strings.language) {
+        listOf(strings.dexCapNone, "+0", "+1", "+2", "+3", "+4", "+5", "+6")
+    }
+
+    DropdownSelector(strings.armorCategoryLabel, armorCatLabels, state.armorCatIdx, { sel ->
         state.armorCatIdx = sel
         val cat = DnDConstants.ARMOR_CATEGORIES[sel]
-        if (cat == "Speciale") {
+        if (cat == "Special") {
             state.armorBase = 10
             state.maxDexIdx = 0
         } else {
@@ -286,25 +310,26 @@ private fun ArmorFormFields(state: EquipmentFormState) {
     })
     if (isSpecialArmor) {
         DropdownSelector(
-            label = "Caratteristica CA (10 + Car. + DES)",
-            options = DnDConstants.ABILITY_NAMES,
+            label = strings.specialArmorAbilityLabel,
+            options = abilityLabels,
             selectedIndex = state.armorAbilityIdx,
             onSelect = { state.armorAbilityIdx = it }
         )
     } else {
-        AppIntField("CA base armatura", state.armorBase, { state.armorBase = it })
-        DropdownSelector("Bonus DES massimo", DnDConstants.DEX_CAP_LABELS, state.maxDexIdx, { state.maxDexIdx = it })
+        AppIntField(strings.armorBaseLabel, state.armorBase, { state.armorBase = it })
+        DropdownSelector(strings.maxDexBonusLabel, dexCapLabels, state.maxDexIdx, { state.maxDexIdx = it })
     }
-    AppIntField("Bonus CA aggiuntivo", state.armorClassBonus, { state.armorClassBonus = it })
-    AppCheckRow("Equipaggiata", state.equipped, { state.equipped = it })
+    AppIntField(strings.extraAcBonusLabel, state.armorClassBonus, { state.armorClassBonus = it })
+    AppCheckRow(strings.equippedLabel, state.equipped, { state.equipped = it })
     if (!isSpecialArmor) {
-        AppCheckRow("Competenza manuale", state.manualProficient, { state.manualProficient = it })
+        AppCheckRow(strings.manualProficiencyLabel, state.manualProficient, { state.manualProficient = it })
     }
 }
 
 @Composable
 private fun ShieldFormFields(state: EquipmentFormState) {
-    AppIntField("Bonus CA scudo (es. 2)", state.armorClassBonus, { state.armorClassBonus = it })
-    AppCheckRow("Equipaggiato", state.equipped, { state.equipped = it })
-    AppCheckRow("Competenza manuale", state.manualProficient, { state.manualProficient = it })
+    val strings = LocalStrings.current
+    AppIntField(strings.shieldAcBonusLabel, state.armorClassBonus, { state.armorClassBonus = it })
+    AppCheckRow(strings.equippedShieldLabel, state.equipped, { state.equipped = it })
+    AppCheckRow(strings.manualProficiencyLabel, state.manualProficient, { state.manualProficient = it })
 }

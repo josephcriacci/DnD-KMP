@@ -20,7 +20,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import it.dnd.scheda.domain.rules.CharacterRules
 import it.dnd.scheda.domain.rules.ConditionInfo
-import it.dnd.scheda.domain.rules.DND_CONDITIONS
+import it.dnd.scheda.ui.i18n.LocalStrings
 import it.dnd.scheda.ui.theme.AppColors
 
 @Composable
@@ -28,13 +28,14 @@ fun HpDamageOrHealDialog(
     hpCurrent: Int,
     hpMax: Int,
     tempHp: Int,
-    title: String = "Punti Ferita",
-    setTempHpLabel: String = "AGGIUNGI COME PF TEMPORANEI",
+    title: String? = null,
+    setTempHpLabel: String? = null,
     onDismiss: () -> Unit,
     onApplyDamage: (Int) -> Unit,
     onApplyHeal: (Int) -> Unit,
     onSetTempHp: (Int) -> Unit
 ) {
+    val strings = LocalStrings.current
     var amountText by remember { mutableStateOf("1") }
 
     AlertDialog(
@@ -42,7 +43,7 @@ fun HpDamageOrHealDialog(
         containerColor = AppColors.Card,
         title = {
             Text(
-                text = title,
+                text = title ?: strings.hpDialogTitle,
                 color = AppColors.Text,
                 fontWeight = FontWeight.Bold
             )
@@ -51,12 +52,12 @@ fun HpDamageOrHealDialog(
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
-                        text = "Attuali: $hpCurrent / $hpMax",
+                        text = strings.hpCurrentLabel(hpCurrent, hpMax),
                         color = AppColors.Muted,
                         fontSize = 13.sp
                     )
                     Text(
-                        text = "Temporanei: $tempHp",
+                        text = strings.hpTempLabel(tempHp),
                         color = if (tempHp > 0) AppColors.Teal else AppColors.Muted,
                         fontSize = 13.sp,
                         fontWeight = if (tempHp > 0) FontWeight.Bold else FontWeight.Normal
@@ -64,7 +65,7 @@ fun HpDamageOrHealDialog(
                 }
 
                 AppTextField(
-                    label = "Quantità",
+                    label = strings.quantity,
                     value = amountText,
                     onValueChange = { amountText = it },
                     isNumber = true
@@ -75,7 +76,7 @@ fun HpDamageOrHealDialog(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     SmallActionButton(
-                        label = "DANNI (−)",
+                        label = strings.damageButton,
                         color = AppColors.RedAccent,
                         onClick = {
                             val amount = maxOf(0, amountText.trim().toIntOrNull() ?: 0)
@@ -85,7 +86,7 @@ fun HpDamageOrHealDialog(
                         height = 42.dp
                     )
                     SmallActionButton(
-                        label = "GUARISCI (+)",
+                        label = strings.healButton,
                         color = AppColors.Teal,
                         onClick = {
                             val amount = maxOf(0, amountText.trim().toIntOrNull() ?: 0)
@@ -97,7 +98,7 @@ fun HpDamageOrHealDialog(
                 }
 
                 SmallActionButton(
-                    label = setTempHpLabel,
+                    label = setTempHpLabel ?: strings.addTempHpButton,
                     color = AppColors.Gold,
                     onClick = {
                         val amount = maxOf(0, amountText.trim().toIntOrNull() ?: 0)
@@ -109,7 +110,7 @@ fun HpDamageOrHealDialog(
 
                 if (tempHp > 0) {
                     SmallActionButton(
-                        label = "AZZERA PF TEMPORANEI",
+                        label = strings.clearTempHpButton,
                         color = AppColors.Muted,
                         onClick = { onSetTempHp(0) },
                         modifier = Modifier.fillMaxWidth(),
@@ -120,7 +121,7 @@ fun HpDamageOrHealDialog(
         },
         confirmButton = {
             TextButton(onClick = onDismiss) {
-                Text("CHIUDI", color = AppColors.Muted)
+                Text(strings.closeUpper, color = AppColors.Muted)
             }
         }
     )
@@ -135,16 +136,17 @@ fun TempAcDialog(
     onDismiss: () -> Unit,
     onSave: (Int, String) -> Unit
 ) {
+    val strings = LocalStrings.current
     var bonus by remember { mutableIntStateOf(currentBonus) }
     var note by remember { mutableStateOf(currentNote) }
 
     FormDialog(
-        title = "Modifica temporanea CA",
+        title = strings.tempAcDialogTitle,
         onDismiss = onDismiss,
         onSave = { onSave(bonus.coerceIn(-20, 30), note.trim()) }
     ) {
         Text(
-            text = "CA base: $baseAc  ·  CA totale: ${baseAc + bonus}",
+            text = strings.tempAcSummary(baseAc, baseAc + bonus),
             color = AppColors.Text,
             fontSize = 14.sp,
             fontWeight = FontWeight.SemiBold,
@@ -159,7 +161,7 @@ fun TempAcDialog(
                 .padding(horizontal = 12.dp, vertical = 10.dp)
         ) {
             Text(
-                text = "Modificatore temporaneo",
+                text = strings.tempAcModifierLabel,
                 color = AppColors.Text,
                 fontSize = 13.sp,
                 modifier = Modifier.weight(1f)
@@ -188,7 +190,7 @@ fun TempAcDialog(
 
         if (showFullQuickEffects) {
             Text(
-                text = "EFFETTI RAPIDI",
+                text = strings.quickEffectsUpper,
                 color = AppColors.Gold,
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Bold,
@@ -200,21 +202,21 @@ fun TempAcDialog(
                 modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp)
             ) {
                 SmallActionButton(
-                    label = "+2 Scudo della fede",
+                    label = strings.quickShieldOfFaithLabel,
                     color = AppColors.Teal,
                     onClick = {
                         bonus = 2
-                        note = "Scudo della fede"
+                        note = strings.quickShieldOfFaithNote
                     },
                     modifier = Modifier.weight(1f),
                     height = 38.dp
                 )
                 SmallActionButton(
-                    label = "+2 Mezza copertura",
+                    label = strings.quickHalfCoverLabel,
                     color = AppColors.Teal,
                     onClick = {
                         bonus = 2
-                        note = "Mezza copertura"
+                        note = strings.quickHalfCoverNote
                     },
                     modifier = Modifier.weight(1f),
                     height = 38.dp
@@ -226,17 +228,17 @@ fun TempAcDialog(
                 modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp)
             ) {
                 SmallActionButton(
-                    label = "+5 Scudo",
+                    label = strings.quickShieldSpellLabel,
                     color = AppColors.Gold,
                     onClick = {
                         bonus = 5
-                        note = "Scudo"
+                        note = strings.quickShieldSpellNote
                     },
                     modifier = Modifier.weight(1f),
                     height = 38.dp
                 )
                 SmallActionButton(
-                    label = "Azzera (0)",
+                    label = strings.resetZeroButton,
                     color = AppColors.Muted,
                     onClick = {
                         bonus = 0
@@ -252,17 +254,17 @@ fun TempAcDialog(
                 modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp)
             ) {
                 SmallActionButton(
-                    label = "+2 Scudo della fede",
+                    label = strings.quickShieldOfFaithLabel,
                     color = AppColors.Teal,
                     onClick = {
                         bonus = 2
-                        note = "Scudo della fede"
+                        note = strings.quickShieldOfFaithNote
                     },
                     modifier = Modifier.weight(1f),
                     height = 38.dp
                 )
                 SmallActionButton(
-                    label = "Azzera (0)",
+                    label = strings.resetZeroButton,
                     color = AppColors.Muted,
                     onClick = {
                         bonus = 0
@@ -275,7 +277,7 @@ fun TempAcDialog(
         }
 
         AppTextField(
-            label = if (showFullQuickEffects) "Nota (facoltativa, es. Scudo della fede)" else "Nota (facoltativa)",
+            label = if (showFullQuickEffects) strings.tempAcNoteLabelFull else strings.tempAcNoteLabelSimple,
             value = note,
             onValueChange = { note = it }
         )
@@ -285,34 +287,41 @@ fun TempAcDialog(
 @Composable
 fun ConditionsSelectionDialog(
     activeConditions: List<String>,
-    title: String = "Condizioni",
-    headerText: (Int) -> String = { count -> "Seleziona le condizioni attive sul personaggio ($count):" },
+    title: String? = null,
+    headerText: ((Int) -> String)? = null,
     onDismiss: () -> Unit,
     onSave: (List<String>) -> Unit
 ) {
+    val strings = LocalStrings.current
     var selectedConditions by remember { mutableStateOf(activeConditions.toSet()) }
     var inspectCondition by remember { mutableStateOf<ConditionInfo?>(null) }
 
+    val sortedConditions = remember(strings) {
+        val order = CharacterRules.sortByLocaleName(strings.conditions.map { it.name }, strings.locale)
+        order.map { strings.conditions[it] }
+    }
+
     FormDialog(
-        title = title,
+        title = title ?: strings.conditionsDialogTitle,
         onDismiss = onDismiss,
         onSave = {
-            val ordered = DND_CONDITIONS
-                .map { it.name }
+            val ordered = sortedConditions
+                .map { it.key }
                 .filter { it in selectedConditions }
             onSave(ordered)
         }
     ) {
         Text(
-            text = headerText(selectedConditions.size),
+            text = headerText?.invoke(selectedConditions.size)
+                ?: strings.conditionsCharacterHeader(selectedConditions.size),
             color = AppColors.Muted,
             fontSize = 13.sp,
             modifier = Modifier.padding(bottom = 8.dp)
         )
 
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            DND_CONDITIONS.forEach { condition ->
-                val isSelected = condition.name in selectedConditions
+            sortedConditions.forEach { condition ->
+                val isSelected = condition.key in selectedConditions
 
                 Surface(
                     shape = RoundedCornerShape(12.dp),
@@ -322,9 +331,9 @@ fun ConditionsSelectionDialog(
                         .fillMaxWidth()
                         .clickable {
                             selectedConditions = if (isSelected) {
-                                selectedConditions - condition.name
+                                selectedConditions - condition.key
                             } else {
-                                selectedConditions + condition.name
+                                selectedConditions + condition.key
                             }
                         }
                 ) {
@@ -336,9 +345,9 @@ fun ConditionsSelectionDialog(
                             checked = isSelected,
                             onCheckedChange = { checked ->
                                 selectedConditions = if (checked) {
-                                    selectedConditions + condition.name
+                                    selectedConditions + condition.key
                                 } else {
-                                    selectedConditions - condition.name
+                                    selectedConditions - condition.key
                                 }
                             },
                             colors = CheckboxDefaults.colors(
@@ -356,7 +365,7 @@ fun ConditionsSelectionDialog(
                                 fontWeight = FontWeight.Bold
                             )
                             Text(
-                                text = "Mostra tutto",
+                                text = strings.showAll,
                                 color = AppColors.Teal,
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold,
@@ -374,7 +383,11 @@ fun ConditionsSelectionDialog(
     inspectCondition?.let { cond ->
         DetailsOverlayDialog(
             title = cond.name,
-            subtitle = if (cond.name in selectedConditions) "Condizione attiva" else "Condizione · D&D 5e 2014",
+            subtitle = if (cond.key in selectedConditions) {
+                strings.conditionActiveSubtitle
+            } else {
+                strings.conditionDefaultSubtitle
+            },
             metadata = emptyList(),
             description = cond.effect,
             onDismiss = { inspectCondition = null }

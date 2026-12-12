@@ -15,6 +15,10 @@ import androidx.compose.ui.unit.dp
 import it.dnd.scheda.domain.model.AppSettings
 import it.dnd.scheda.domain.model.CharacterSheet
 import it.dnd.scheda.platform.rememberPlatformBridge
+import it.dnd.scheda.ui.i18n.AppStrings
+import it.dnd.scheda.ui.i18n.LocalStrings
+import it.dnd.scheda.ui.i18n.StringsIt
+import it.dnd.scheda.ui.i18n.stringsFor
 import it.dnd.scheda.ui.screens.CharacterListScreen
 import it.dnd.scheda.ui.screens.CharacterSheetScreen
 import it.dnd.scheda.ui.screens.OptionsScreen
@@ -23,12 +27,16 @@ import kotlinx.coroutines.launch
 
 @Composable
 fun DnDSchedaApp() {
-    val bridge = rememberPlatformBridge()
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
 
-    var characters by remember { mutableStateOf(bridge.loadCharacters()) }
+    val stringsRef = remember { object { var value: AppStrings = StringsIt } }
+    val bridge = rememberPlatformBridge { stringsRef.value }
     var settings by remember { mutableStateOf(bridge.loadSettings()) }
+    val activeStrings = remember(settings.language) { stringsFor(settings.language) }
+    stringsRef.value = activeStrings
+
+    var characters by remember { mutableStateOf(bridge.loadCharacters()) }
     var activeCharacterId by remember { mutableStateOf<String?>(null) }
     var showOptions by remember { mutableStateOf(false) }
 
@@ -53,63 +61,65 @@ fun DnDSchedaApp() {
         onSurface = AppColors.Text
     )
 
-    MaterialTheme(colorScheme = colorScheme) {
-        Box(modifier = Modifier.fillMaxSize()) {
-            val activeSheet = characters.find { it.id == activeCharacterId }
+    CompositionLocalProvider(LocalStrings provides activeStrings) {
+        MaterialTheme(colorScheme = colorScheme) {
+            Box(modifier = Modifier.fillMaxSize()) {
+                val activeSheet = characters.find { it.id == activeCharacterId }
 
-            when {
-                showOptions -> {
-                    OptionsScreen(
-                        settings = settings,
-                        onUpdateSettings = ::persistSettings,
-                        onBack = { showOptions = false }
-                    )
+                when {
+                    showOptions -> {
+                        OptionsScreen(
+                            settings = settings,
+                            onUpdateSettings = ::persistSettings,
+                            onBack = { showOptions = false }
+                        )
+                    }
+                    activeSheet != null -> {
+                        CharacterSheetScreen(
+                            sheet = activeSheet,
+                            bridge = bridge,
+                            distanceUnit = settings.distanceUnit,
+                            weightUnit = settings.weightUnit,
+                            onUpdateSheet = { updated ->
+                                persist(characters.map { if (it.id == updated.id) updated else it })
+                            },
+                            onBackToRoster = { activeCharacterId = null }
+                        )
+                    }
+                    else -> {
+                        CharacterListScreen(
+                            characters = characters,
+                            bridge = bridge,
+                            onCreateCharacter = {
+                                val created = CharacterSheet(name = activeStrings.defaultNewCharacterName)
+                                persist(characters + created)
+                                activeCharacterId = created.id
+                            },
+                            onOpenCharacter = { sheet -> activeCharacterId = sheet.id },
+                            onOpenOptions = { showOptions = true },
+                            onImportCharacter = { imported ->
+                                persist(characters + imported)
+                            },
+                            onDeleteCharacter = { id ->
+                                persist(characters.filterNot { it.id == id })
+                            },
+                            onShowMessage = { msg ->
+                                scope.launch { snackbarHostState.showSnackbar(msg) }
+                            }
+                        )
+                    }
                 }
-                activeSheet != null -> {
-                    CharacterSheetScreen(
-                        sheet = activeSheet,
-                        bridge = bridge,
-                        distanceUnit = settings.distanceUnit,
-                        weightUnit = settings.weightUnit,
-                        onUpdateSheet = { updated ->
-                            persist(characters.map { if (it.id == updated.id) updated else it })
-                        },
-                        onBackToRoster = { activeCharacterId = null }
-                    )
-                }
-                else -> {
-                    CharacterListScreen(
-                        characters = characters,
-                        bridge = bridge,
-                        onCreateCharacter = {
-                            val created = CharacterSheet()
-                            persist(characters + created)
-                            activeCharacterId = created.id
-                        },
-                        onOpenCharacter = { sheet -> activeCharacterId = sheet.id },
-                        onOpenOptions = { showOptions = true },
-                        onImportCharacter = { imported ->
-                            persist(characters + imported)
-                        },
-                        onDeleteCharacter = { id ->
-                            persist(characters.filterNot { it.id == id })
-                        },
-                        onShowMessage = { msg ->
-                            scope.launch { snackbarHostState.showSnackbar(msg) }
-                        }
-                    )
-                }
-            }
 
-            SnackbarHost(
-                hostState = snackbarHostState,
-                modifier = Modifier.align(Alignment.BottomCenter).padding(16.dp)
-            ) { data ->
-                Snackbar(
-                    snackbarData = data,
-                    containerColor = AppColors.CardLight,
-                    contentColor = AppColors.Text
-                )
+                SnackbarHost(
+                    hostState = snackbarHostState,
+                    modifier = Modifier.align(Alignment.BottomCenter).padding(16.dp)
+                ) { data ->
+                    Snackbar(
+                        snackbarData = data,
+                        containerColor = AppColors.CardLight,
+                        contentColor = AppColors.Text
+                    )
+                }
             }
         }
     }

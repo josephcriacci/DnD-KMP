@@ -31,8 +31,8 @@ import it.dnd.scheda.ui.components.ItemOptionsMenu
 import it.dnd.scheda.ui.components.SectionCard
 import it.dnd.scheda.ui.components.SmallActionButton
 import it.dnd.scheda.ui.components.StepIconButton
+import it.dnd.scheda.ui.i18n.LocalStrings
 import it.dnd.scheda.ui.theme.AppColors
-import java.util.Locale
 import java.util.UUID
 
 @Composable
@@ -40,6 +40,7 @@ fun FeaturesTabContent(
     sheet: CharacterSheet,
     onUpdateSheet: (CharacterSheet) -> Unit
 ) {
+    val strings = LocalStrings.current
     val currentSheet by rememberUpdatedState(sheet)
     val currentOnUpdateSheet by rememberUpdatedState(onUpdateSheet)
 
@@ -96,8 +97,8 @@ fun FeaturesTabContent(
         currentOnUpdateSheet(currentSheet.copy(features = list))
     }
 
-    val sortedIndices = remember(sheet.features, activeCategory) {
-        sheet.features.sortedIndicesWhere({ it.name }) { feature ->
+    val sortedIndices = remember(sheet.features, activeCategory, strings.language) {
+        sheet.features.sortedIndicesWhere({ it.name }, strings.locale) { feature ->
             if (feature.category in categories) {
                 feature.category == activeCategory
             } else {
@@ -107,7 +108,7 @@ fun FeaturesTabContent(
     }
 
     SectionCard(
-        title = "CAPACITÀ",
+        title = strings.featuresTitle,
         icon = "✦",
         accent = activeAccent
     ) {
@@ -120,11 +121,7 @@ fun FeaturesTabContent(
             categories.forEachIndexed { idx, categoryName ->
                 val isSelected = idx == safeCatIdx
                 val btnAccent = if (idx == 0) AppColors.Gold else AppColors.Teal
-                val shortLabel = when {
-                    categoryName.contains("Classe", ignoreCase = true) -> "Classe"
-                    categoryName.contains("Razz", ignoreCase = true) -> "Razziali"
-                    else -> categoryName
-                }
+                val shortLabel = strings.featureCategoryShort(categoryName)
 
                 Surface(
                     onClick = { selectedCategoryIdx = idx },
@@ -145,7 +142,7 @@ fun FeaturesTabContent(
                             .padding(horizontal = 4.dp)
                     ) {
                         Text(
-                            text = shortLabel.uppercase(Locale.ITALIAN),
+                            text = shortLabel.uppercase(strings.locale),
                             color = if (isSelected) btnAccent else AppColors.Muted,
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
@@ -161,7 +158,7 @@ fun FeaturesTabContent(
 
         if (sortedIndices.isEmpty()) {
             Text(
-                text = "Nessuna voce in ${activeCategory.lowercase(Locale.ITALIAN)}",
+                text = strings.emptyFeatureCategory(strings.featureCategoryName(activeCategory).lowercase(strings.locale)),
                 color = AppColors.Muted,
                 fontSize = 13.sp,
                 modifier = Modifier.padding(bottom = 10.dp)
@@ -220,9 +217,9 @@ fun FeaturesTabContent(
         }
 
         SmallActionButton(
-            label = "+ AGGIUNGI (${activeCategory.uppercase(Locale.ITALIAN)})",
+            label = strings.addCategoryUpper(strings.featureCategoryName(activeCategory).uppercase(strings.locale)),
             color = activeAccent,
-            onClick = { editingFeature = -1 to FeatureItem(category = activeCategory) },
+            onClick = { editingFeature = -1 to FeatureItem(name = strings.defaultFeatureName, category = activeCategory) },
             modifier = Modifier.fillMaxWidth(),
             height = 42.dp
         )
@@ -245,23 +242,24 @@ fun FeaturesTabContent(
     inspectFeature?.let { feature ->
         val maxUses = CharacterRules.featureMaxUses(sheet, feature)
         val isUnlimited = feature.unlimitedUses || maxUses <= 0
+        val catLabel = strings.featureCategoryName(feature.category)
         val meta = buildList {
-            add("Categoria" to feature.category)
+            add(strings.category to catLabel)
             if (feature.isPassive) {
-                add("Tipo" to "Capacità passiva")
+                add(strings.type to strings.passiveTypeLabel)
             } else {
                 if (!isUnlimited) {
-                    add("Ricarica" to feature.recharge)
+                    add(strings.rechargeLabel to strings.rechargeName(feature.recharge))
                 }
                 add(
-                    "Utilizzi" to if (isUnlimited) "Illimitati"
+                    strings.usesDetailLabel to if (isUnlimited) strings.unlimitedLabel
                     else "${maxUses - feature.used.coerceIn(0, maxUses)} / $maxUses"
                 )
             }
         }
         DetailsOverlayDialog(
             title = feature.name,
-            subtitle = feature.category,
+            subtitle = catLabel,
             metadata = meta,
             description = feature.description,
             onDismiss = { inspectFeature = null }
@@ -279,6 +277,7 @@ private fun FeatureCardRow(
     onInspect: () -> Unit,
     onUpdateUsed: (Int) -> Unit
 ) {
+    val strings = LocalStrings.current
     val maxUses = CharacterRules.featureMaxUses(sheet, feature)
     val used = feature.used.coerceIn(0, maxUses)
 
@@ -300,9 +299,9 @@ private fun FeatureCardRow(
         }
 
         val metaText = when {
-            feature.isPassive -> "Passiva"
-            feature.unlimitedUses || maxUses <= 0 -> "Utilizzi illimitati"
-            else -> "Utilizzi Rimasti: ${maxUses - used} / $maxUses · ${feature.recharge}"
+            feature.isPassive -> strings.passiveShortLabel
+            feature.unlimitedUses || maxUses <= 0 -> strings.unlimitedUsesLabel
+            else -> strings.usesRemainingLabel(maxUses - used, maxUses, strings.rechargeName(feature.recharge))
         }
         Text(
             text = metaText,
@@ -317,7 +316,7 @@ private fun FeatureCardRow(
                 modifier = Modifier.padding(top = 6.dp)
             ) {
                 Text(
-                    text = "Descrizione",
+                    text = strings.description,
                     color = AppColors.Teal,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
@@ -348,6 +347,7 @@ fun FeatureFormDialog(
     onDismiss: () -> Unit,
     onSave: (FeatureItem) -> Unit
 ) {
+    val strings = LocalStrings.current
     var name by remember { mutableStateOf(initialFeature.name) }
     var catIdx by remember {
         mutableIntStateOf(DnDConstants.FEATURE_CATEGORIES.indexOf(initialFeature.category).coerceAtLeast(0))
@@ -363,48 +363,58 @@ fun FeatureFormDialog(
     }
     var description by remember { mutableStateOf(initialFeature.description) }
 
+    val categoryLabels = remember(strings.language) {
+        DnDConstants.FEATURE_CATEGORIES.map { strings.featureCategoryName(it) }
+    }
+    val scalingLabels = remember(strings.language) {
+        DnDConstants.FEATURE_USE_SCALING_KEYS.map { strings.featureUseScalingLabel(it) }
+    }
+    val rechargeLabels = remember(strings.language) {
+        DnDConstants.ABILITY_RECHARGES.map { strings.rechargeName(it) }
+    }
+
     FormDialog(
-        title = if (isNew) "Nuova capacità" else "Modifica capacità",
+        title = if (isNew) strings.newFeatureTitle else strings.editFeatureTitle,
         onDismiss = onDismiss,
         onSave = {
             onSave(
                 initialFeature.copy(
                     id = initialFeature.id.ifBlank { UUID.randomUUID().toString() },
-                    name = name.trim().ifBlank { "Capacità" },
+                    name = name.trim().ifBlank { strings.defaultFeatureName },
                     category = DnDConstants.FEATURE_CATEGORIES[catIdx],
                     isPassive = isPassive,
                     unlimitedUses = isPassive || unlimitedUses,
                     baseUses = maxOf(0, baseUses),
                     useScaling = DnDConstants.FEATURE_USE_SCALING_KEYS[scalingIdx],
-                    recharge = if (isPassive || unlimitedUses) "Mai" else DnDConstants.ABILITY_RECHARGES[rechargeIdx],
+                    recharge = if (isPassive || unlimitedUses) "Never" else DnDConstants.ABILITY_RECHARGES[rechargeIdx],
                     description = description.trim()
                 )
             )
         }
     ) {
-        AppTextField("Nome capacità", name, { name = it })
-        DropdownSelector("Categoria", DnDConstants.FEATURE_CATEGORIES, catIdx, { catIdx = it })
-        AppCheckRow("Capacità passiva (nessun utilizzo o ricarica)", isPassive, { isPassive = it })
+        AppTextField(strings.featureNameLabel, name, { name = it })
+        DropdownSelector(strings.category, categoryLabels, catIdx, { catIdx = it })
+        AppCheckRow(strings.passiveCheckLabel, isPassive, { isPassive = it })
 
         if (!isPassive) {
-            AppCheckRow("Utilizzi illimitati", unlimitedUses, { unlimitedUses = it })
+            AppCheckRow(strings.unlimitedUsesCheckLabel, unlimitedUses, { unlimitedUses = it })
             if (!unlimitedUses) {
-                AppIntField("Numero base utilizzi", baseUses, { baseUses = it })
+                AppIntField(strings.baseUsesLabel, baseUses, { baseUses = it })
                 DropdownSelector(
-                    label = "Bonus aggiuntivo agli utilizzi",
-                    options = DnDConstants.FEATURE_USE_SCALING_LABELS,
+                    label = strings.useScalingLabel,
+                    options = scalingLabels,
                     selectedIndex = scalingIdx,
                     onSelect = { scalingIdx = it }
                 )
                 DropdownSelector(
-                    label = "Ricarica",
-                    options = DnDConstants.ABILITY_RECHARGES,
+                    label = strings.rechargeLabel,
+                    options = rechargeLabels,
                     selectedIndex = rechargeIdx,
                     onSelect = { rechargeIdx = it }
                 )
             }
         }
 
-        AppTextField("Descrizione", description, { description = it }, singleLine = false, minLines = 10)
+        AppTextField(strings.description, description, { description = it }, singleLine = false, minLines = 10)
     }
 }

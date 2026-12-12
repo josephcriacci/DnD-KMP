@@ -12,9 +12,9 @@ data class SpellSlot(
 @Serializable
 data class SpellItem(
     val id: String = UUID.randomUUID().toString(),
-    val name: String = "Incantesimo",
+    val name: String = "Spell",
     val level: Int = 0,
-    val school: String = "Abiurazione",
+    val school: String = "Abjuration",
     val concentration: Boolean = false,
     val ritual: Boolean = false,
     val description: String = "",

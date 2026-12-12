@@ -20,6 +20,7 @@ import it.dnd.scheda.domain.rules.CharacterRules
 import it.dnd.scheda.ui.components.SectionCard
 import it.dnd.scheda.ui.components.SmallActionButton
 import it.dnd.scheda.ui.components.StepIconButton
+import it.dnd.scheda.ui.i18n.LocalStrings
 import it.dnd.scheda.ui.theme.AppColors
 
 @Composable
@@ -29,7 +30,8 @@ internal fun RestsSection(
     onShortRest: () -> Unit,
     onLongRest: () -> Unit
 ) {
-    SectionCard(title = "RIPOSI", icon = "☾", accent = AppColors.Gold) {
+    val strings = LocalStrings.current
+    SectionCard(title = strings.restsTitle, icon = "☾", accent = AppColors.Gold) {
         val maxShortRests = sheet.totalLevel.coerceAtLeast(1)
         val shortRestsUsed = sheet.shortRestsUsed.coerceIn(0, maxShortRests)
         val shortRestsRemaining = (maxShortRests - shortRestsUsed).coerceAtLeast(0)
@@ -49,7 +51,7 @@ internal fun RestsSection(
         }
 
         Text(
-            text = "Riposi brevi disponibili: $shortRestsRemaining / $maxShortRests",
+            text = strings.shortRestsAvailable(shortRestsRemaining, maxShortRests),
             color = if (hasShortRestsLeft) AppColors.Teal else AppColors.RedAccent,
             fontSize = 15.sp,
             fontWeight = FontWeight.Bold,
@@ -57,7 +59,7 @@ internal fun RestsSection(
         )
 
         Text(
-            text = "Dadi vita disponibili: $pooledDiceSummary",
+            text = strings.hitDiceAvailable(pooledDiceSummary),
             color = AppColors.Text,
             fontSize = 16.sp,
             modifier = Modifier.padding(bottom = 10.dp)
@@ -71,14 +73,14 @@ internal fun RestsSection(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 SmallActionButton(
-                    label = "Riposo Breve",
+                    label = strings.shortRestButton,
                     color = shortRestBtnColor,
                     onClick = onShortRest,
                     modifier = Modifier.weight(1f),
                     height = 48.dp
                 )
                 SmallActionButton(
-                    label = "Riposo lungo",
+                    label = strings.longRestButton,
                     color = AppColors.Gold,
                     onClick = onLongRest,
                     modifier = Modifier.weight(1f),
@@ -87,7 +89,7 @@ internal fun RestsSection(
             }
         } else {
             SmallActionButton(
-                label = "Riposo Breve",
+                label = strings.shortRestButton,
                 color = shortRestBtnColor,
                 onClick = onShortRest,
                 modifier = Modifier.fillMaxWidth(),
@@ -95,7 +97,7 @@ internal fun RestsSection(
             )
             Spacer(Modifier.height(8.dp))
             SmallActionButton(
-                label = "Riposo lungo",
+                label = strings.longRestButton,
                 color = AppColors.Gold,
                 onClick = onLongRest,
                 modifier = Modifier.fillMaxWidth(),
@@ -104,7 +106,7 @@ internal fun RestsSection(
         }
 
         Text(
-            text = "Puoi effettuare un numero di riposi brevi pari al livello totale ($maxShortRests). Durante il riposo breve puoi scegliere se e quanti dadi vita spendere per ciascun tipo; tiri e punti ferita vanno aggiornati manualmente. Riposi brevi e dadi vita si ricaricano con il riposo lungo.",
+            text = strings.restsHelpText(maxShortRests),
             color = AppColors.Muted,
             fontSize = 12.sp,
             lineHeight = 17.sp,
@@ -120,6 +122,7 @@ internal fun ShortRestDialog(
     onDismiss: () -> Unit,
     onConfirm: (Map<Int, Int>) -> Unit
 ) {
+    val strings = LocalStrings.current
     var spentBySize by remember(totalsBySize, usedBySize) {
         mutableStateOf(totalsBySize.keys.associateWith { 0 })
     }
@@ -133,7 +136,7 @@ internal fun ShortRestDialog(
         containerColor = AppColors.Card,
         title = {
             Text(
-                text = "Riposo breve",
+                text = strings.shortRestDialogTitle,
                 color = AppColors.Text,
                 fontWeight = FontWeight.Bold
             )
@@ -144,7 +147,7 @@ internal fun ShortRestDialog(
                 modifier = Modifier.verticalScroll(rememberScrollState())
             ) {
                 Text(
-                    text = "Verranno ricaricate le capacità configurate per il riposo breve. Puoi scegliere quanti dadi vita spendere (lascia a 0 per non spenderne); l'app non tirerà i dadi e non modificherà i punti ferita.",
+                    text = strings.shortRestDialogDescription,
                     color = AppColors.Muted,
                     fontSize = 13.sp,
                     lineHeight = 18.sp
@@ -152,7 +155,7 @@ internal fun ShortRestDialog(
 
                 if (totalAvailable > 0) {
                     Text(
-                        text = "Dadi vita da spendere (selezionati: $totalSelected):",
+                        text = strings.hitDiceToSpend(totalSelected),
                         color = AppColors.Gold,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold
@@ -178,7 +181,7 @@ internal fun ShortRestDialog(
                                     fontWeight = FontWeight.Bold
                                 )
                                 Text(
-                                    text = "Disponibili: ${available}d${dieSize} (su $total)",
+                                    text = strings.hitDiceAvailableDetail(available, dieSize, total),
                                     color = AppColors.Muted,
                                     fontSize = 12.sp
                                 )
@@ -222,7 +225,7 @@ internal fun ShortRestDialog(
                     }
                 } else {
                     Text(
-                        text = "Nessun dado vita disponibile da spendere.",
+                        text = strings.noHitDiceAvailable,
                         color = AppColors.Muted,
                         fontSize = 13.sp,
                         fontWeight = FontWeight.SemiBold
@@ -232,12 +235,12 @@ internal fun ShortRestDialog(
         },
         confirmButton = {
             TextButton(onClick = { onConfirm(spentBySize) }) {
-                Text("RIPOSA", color = AppColors.Teal, fontWeight = FontWeight.Bold)
+                Text(strings.restUpper, color = AppColors.Teal, fontWeight = FontWeight.Bold)
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("ANNULLA", color = AppColors.Muted)
+                Text(strings.cancelUpper, color = AppColors.Muted)
             }
         }
     )

@@ -20,6 +20,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import it.dnd.scheda.platform.PlatformBridge
+import it.dnd.scheda.ui.i18n.LocalStrings
 import it.dnd.scheda.ui.theme.AppColors
 
 internal val CenteredButtonTextStyle = TextStyle(
@@ -186,6 +187,7 @@ fun CharacterPortrait(
     bridge: PlatformBridge,
     size: Dp = 64.dp
 ) {
+    val strings = LocalStrings.current
     val bitmap = remember(uriOrPath) { bridge.decodePortrait(uriOrPath) }
     Box(
         contentAlignment = Alignment.Center,
@@ -197,7 +199,7 @@ fun CharacterPortrait(
         if (bitmap != null) {
             Image(
                 bitmap = bitmap,
-                contentDescription = "Ritratto del personaggio",
+                contentDescription = strings.portraitContentDescription,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize()
             )
@@ -217,6 +219,7 @@ fun ItemOptionsMenu(
     onEdit: () -> Unit,
     onDelete: () -> Unit
 ) {
+    val strings = LocalStrings.current
     var expanded by remember { mutableStateOf(false) }
     Box {
         IconButton(
@@ -238,14 +241,14 @@ fun ItemOptionsMenu(
             containerColor = AppColors.Card
         ) {
             DropdownMenuItem(
-                text = { Text("Modifica", color = AppColors.Text) },
+                text = { Text(strings.edit, color = AppColors.Text) },
                 onClick = {
                     expanded = false
                     onEdit()
                 }
             )
             DropdownMenuItem(
-                text = { Text("Elimina", color = AppColors.RedAccent) },
+                text = { Text(strings.delete, color = AppColors.RedAccent) },
                 onClick = {
                     expanded = false
                     onDelete()

@@ -19,6 +19,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import it.dnd.scheda.ui.i18n.LocalStrings
 import it.dnd.scheda.ui.theme.AppColors
 
 @Composable
@@ -30,6 +31,7 @@ fun NumberInputDialog(
     onDismiss: () -> Unit,
     onConfirm: (Int) -> Unit
 ) {
+    val strings = LocalStrings.current
     var rawText by remember { mutableStateOf(initialValue.toString()) }
 
     AlertDialog(
@@ -58,12 +60,12 @@ fun NumberInputDialog(
                 val parsed = rawText.trim().toIntOrNull() ?: initialValue
                 onConfirm(parsed.coerceIn(min, max))
             }) {
-                Text("SALVA", color = AppColors.Teal, fontWeight = FontWeight.Bold)
+                Text(strings.saveUpper, color = AppColors.Teal, fontWeight = FontWeight.Bold)
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("ANNULLA", color = AppColors.Muted)
+                Text(strings.cancelUpper, color = AppColors.Muted)
             }
         }
     )
@@ -77,6 +79,7 @@ fun FormDialog(
     onDelete: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
+    val strings = LocalStrings.current
     Dialog(onDismissRequest = onDismiss) {
         Surface(
             shape = RoundedCornerShape(18.dp),
@@ -107,12 +110,12 @@ fun FormDialog(
                 ) {
                     if (onDelete != null) {
                         TextButton(onClick = onDelete) {
-                            Text("ELIMINA", color = AppColors.RedAccent, fontWeight = FontWeight.Bold)
+                            Text(strings.deleteUpper, color = AppColors.RedAccent, fontWeight = FontWeight.Bold)
                         }
                         Spacer(Modifier.weight(1f))
                     }
                     TextButton(onClick = onDismiss) {
-                        Text("ANNULLA", color = AppColors.Muted)
+                        Text(strings.cancelUpper, color = AppColors.Muted)
                     }
                     Spacer(Modifier.width(8.dp))
                     Button(
@@ -123,7 +126,7 @@ fun FormDialog(
                         ),
                         shape = RoundedCornerShape(10.dp)
                     ) {
-                        Text("SALVA", fontWeight = FontWeight.Bold)
+                        Text(strings.saveUpper, fontWeight = FontWeight.Bold)
                     }
                 }
             }
@@ -139,6 +142,7 @@ fun DetailsOverlayDialog(
     description: String,
     onDismiss: () -> Unit
 ) {
+    val strings = LocalStrings.current
     Dialog(onDismissRequest = onDismiss) {
         Surface(
             shape = RoundedCornerShape(20.dp),
@@ -207,7 +211,7 @@ fun DetailsOverlayDialog(
                 }
                 Spacer(Modifier.height(16.dp))
                 SmallActionButton(
-                    label = "CHIUDI",
+                    label = strings.closeUpper,
                     color = AppColors.Teal,
                     onClick = onDismiss,
                     modifier = Modifier.fillMaxWidth(),

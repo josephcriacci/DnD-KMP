@@ -21,6 +21,7 @@ import it.dnd.scheda.ui.components.AdaptiveMasonryColumns
 import it.dnd.scheda.ui.components.CharacterPortrait
 import it.dnd.scheda.ui.components.SectionCard
 import it.dnd.scheda.ui.components.SmallActionButton
+import it.dnd.scheda.ui.i18n.LocalStrings
 import it.dnd.scheda.ui.theme.AppColors
 import java.util.UUID
 
@@ -35,6 +36,7 @@ fun CharacterListScreen(
     onDeleteCharacter: (String) -> Unit,
     onShowMessage: (String) -> Unit
 ) {
+    val strings = LocalStrings.current
     var characterToDelete by remember { mutableStateOf<CharacterSheet?>(null) }
 
     BoxWithConstraints(
@@ -65,14 +67,14 @@ fun CharacterListScreen(
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "AVVENTURE • 5E 2014",
+                                text = strings.appBrandSubtitle,
                                 color = AppColors.Teal,
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
                                 letterSpacing = 1.4.sp
                             )
                             Text(
-                                text = "I tuoi personaggi",
+                                text = strings.yourCharactersTitle,
                                 color = AppColors.Text,
                                 fontSize = 26.sp,
                                 fontWeight = FontWeight.Bold,
@@ -81,7 +83,7 @@ fun CharacterListScreen(
                         }
                         Spacer(Modifier.width(8.dp))
                         SmallActionButton(
-                            label = "⚙ OPZIONI",
+                            label = strings.optionsButton,
                             color = AppColors.Gold,
                             onClick = onOpenOptions,
                             height = 40.dp
@@ -89,7 +91,7 @@ fun CharacterListScreen(
                     }
 
                     Text(
-                        text = "Schede salvate su questo dispositivo.",
+                        text = strings.savedOnDeviceSubtitle,
                         color = AppColors.Muted,
                         fontSize = 14.sp,
                         modifier = Modifier.padding(top = 4.dp, bottom = 14.dp)
@@ -103,21 +105,21 @@ fun CharacterListScreen(
                             .padding(bottom = 16.dp)
                     ) {
                         SmallActionButton(
-                            label = if (isCompactPhone) "+ NUOVO" else "+ NUOVO PERSONAGGIO",
+                            label = if (isCompactPhone) strings.newCharacterShort else strings.newCharacterFull,
                             color = AppColors.Teal,
                             onClick = onCreateCharacter,
                             modifier = Modifier.weight(1f),
                             height = 46.dp
                         )
                         SmallActionButton(
-                            label = "IMPORTA JSON",
+                            label = strings.importJsonButton,
                             color = AppColors.Muted,
                             onClick = {
                                 bridge.importJsonFile(
                                     onLoaded = { rawJson ->
                                         val decoded = SheetSerializer.decodeSingle(rawJson)
                                         if (decoded == null) {
-                                            onShowMessage("File JSON non valido o formato non supportato.")
+                                            onShowMessage(strings.invalidJsonMessage)
                                         } else {
                                             val savedPortrait = if (decoded.portraitBase64.isNotBlank()) {
                                                 bridge.saveBase64Portrait(decoded.portraitBase64).orEmpty()
@@ -130,7 +132,7 @@ fun CharacterListScreen(
                                                 portraitBase64 = ""
                                             )
                                             onImportCharacter(imported)
-                                            onShowMessage("Personaggio importato.")
+                                            onShowMessage(strings.characterImportedMessage)
                                         }
                                     },
                                     onError = onShowMessage
@@ -142,17 +144,18 @@ fun CharacterListScreen(
                     }
 
                     if (characters.isEmpty()) {
-                        SectionCard(title = "NESSUNA SCHEDA", icon = "✦", accent = AppColors.Gold) {
+                        SectionCard(title = strings.noSheetTitle, icon = "✦", accent = AppColors.Gold) {
                             Text(
-                                text = "Crea un personaggio per iniziare.",
+                                text = strings.noSheetEmptyText,
                                 color = AppColors.Muted,
                                 fontSize = 15.sp
                             )
                         }
                     } else {
-                        val sortedCharacters = remember(characters) {
-                            val order = CharacterRules.sortByItalianName(
-                                characters.map { it.name.trim().ifBlank { "Personaggio" } }
+                        val sortedCharacters = remember(characters, strings.language) {
+                            val order = CharacterRules.sortByLocaleName(
+                                characters.map { it.name.trim().ifBlank { strings.defaultCharacterFallbackName } },
+                                strings.locale
                             )
                             order.map { characters[it] }
                         }
@@ -174,7 +177,7 @@ fun CharacterListScreen(
                                         Spacer(Modifier.width(12.dp))
                                         Column(modifier = Modifier.weight(1f)) {
                                             Text(
-                                                text = character.name.ifBlank { "Personaggio" },
+                                                text = character.name.ifBlank { strings.defaultCharacterFallbackName },
                                                 color = AppColors.Text,
                                                 fontSize = 18.sp,
                                                 fontWeight = FontWeight.Bold
@@ -186,7 +189,7 @@ fun CharacterListScreen(
                                                 if (character.className.isNotBlank()) {
                                                     append(character.className.trim()).append("  ·  ")
                                                 }
-                                                append("Livello ").append(character.level)
+                                                append(strings.levelLabel(character.level))
                                             }
                                             Text(
                                                 text = summary,
@@ -204,14 +207,14 @@ fun CharacterListScreen(
                                         modifier = Modifier.fillMaxWidth()
                                     ) {
                                         SmallActionButton(
-                                            label = "APRI",
+                                            label = strings.openUpper,
                                             color = AppColors.Teal,
                                             onClick = { onOpenCharacter(character) },
                                             modifier = Modifier.weight(1f),
                                             height = 40.dp
                                         )
                                         SmallActionButton(
-                                            label = if (isCompactPhone) "JSON" else "ESPORTA JSON",
+                                            label = if (isCompactPhone) strings.exportJsonShort else strings.exportJsonFull,
                                             color = AppColors.Muted,
                                             onClick = {
                                                 val b64 = if (character.portraitUri.isNotBlank()) {
@@ -225,7 +228,7 @@ fun CharacterListScreen(
                                                 )
                                                 val safeName = character.name.trim()
                                                     .replace(Regex("[^A-Za-z0-9_-]"), "_")
-                                                    .ifBlank { "personaggio" }
+                                                    .ifBlank { "character" }
                                                 bridge.exportJsonFile(
                                                     suggestedFileName = "$safeName.json",
                                                     jsonContent = SheetSerializer.encodeSingle(exportObj),
@@ -236,12 +239,12 @@ fun CharacterListScreen(
                                             height = 40.dp
                                         )
                                         SmallActionButton(
-                                            label = if (isCompactPhone) "PDF" else "ESPORTA PDF",
+                                            label = if (isCompactPhone) strings.exportPdfShort else strings.exportPdfFull,
                                             color = AppColors.Gold,
                                             onClick = {
                                                 val safeName = character.name.trim()
                                                     .replace(Regex("[^A-Za-z0-9_-]"), "_")
-                                                    .ifBlank { "personaggio" }
+                                                    .ifBlank { "character" }
                                                 bridge.exportPdfFile(
                                                     suggestedFileName = "$safeName.pdf",
                                                     sheet = character,
@@ -278,10 +281,10 @@ fun CharacterListScreen(
         AlertDialog(
             onDismissRequest = { characterToDelete = null },
             containerColor = AppColors.Card,
-            title = { Text("Elimina personaggio", color = AppColors.Text, fontWeight = FontWeight.Bold) },
+            title = { Text(strings.deleteCharacterTitle, color = AppColors.Text, fontWeight = FontWeight.Bold) },
             text = {
                 Text(
-                    text = "Eliminare \"${target.name}\" e la relativa scheda?",
+                    text = strings.deleteCharacterMessage(target.name),
                     color = AppColors.Muted
                 )
             },
@@ -290,12 +293,12 @@ fun CharacterListScreen(
                     onDeleteCharacter(target.id)
                     characterToDelete = null
                 }) {
-                    Text("ELIMINA", color = AppColors.RedAccent, fontWeight = FontWeight.Bold)
+                    Text(strings.deleteUpper, color = AppColors.RedAccent, fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { characterToDelete = null }) {
-                    Text("ANNULLA", color = AppColors.Muted)
+                    Text(strings.cancelUpper, color = AppColors.Muted)
                 }
             }
         )

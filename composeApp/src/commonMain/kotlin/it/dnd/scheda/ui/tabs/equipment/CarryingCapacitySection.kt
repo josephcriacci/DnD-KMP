@@ -19,6 +19,7 @@ import it.dnd.scheda.domain.model.DistanceUnit
 import it.dnd.scheda.domain.model.WeightUnit
 import it.dnd.scheda.domain.rules.CharacterRules
 import it.dnd.scheda.ui.components.SectionCard
+import it.dnd.scheda.ui.i18n.LocalStrings
 import it.dnd.scheda.ui.theme.AppColors
 import kotlin.math.roundToInt
 
@@ -28,14 +29,16 @@ internal fun CarryingCapacitySectionCard(
     distanceUnit: DistanceUnit,
     weightUnit: WeightUnit
 ) {
+    val strings = LocalStrings.current
     val carriedLb = CharacterRules.totalEquipmentWeight(sheet).toDouble()
     val capacityLb = CharacterRules.carryingCapacityPounds(sheet)
     val pushDragLiftLb = CharacterRules.pushDragLiftPounds(sheet)
-    val strScore = (sheet.stats["for"] ?: 10).coerceAtLeast(0)
-    val sizeLabel = sheet.size.ifBlank { "Media" }
-    val sizeMultiplier = CharacterRules.sizeCarryMultiplier(sizeLabel)
+    val strScore = (sheet.stats["str"] ?: 10).coerceAtLeast(0)
+    val sizeKey = sheet.size.ifBlank { "Medium" }
+    val sizeLabel = strings.creatureSizeName(sizeKey)
+    val sizeMultiplier = CharacterRules.sizeCarryMultiplier(sizeKey)
     val multiplierText = when (sizeMultiplier) {
-        0.5 -> "×0,5"
+        0.5 -> String.format(strings.locale, "×%.1f", 0.5)
         1.0 -> "×1"
         else -> "×${sizeMultiplier.toInt()}"
     }
@@ -54,8 +57,10 @@ internal fun CarryingCapacitySectionCard(
         else -> AppColors.Teal
     }
 
+    val reducedSpeedText = distanceUnit.format(1, strings = strings)
+
     SectionCard(
-        title = "CAPACITÀ DI CARICO",
+        title = strings.carryingCapacityTitle,
         icon = "⚖",
         accent = statusColor
     ) {
@@ -64,7 +69,7 @@ internal fun CarryingCapacitySectionCard(
             modifier = Modifier.fillMaxWidth()
         ) {
             Text(
-                text = "${weightUnit.format(carriedLb)} / ${weightUnit.format(capacityLb)}",
+                text = "${weightUnit.format(carriedLb, strings = strings)} / ${weightUnit.format(capacityLb, strings = strings)}",
                 color = AppColors.Text,
                 fontSize = 15.sp,
                 fontWeight = FontWeight.Bold,
@@ -101,9 +106,9 @@ internal fun CarryingCapacitySectionCard(
         if (isOverCapacity) {
             Spacer(Modifier.height(10.dp))
             val warningText = if (isOverPushDragLift) {
-                "Limite massimo superato: il peso eccede anche ciò che puoi spingere, trascinare o sollevare."
+                strings.overPushDragLiftWarning
             } else {
-                "Oltre la capacità di carico: mentre spingi o trascini questo peso, la tua velocità scende a ${distanceUnit.format(1)}."
+                strings.overCapacityWarning(reducedSpeedText)
             }
             Surface(
                 shape = RoundedCornerShape(10.dp),
@@ -128,23 +133,23 @@ internal fun CarryingCapacitySectionCard(
         )
 
         CarryingCapacityRow(
-            label = "Capacità di carico",
-            value = weightUnit.format(capacityLb),
+            label = strings.carryingCapacityRowLabel,
+            value = weightUnit.format(capacityLb, strings = strings),
             valueColor = AppColors.Teal
         )
         CarryingCapacityRow(
-            label = "Spingi / Trascina / Solleva",
-            value = weightUnit.format(pushDragLiftLb),
+            label = strings.pushDragLiftRowLabel,
+            value = weightUnit.format(pushDragLiftLb, strings = strings),
             valueColor = AppColors.Gold
         )
         CarryingCapacityRow(
-            label = "Forza · Taglia",
-            value = "FOR $strScore · $sizeLabel ($multiplierText)",
+            label = strings.strengthSizeRowLabel,
+            value = "${strings.abilityShort("str")} $strScore · $sizeLabel ($multiplierText)",
             valueColor = AppColors.Text
         )
 
         Text(
-            text = "Trasporto: 15 × FOR (× taglia). Spinta, trascinamento o sollevamento: fino a 2× la capacità; oltre la capacità di carico la velocità scende a ${distanceUnit.format(1)}.",
+            text = strings.carryingCapacityRulesNote(reducedSpeedText),
             color = AppColors.Muted,
             fontSize = 11.5.sp,
             lineHeight = 16.sp,

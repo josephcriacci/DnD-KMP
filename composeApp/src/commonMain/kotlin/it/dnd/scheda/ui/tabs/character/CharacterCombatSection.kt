@@ -17,7 +17,7 @@ import androidx.compose.ui.unit.sp
 import it.dnd.scheda.domain.model.CharacterSheet
 import it.dnd.scheda.domain.model.DistanceUnit
 import it.dnd.scheda.domain.rules.CharacterRules
-import it.dnd.scheda.domain.rules.DnDConstants
+import it.dnd.scheda.ui.i18n.LocalStrings
 import it.dnd.scheda.ui.theme.AppColors
 import it.dnd.scheda.ui.theme.drawChamferedBoxTile
 import it.dnd.scheda.ui.theme.drawCircleTile
@@ -38,6 +38,7 @@ internal fun CombatStatsSection(
     onProfClick: () -> Unit,
     onInspirationClick: () -> Unit
 ) {
+    val strings = LocalStrings.current
     val containerModifier = if (isCompact) {
         Modifier.widthIn(max = 360.dp).fillMaxWidth()
     } else {
@@ -90,7 +91,7 @@ internal fun CombatStatsSection(
                 )
                 if (sheet.tempHp > 0) {
                     Text(
-                        text = "+${sheet.tempHp} TEMP",
+                        text = "+${sheet.tempHp} ${strings.tempSuffix}",
                         color = AppColors.Teal,
                         fontSize = if (isCompact) 10.sp else 11.5.sp,
                         fontWeight = FontWeight.Bold,
@@ -99,7 +100,7 @@ internal fun CombatStatsSection(
                 }
                 Spacer(Modifier.height(3.dp))
                 Text(
-                    text = "PUNTI FERITA",
+                    text = strings.hitPointsUpper,
                     color = AppColors.RedAccent,
                     fontSize = labelFontSize,
                     fontWeight = FontWeight.Bold,
@@ -129,7 +130,7 @@ internal fun CombatStatsSection(
                 )
                 if (hasTempMod) {
                     Text(
-                        text = "Base $baseAc",
+                        text = strings.baseAcShort(baseAc),
                         color = AppColors.Muted,
                         fontSize = if (isCompact) 9.5.sp else 10.5.sp,
                         fontWeight = FontWeight.Medium,
@@ -139,7 +140,7 @@ internal fun CombatStatsSection(
                 }
                 Spacer(Modifier.height(3.dp))
                 Text(
-                    text = "CLASSE\nARMATURA",
+                    text = strings.armorClassTwoLines,
                     color = AppColors.Gold,
                     fontSize = labelFontSize,
                     fontWeight = FontWeight.Bold,
@@ -173,7 +174,7 @@ internal fun CombatStatsSection(
                 )
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    text = "INIZIATIVA",
+                    text = strings.initiativeUpper,
                     color = AppColors.Teal,
                     fontSize = labelFontSize,
                     fontWeight = FontWeight.Bold,
@@ -198,7 +199,7 @@ internal fun CombatStatsSection(
                     .padding(8.dp)
             ) {
                 Text(
-                    text = distanceUnit.format(speedCells),
+                    text = distanceUnit.format(speedCells, strings = strings),
                     color = AppColors.Text,
                     fontSize = if (distanceUnit != DistanceUnit.CELLS) {
                         if (isCompact) 18.sp else 21.sp
@@ -210,7 +211,7 @@ internal fun CombatStatsSection(
                 )
                 if (distanceUnit != DistanceUnit.CELLS) {
                     Text(
-                        text = DistanceUnit.CELLS.format(speedCells),
+                        text = DistanceUnit.CELLS.format(speedCells, strings = strings),
                         color = AppColors.Muted,
                         fontSize = if (isCompact) 10.5.sp else 12.sp,
                         fontWeight = FontWeight.SemiBold,
@@ -219,7 +220,7 @@ internal fun CombatStatsSection(
                 }
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    text = DnDConstants.SPEED_LABELS[movementMode],
+                    text = strings.speedLabel(movementMode),
                     color = speedAccent,
                     fontSize = labelFontSize,
                     fontWeight = FontWeight.Bold,
@@ -250,7 +251,7 @@ internal fun CombatStatsSection(
                 )
                 Spacer(Modifier.height(2.dp))
                 Text(
-                    text = "PERCEZIONE\nPASSIVA",
+                    text = strings.passivePerceptionTwoLines,
                     color = AppColors.Teal,
                     fontSize = labelFontSize,
                     fontWeight = FontWeight.Bold,
@@ -280,7 +281,7 @@ internal fun CombatStatsSection(
                 )
                 Spacer(Modifier.height(2.dp))
                 Text(
-                    text = "CONDIZIONI",
+                    text = strings.conditionsUpper,
                     color = condAccent,
                     fontSize = labelFontSize,
                     fontWeight = FontWeight.Bold,
@@ -314,7 +315,7 @@ internal fun CombatStatsSection(
                 )
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    text = "BONUS\nCOMPETENZA",
+                    text = strings.proficiencyBonusTwoLines,
                     color = AppColors.Gold,
                     fontSize = labelFontSize,
                     fontWeight = FontWeight.Bold,
@@ -346,7 +347,7 @@ internal fun CombatStatsSection(
                 )
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    text = "ISPIRAZIONE",
+                    text = strings.inspirationUpper,
                     color = inspAccent,
                     fontSize = labelFontSize,
                     fontWeight = FontWeight.Bold,

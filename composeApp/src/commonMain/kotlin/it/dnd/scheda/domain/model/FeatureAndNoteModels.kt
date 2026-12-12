@@ -6,8 +6,8 @@ import java.util.UUID
 @Serializable
 data class FeatureItem(
     val id: String = UUID.randomUUID().toString(),
-    val name: String = "Capacità",
-    val category: String = "Capacità di Classe",
+    val name: String = "Feature",
+    val category: String = "Class Feature",
     val description: String = "",
     val isPassive: Boolean = false,
     val unlimitedUses: Boolean = true,
@@ -15,13 +15,13 @@ data class FeatureItem(
     val useScaling: String = "none",
     val maxUses: Int = 0,
     val used: Int = 0,
-    val recharge: String = "Riposo lungo"
+    val recharge: String = "Long Rest"
 )
 
 @Serializable
 data class NoteItem(
     val id: String = UUID.randomUUID().toString(),
-    val title: String = "Nota",
-    val category: String = "Generale",
+    val title: String = "Note",
+    val category: String = "General",
     val description: String = ""
 )

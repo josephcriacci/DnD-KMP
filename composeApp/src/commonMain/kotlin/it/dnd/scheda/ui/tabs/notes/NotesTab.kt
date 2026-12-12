@@ -29,8 +29,8 @@ import it.dnd.scheda.ui.components.FormDialog
 import it.dnd.scheda.ui.components.ItemOptionsMenu
 import it.dnd.scheda.ui.components.SectionCard
 import it.dnd.scheda.ui.components.SmallActionButton
+import it.dnd.scheda.ui.i18n.LocalStrings
 import it.dnd.scheda.ui.theme.AppColors
-import java.util.Locale
 import java.util.UUID
 
 @Composable
@@ -38,6 +38,7 @@ fun NotesTabContent(
     sheet: CharacterSheet,
     onUpdateSheet: (CharacterSheet) -> Unit
 ) {
+    val strings = LocalStrings.current
     val currentSheet by rememberUpdatedState(sheet)
     val currentOnUpdateSheet by rememberUpdatedState(onUpdateSheet)
 
@@ -45,12 +46,12 @@ fun NotesTabContent(
     var editingNote by remember { mutableStateOf<Pair<Int, NoteItem>?>(null) }
     var inspectNote by remember { mutableStateOf<NoteItem?>(null) }
 
-    val availableCategories = remember(sheet.notes) {
+    val availableCategories = remember(sheet.notes, strings.language) {
         val custom = sheet.notes
             .map { it.category.trim() }
             .filter { it.isNotBlank() && it !in DnDConstants.DEFAULT_NOTE_CATEGORIES }
             .distinct()
-        val sortedCustom = CharacterRules.sortByItalianName(custom).map { custom[it] }
+        val sortedCustom = CharacterRules.sortStringsByLocale(custom, strings.locale)
         DnDConstants.DEFAULT_NOTE_CATEGORIES + sortedCustom
     }
 
@@ -58,7 +59,7 @@ fun NotesTabContent(
         if (selectedCategory in availableCategories) {
             selectedCategory
         } else {
-            availableCategories.firstOrNull() ?: "Generale"
+            availableCategories.firstOrNull() ?: "General"
         }
     }
 
@@ -68,9 +69,9 @@ fun NotesTabContent(
         AppColors.Teal
     }
 
-    val sortedIndices = remember(sheet.notes, activeCategory) {
-        sheet.notes.sortedIndicesWhere({ it.title }) { note ->
-            val cat = note.category.trim().ifBlank { "Generale" }
+    val sortedIndices = remember(sheet.notes, activeCategory, strings.language) {
+        sheet.notes.sortedIndicesWhere({ it.title }, strings.locale) { note ->
+            val cat = note.category.trim().ifBlank { "General" }
             cat == activeCategory
         }
     }
@@ -89,10 +90,10 @@ fun NotesTabContent(
     }
 
     fun saveNote(index: Int, saved: NoteItem) {
-        val cleanCategory = saved.category.trim().ifBlank { "Generale" }
+        val cleanCategory = saved.category.trim().ifBlank { "General" }
         val normalized = saved.copy(
             id = saved.id.ifBlank { UUID.randomUUID().toString() },
-            title = saved.title.trim().ifBlank { "Nota" },
+            title = saved.title.trim().ifBlank { strings.defaultNoteTitle },
             category = cleanCategory,
             description = saved.description.trim()
         )
@@ -114,7 +115,7 @@ fun NotesTabContent(
     }
 
     SectionCard(
-        title = "NOTE DI CAMPAGNA",
+        title = strings.campaignNotesTitle,
         icon = "✎",
         accent = activeAccent
     ) {
@@ -132,14 +133,14 @@ fun NotesTabContent(
                         .fillMaxWidth()
                         .horizontalScroll(rememberScrollState())
                 ) {
-                    availableCategories.forEachIndexed { idx, categoryName ->
-                        val isSelected = categoryName == activeCategory
+                    availableCategories.forEachIndexed { idx, categoryKey ->
+                        val isSelected = categoryKey == activeCategory
                         val btnAccent = if (idx == 0) AppColors.Gold else AppColors.Teal
                         NoteCategoryTabButton(
-                            label = categoryName,
+                            label = strings.noteCategoryName(categoryKey),
                             isSelected = isSelected,
                             accent = btnAccent,
-                            onClick = { selectedCategory = categoryName },
+                            onClick = { selectedCategory = categoryKey },
                             modifier = Modifier
                                 .widthIn(min = 104.dp)
                                 .height(38.dp)
@@ -151,14 +152,14 @@ fun NotesTabContent(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    availableCategories.forEachIndexed { idx, categoryName ->
-                        val isSelected = categoryName == activeCategory
+                    availableCategories.forEachIndexed { idx, categoryKey ->
+                        val isSelected = categoryKey == activeCategory
                         val btnAccent = if (idx == 0) AppColors.Gold else AppColors.Teal
                         NoteCategoryTabButton(
-                            label = categoryName,
+                            label = strings.noteCategoryName(categoryKey),
                             isSelected = isSelected,
                             accent = btnAccent,
-                            onClick = { selectedCategory = categoryName },
+                            onClick = { selectedCategory = categoryKey },
                             modifier = Modifier
                                 .weight(1f)
                                 .height(38.dp)
@@ -168,9 +169,11 @@ fun NotesTabContent(
             }
         }
 
+        val activeCategoryLabel = strings.noteCategoryName(activeCategory)
+
         if (sortedIndices.isEmpty()) {
             Text(
-                text = "Nessuna nota in ${activeCategory.lowercase(Locale.ITALIAN)}",
+                text = strings.emptyNotesCategory(activeCategoryLabel.lowercase(strings.locale)),
                 color = AppColors.Muted,
                 fontSize = 13.sp,
                 modifier = Modifier.padding(bottom = 10.dp)
@@ -227,9 +230,9 @@ fun NotesTabContent(
         }
 
         SmallActionButton(
-            label = "+ AGGIUNGI (${activeCategory.uppercase(Locale.ITALIAN)})",
+            label = strings.addCategoryUpper(activeCategoryLabel.uppercase(strings.locale)),
             color = activeAccent,
-            onClick = { editingNote = -1 to NoteItem(category = activeCategory) },
+            onClick = { editingNote = -1 to NoteItem(title = strings.defaultNoteTitle, category = activeCategory) },
             modifier = Modifier.fillMaxWidth(),
             height = 42.dp
         )
@@ -251,7 +254,7 @@ fun NotesTabContent(
     inspectNote?.let { note ->
         DetailsOverlayDialog(
             title = note.title,
-            subtitle = note.category,
+            subtitle = strings.noteCategoryName(note.category),
             metadata = emptyList(),
             description = note.description,
             onDismiss = { inspectNote = null }
@@ -267,6 +270,7 @@ private fun NoteCategoryTabButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val strings = LocalStrings.current
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(10.dp),
@@ -284,7 +288,7 @@ private fun NoteCategoryTabButton(
                 .padding(horizontal = 8.dp)
         ) {
             Text(
-                text = label.uppercase(Locale.ITALIAN),
+                text = label.uppercase(strings.locale),
                 color = if (isSelected) accent else AppColors.Muted,
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Bold,
@@ -305,6 +309,7 @@ private fun NoteCardItem(
     onDelete: () -> Unit,
     onInspect: () -> Unit
 ) {
+    val strings = LocalStrings.current
     Surface(
         shape = RoundedCornerShape(14.dp),
         color = AppColors.CardLight,
@@ -325,7 +330,7 @@ private fun NoteCardItem(
 
             if (note.description.isNotBlank()) {
                 Text(
-                    text = "Descrizione",
+                    text = strings.description,
                     color = AppColors.Teal,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
@@ -346,57 +351,57 @@ private fun NoteFormDialog(
     onDismiss: () -> Unit,
     onSave: (NoteItem) -> Unit
 ) {
-    val newCategoryOption = "+ Nuova categoria..."
-    val dropdownOptions = remember(existingCategories) {
-        existingCategories + newCategoryOption
+    val strings = LocalStrings.current
+    val dropdownLabels = remember(existingCategories, strings.language) {
+        existingCategories.map { strings.noteCategoryName(it) } + strings.newCategoryOption
     }
 
-    val initialCatClean = initialNote.category.trim().ifBlank { "Generale" }
-    val initialDropdownIdx = remember(initialCatClean, dropdownOptions) {
-        val found = dropdownOptions.indexOf(initialCatClean)
-        if (found >= 0) found else dropdownOptions.lastIndex
+    val initialCatClean = initialNote.category.trim().ifBlank { "General" }
+    val initialDropdownIdx = remember(initialCatClean, existingCategories) {
+        val found = existingCategories.indexOf(initialCatClean)
+        if (found >= 0) found else existingCategories.size
     }
 
     var title by remember { mutableStateOf(initialNote.title) }
     var selectedCategoryIdx by remember { mutableIntStateOf(initialDropdownIdx) }
     var customCategoryName by remember {
-        mutableStateOf(if (initialDropdownIdx == dropdownOptions.lastIndex) initialCatClean else "")
+        mutableStateOf(if (initialDropdownIdx == existingCategories.size) initialCatClean else "")
     }
     var description by remember { mutableStateOf(initialNote.description) }
 
-    val isCustomCategory = selectedCategoryIdx == dropdownOptions.lastIndex
+    val isCustomCategory = selectedCategoryIdx == existingCategories.size
 
     FormDialog(
-        title = if (isNew) "Nuova nota" else "Modifica nota",
+        title = if (isNew) strings.newNoteTitle else strings.editNoteTitle,
         onDismiss = onDismiss,
         onSave = {
             val resolvedCategory = if (isCustomCategory) {
-                customCategoryName.trim().ifBlank { "Generale" }
+                customCategoryName.trim().ifBlank { "General" }
             } else {
-                dropdownOptions[selectedCategoryIdx]
+                existingCategories[selectedCategoryIdx]
             }
             onSave(
                 initialNote.copy(
                     id = initialNote.id.ifBlank { UUID.randomUUID().toString() },
-                    title = title.trim().ifBlank { "Nota" },
+                    title = title.trim().ifBlank { strings.defaultNoteTitle },
                     category = resolvedCategory,
                     description = description.trim()
                 )
             )
         }
     ) {
-        AppTextField("Titolo", title, { title = it })
+        AppTextField(strings.title, title, { title = it })
         DropdownSelector(
-            label = "Categoria",
-            options = dropdownOptions,
+            label = strings.category,
+            options = dropdownLabels,
             selectedIndex = selectedCategoryIdx,
             onSelect = { selectedCategoryIdx = it }
         )
         if (isCustomCategory) {
-            AppTextField("Nome nuova categoria", customCategoryName, { customCategoryName = it })
+            AppTextField(strings.newCategoryNameLabel, customCategoryName, { customCategoryName = it })
         }
         AppTextField(
-            label = "Descrizione",
+            label = strings.description,
             value = description,
             onValueChange = { description = it },
             singleLine = false,

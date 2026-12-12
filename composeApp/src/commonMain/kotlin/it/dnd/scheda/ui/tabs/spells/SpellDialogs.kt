@@ -10,6 +10,7 @@ import it.dnd.scheda.ui.components.AppTextField
 import it.dnd.scheda.ui.components.DetailsOverlayDialog
 import it.dnd.scheda.ui.components.DropdownSelector
 import it.dnd.scheda.ui.components.FormDialog
+import it.dnd.scheda.ui.i18n.LocalStrings
 import java.util.UUID
 
 @Composable
@@ -21,6 +22,7 @@ internal fun SpellFormDialog(
     onDismiss: () -> Unit,
     onSave: (SpellItem) -> Unit
 ) {
+    val strings = LocalStrings.current
     var name by remember { mutableStateOf(initialSpell.name) }
     var levelIdx by remember { mutableIntStateOf(initialSpell.level.coerceIn(0, 9)) }
     var schoolIdx by remember {
@@ -36,12 +38,16 @@ internal fun SpellFormDialog(
     var alwaysPrepared by remember { mutableStateOf(initialSpell.alwaysPrepared) }
     var description by remember { mutableStateOf(initialSpell.description) }
 
-    val casterOptions = remember(spellcastingClasses) {
+    val casterOptions = remember(spellcastingClasses, strings.language) {
         spellcastingClasses.mapIndexed { idx, entry ->
-            val label = CharacterRules.casterClassDisplayName(entry, idx)
-            val abil = CharacterRules.abilityName(entry.castingAbility.ifBlank { "int" })
+            val label = CharacterRules.casterClassDisplayName(entry, idx, strings)
+            val abil = strings.abilityName(entry.castingAbility.ifBlank { "int" })
             "$label ($abil)"
         }
+    }
+    val levelLabels = remember(strings.language) { (0..9).map { strings.spellLevelLabel(it) } }
+    val schoolLabels = remember(strings.language) {
+        DnDConstants.SPELL_SCHOOLS.map { strings.spellSchoolName(it) }
     }
 
     val selectedCaster = spellcastingClasses.getOrNull(casterIdx)
@@ -49,7 +55,7 @@ internal fun SpellFormDialog(
     val wasSelected = if (initialSpell.level == 0) initialSpell.cantripKnown else initialSpell.prepared
 
     FormDialog(
-        title = if (isNew) "Nuovo incantesimo" else "Modifica incantesimo",
+        title = if (isNew) strings.newSpellTitle else strings.editSpellTitle,
         onDismiss = onDismiss,
         onSave = {
             val chosenCaster = spellcastingClasses.getOrNull(casterIdx)
@@ -58,7 +64,7 @@ internal fun SpellFormDialog(
             onSave(
                 initialSpell.copy(
                     id = initialSpell.id.ifBlank { UUID.randomUUID().toString() },
-                    name = name.trim().ifBlank { "Incantesimo" },
+                    name = name.trim().ifBlank { strings.defaultSpellName },
                     level = levelIdx,
                     school = DnDConstants.SPELL_SCHOOLS[schoolIdx],
                     concentration = concentration,
@@ -72,27 +78,27 @@ internal fun SpellFormDialog(
             )
         }
     ) {
-        AppTextField("Nome", name, { name = it })
+        AppTextField(strings.name, name, { name = it })
         if (spellcastingClasses.size > 1) {
             DropdownSelector(
-                label = "Classe incantatore",
+                label = strings.casterClassLabel,
                 options = casterOptions,
                 selectedIndex = casterIdx.coerceIn(0, casterOptions.lastIndex),
                 onSelect = { casterIdx = it }
             )
         }
-        DropdownSelector("Livello", DnDConstants.SPELL_LEVEL_LABELS, levelIdx, { levelIdx = it })
-        DropdownSelector("Scuola di magia", DnDConstants.SPELL_SCHOOLS, schoolIdx, { schoolIdx = it })
-        AppCheckRow("Richiede concentrazione", concentration, { concentration = it })
-        AppCheckRow("Lanciabile come rituale", ritual, { ritual = it })
+        DropdownSelector(strings.levelFieldLabel, levelLabels, levelIdx, { levelIdx = it })
+        DropdownSelector(strings.spellSchoolLabel, schoolLabels, schoolIdx, { schoolIdx = it })
+        AppCheckRow(strings.concentrationCheckLabel, concentration, { concentration = it })
+        AppCheckRow(strings.ritualCheckLabel, ritual, { ritual = it })
         if (canBeAlwaysPrepared) {
             AppCheckRow(
-                label = "Sempre preparato (non conta nel limite)",
+                label = strings.alwaysPreparedCheckLabel,
                 checked = alwaysPrepared,
                 onCheckedChange = { alwaysPrepared = it }
             )
         }
-        AppTextField("Descrizione", description, { description = it }, singleLine = false, minLines = 3)
+        AppTextField(strings.description, description, { description = it }, singleLine = false, minLines = 3)
     }
 }
 
@@ -103,22 +109,25 @@ internal fun SpellDetailsDialog(
     isPreparedCaster: Boolean,
     onDismiss: () -> Unit
 ) {
-    val lvlLabel = DnDConstants.SPELL_LEVEL_LABELS.getOrElse(spell.level) { "Trucchetto" }
+    val strings = LocalStrings.current
+    val lvlLabel = strings.spellLevelLabel(spell.level)
     val meta = buildList {
-        if (!casterClassName.isNullOrBlank()) add("Classe" to casterClassName)
-        if (spell.concentration) add("Concentrazione" to "Sì")
-        if (isPreparedCaster && spell.level == 0 && spell.cantripKnown) add("Stato" to "Conosciuto")
+        if (!casterClassName.isNullOrBlank()) add(strings.classFieldLabel to casterClassName)
+        if (spell.concentration) add(strings.concentrationMetaLabel to strings.yes)
+        if (isPreparedCaster && spell.level == 0 && spell.cantripKnown) {
+            add(strings.statusMetaLabel to strings.statusKnown)
+        }
         if (isPreparedCaster && spell.level > 0) {
             when {
-                spell.alwaysPrepared -> add("Stato" to "Sempre preparato")
-                spell.prepared -> add("Stato" to "Preparato")
+                spell.alwaysPrepared -> add(strings.statusMetaLabel to strings.statusAlwaysPrepared)
+                spell.prepared -> add(strings.statusMetaLabel to strings.statusPrepared)
             }
         }
     }
     val subtitle = buildString {
         append(lvlLabel)
-        if (spell.school.isNotBlank()) append(" · ").append(spell.school)
-        if (spell.ritual) append(" (Rituale)")
+        if (spell.school.isNotBlank()) append(" · ").append(strings.spellSchoolName(spell.school))
+        if (spell.ritual) append(" (${strings.ritualSuffix})")
     }
 
     DetailsOverlayDialog(

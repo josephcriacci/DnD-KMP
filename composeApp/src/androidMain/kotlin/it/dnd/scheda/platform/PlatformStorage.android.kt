@@ -12,6 +12,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -20,14 +21,16 @@ import it.dnd.scheda.data.serialization.SettingsSerializer
 import it.dnd.scheda.data.serialization.SheetSerializer
 import it.dnd.scheda.domain.model.AppSettings
 import it.dnd.scheda.domain.model.CharacterSheet
+import it.dnd.scheda.ui.i18n.AppStrings
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.nio.charset.StandardCharsets
 import java.util.UUID
 
 @Composable
-actual fun rememberPlatformBridge(): PlatformBridge {
+actual fun rememberPlatformBridge(stringsProvider: () -> AppStrings): PlatformBridge {
     val context = LocalContext.current
+    val currentStringsProvider by rememberUpdatedState(stringsProvider)
 
     var onPortraitCallback by remember { mutableStateOf<((String) -> Unit)?>(null) }
     var pendingExportJson by remember { mutableStateOf<String?>(null) }
@@ -60,9 +63,9 @@ actual fun rememberPlatformBridge(): PlatformBridge {
                     out.write(data.toByteArray(StandardCharsets.UTF_8))
                 }
             }.onSuccess {
-                onExportCallback?.invoke("Personaggio esportato.")
+                onExportCallback?.invoke(currentStringsProvider().jsonExportSuccess)
             }.onFailure {
-                onExportCallback?.invoke("Errore durante la scrittura del file JSON.")
+                onExportCallback?.invoke(currentStringsProvider().jsonExportError)
             }
         }
         pendingExportJson = null
@@ -82,9 +85,9 @@ actual fun rememberPlatformBridge(): PlatformBridge {
                     out.write(bytes)
                 }
             }.onSuccess {
-                callback?.invoke("Scheda PDF esportata con successo.")
+                callback?.invoke(currentStringsProvider().pdfExportSuccess)
             }.onFailure { e ->
-                callback?.invoke("Errore salvataggio PDF: ${e.message}")
+                callback?.invoke(currentStringsProvider().pdfSaveError(e.message))
             }
         }
     }
@@ -102,16 +105,16 @@ actual fun rememberPlatformBridge(): PlatformBridge {
                         val read = input.read(chunk)
                         if (read == -1) break
                         total += read
-                        require(total <= 10 * 1024 * 1024) { "File troppo grande" }
+                        require(total <= 10 * 1024 * 1024) { currentStringsProvider().fileTooLargeError }
                         buffer.write(chunk, 0, read)
                     }
                     buffer.toByteArray()
-                } ?: error("Impossibile aprire il file")
+                } ?: error(currentStringsProvider().cannotOpenFileError)
                 String(bytes, StandardCharsets.UTF_8)
             }.onSuccess { content ->
                 onImportSuccess?.invoke(content)
             }.onFailure {
-                onImportError?.invoke("Impossibile importare: file JSON non valido o illeggibile.")
+                onImportError?.invoke(currentStringsProvider().jsonImportError)
             }
         }
     }
@@ -214,11 +217,12 @@ actual fun rememberPlatformBridge(): PlatformBridge {
                 onResult: (String) -> Unit
             ) {
                 try {
-                    pendingPdfBytes = PdfSheetExporter.generateCharacterPdf(context, sheet)
+                    val activeStrings = currentStringsProvider()
+                    pendingPdfBytes = PdfSheetExporter.generateCharacterPdf(context, sheet, activeStrings)
                     pendingPdfCallback = onResult
                     exportPdfLauncher.launch(suggestedFileName)
                 } catch (e: Exception) {
-                    onResult("Errore generazione PDF: ${e.message}")
+                    onResult(currentStringsProvider().pdfGenerateError(e.message))
                 }
             }
         }

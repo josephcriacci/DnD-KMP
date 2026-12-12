@@ -22,8 +22,8 @@ import it.dnd.scheda.ui.components.NumberInputDialog
 import it.dnd.scheda.ui.components.SavingThrowsSection
 import it.dnd.scheda.ui.components.SkillsSection
 import it.dnd.scheda.ui.components.TempAcDialog
+import it.dnd.scheda.ui.i18n.LocalStrings
 import it.dnd.scheda.ui.theme.AppColors
-import java.util.Locale
 
 @Composable
 fun CharacterTabContent(
@@ -31,6 +31,7 @@ fun CharacterTabContent(
     distanceUnit: DistanceUnit,
     onUpdateSheet: (CharacterSheet) -> Unit
 ) {
+    val strings = LocalStrings.current
     var showHpModal by remember { mutableStateOf(false) }
     var showTempAcDialog by remember { mutableStateOf(false) }
     var isEditingStats by remember { mutableStateOf(false) }
@@ -349,7 +350,7 @@ fun CharacterTabContent(
 
     if (showEditInitDialog) {
         NumberInputDialog(
-            title = "Bonus extra Iniziativa (oltre a DES)",
+            title = strings.extraInitiativeDialogTitle,
             initialValue = sheet.initiativeBonus,
             min = -20,
             max = 20,
@@ -363,7 +364,7 @@ fun CharacterTabContent(
 
     if (showEditProfDialog) {
         NumberInputDialog(
-            title = "Bonus competenza",
+            title = strings.proficiencyBonusDialogTitle,
             initialValue = sheet.proficiency,
             min = 0,
             max = 20,
@@ -376,11 +377,12 @@ fun CharacterTabContent(
     }
 
     if (showEditSpeedsDialog) {
-        var walkText by remember { mutableStateOf(distanceUnit.format(sheet.speed, includeUnit = false)) }
-        var swimText by remember { mutableStateOf(distanceUnit.format(sheet.swimSpeed, includeUnit = false)) }
-        var flyText by remember { mutableStateOf(distanceUnit.format(sheet.flySpeed, includeUnit = false)) }
+        var walkText by remember { mutableStateOf(distanceUnit.format(sheet.speed, includeUnit = false, strings = strings)) }
+        var swimText by remember { mutableStateOf(distanceUnit.format(sheet.swimSpeed, includeUnit = false, strings = strings)) }
+        var flyText by remember { mutableStateOf(distanceUnit.format(sheet.flySpeed, includeUnit = false, strings = strings)) }
+        val unitShort = strings.distanceUnitShort(distanceUnit)
         FormDialog(
-            title = "Velocità di movimento (${distanceUnit.label.lowercase(Locale.ITALIAN)})",
+            title = strings.movementSpeedsDialogTitle(strings.distanceUnitLabel(distanceUnit).lowercase(strings.locale)),
             onDismiss = { showEditSpeedsDialog = false },
             onSave = {
                 val walkCells = (distanceUnit.parseToCells(walkText) ?: sheet.speed).coerceIn(0, 200)
@@ -396,9 +398,9 @@ fun CharacterTabContent(
                 showEditSpeedsDialog = false
             }
         ) {
-            AppTextField("Velocità a terra (${distanceUnit.shortLabel})", walkText, { walkText = it })
-            AppTextField("Velocità in acqua / nuoto (${distanceUnit.shortLabel})", swimText, { swimText = it })
-            AppTextField("Velocità di volo (${distanceUnit.shortLabel})", flyText, { flyText = it })
+            AppTextField(strings.groundSpeedLabel(unitShort), walkText, { walkText = it })
+            AppTextField(strings.swimSpeedFullLabel(unitShort), swimText, { swimText = it })
+            AppTextField(strings.flySpeedLabel(unitShort), flyText, { flyText = it })
         }
     }
 
@@ -408,20 +410,20 @@ fun CharacterTabContent(
             containerColor = AppColors.Card,
             title = {
                 Text(
-                    text = "Riposi brevi esauriti",
+                    text = strings.noShortRestsTitle,
                     color = AppColors.Text,
                     fontWeight = FontWeight.Bold
                 )
             },
             text = {
                 Text(
-                    text = "Hai già effettuato tutti i $maxShortRests riposi brevi disponibili per il livello totale del personaggio. Effettua un riposo lungo per ricaricarli.",
+                    text = strings.noShortRestsMessage(maxShortRests),
                     color = AppColors.Muted
                 )
             },
             confirmButton = {
                 TextButton(onClick = { showNoShortRestsDialog = false }) {
-                    Text("OK", color = AppColors.Teal, fontWeight = FontWeight.Bold)
+                    Text(strings.okUpper, color = AppColors.Teal, fontWeight = FontWeight.Bold)
                 }
             }
         )
@@ -445,10 +447,10 @@ fun CharacterTabContent(
         AlertDialog(
             onDismissRequest = { showLongRestConfirmDialog = false },
             containerColor = AppColors.Card,
-            title = { Text("Conferma riposo lungo", color = AppColors.Text, fontWeight = FontWeight.Bold) },
+            title = { Text(strings.longRestConfirmTitle, color = AppColors.Text, fontWeight = FontWeight.Bold) },
             text = {
                 Text(
-                    text = "Vuoi fare un riposo lungo? Verranno ripristinati PF, slot, capacità, riposi brevi e tutti i dadi vita.",
+                    text = strings.longRestConfirmMessage,
                     color = AppColors.Muted
                 )
             },
@@ -457,12 +459,12 @@ fun CharacterTabContent(
                     onUpdateSheet(CharacterRules.completeLongRest(sheet))
                     showLongRestConfirmDialog = false
                 }) {
-                    Text("RIPOSA", color = AppColors.Gold, fontWeight = FontWeight.Bold)
+                    Text(strings.restUpper, color = AppColors.Gold, fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showLongRestConfirmDialog = false }) {
-                    Text("ANNULLA", color = AppColors.Muted)
+                    Text(strings.cancelUpper, color = AppColors.Muted)
                 }
             }
         )

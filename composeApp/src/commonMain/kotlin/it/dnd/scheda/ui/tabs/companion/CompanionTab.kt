@@ -36,6 +36,7 @@ import it.dnd.scheda.ui.components.SectionCard
 import it.dnd.scheda.ui.components.SkillsSection
 import it.dnd.scheda.ui.components.SmallActionButton
 import it.dnd.scheda.ui.components.TempAcDialog
+import it.dnd.scheda.ui.i18n.LocalStrings
 import it.dnd.scheda.ui.theme.AppColors
 import java.util.UUID
 
@@ -46,6 +47,7 @@ fun CompanionTabContent(
     weightUnit: WeightUnit,
     onUpdateSheet: (CharacterSheet) -> Unit
 ) {
+    val strings = LocalStrings.current
     val companions = sheet.companions
     var selectedCompanionId by remember(sheet.id) {
         mutableStateOf(companions.firstOrNull()?.id.orEmpty())
@@ -83,19 +85,19 @@ fun CompanionTabContent(
 
         if (selectedCompanion == null) {
             SectionCard(
-                title = "NESSUN COMPANION",
+                title = strings.noCompanionTitle,
                 icon = "🐾",
                 accent = AppColors.Teal
             ) {
                 Text(
-                    text = "Aggiungi un famiglio, compagno animale, cavalcatura o seguace per gestirne in un'unica schermata punti ferita, caratteristiche, tiri salvezza, abilità, capacità ed equipaggiamento.",
+                    text = strings.noCompanionDescription,
                     color = AppColors.Muted,
                     fontSize = 14.sp,
                     lineHeight = 20.sp,
                     modifier = Modifier.padding(bottom = 12.dp)
                 )
                 SmallActionButton(
-                    label = "+ AGGIUNGI COMPANION",
+                    label = strings.addCompanionFullUpper,
                     color = AppColors.Teal,
                     onClick = { showCreateDialog = true },
                     modifier = Modifier.fillMaxWidth(),
@@ -116,9 +118,9 @@ fun CompanionTabContent(
 
     if (showCreateDialog) {
         EditCompanionProfileDialog(
-            initial = CompanionSheet(),
+            initial = CompanionSheet(name = strings.defaultCompanionName),
             distanceUnit = distanceUnit,
-            title = "Nuovo Companion",
+            title = strings.newCompanionTitle,
             onDismiss = { showCreateDialog = false },
             onSave = { created ->
                 val nextList = companions + created
@@ -133,7 +135,7 @@ fun CompanionTabContent(
         EditCompanionProfileDialog(
             initial = target,
             distanceUnit = distanceUnit,
-            title = "Modifica Companion",
+            title = strings.editCompanionTitle,
             onDismiss = { editingCompanion = null },
             onSave = { updated ->
                 updateCompanion(updated)
@@ -148,14 +150,14 @@ fun CompanionTabContent(
             containerColor = AppColors.Card,
             title = {
                 Text(
-                    text = "Elimina companion",
+                    text = strings.deleteCompanionTitle,
                     color = AppColors.Text,
                     fontWeight = FontWeight.Bold
                 )
             },
             text = {
                 Text(
-                    text = "Vuoi eliminare \"${target.name}\"? L'operazione non può essere annullata.",
+                    text = strings.deleteCompanionMessage(target.name),
                     color = AppColors.Muted
                 )
             },
@@ -165,12 +167,12 @@ fun CompanionTabContent(
                     onUpdateSheet(sheet.copy(companions = nextList))
                     deletingCompanion = null
                 }) {
-                    Text("ELIMINA", color = AppColors.RedAccent, fontWeight = FontWeight.Bold)
+                    Text(strings.deleteUpper, color = AppColors.RedAccent, fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { deletingCompanion = null }) {
-                    Text("ANNULLA", color = AppColors.Muted)
+                    Text(strings.cancelUpper, color = AppColors.Muted)
                 }
             }
         )
@@ -184,6 +186,7 @@ private fun CompanionSelectorBar(
     onSelect: (String) -> Unit,
     onAddNew: () -> Unit
 ) {
+    val strings = LocalStrings.current
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -209,7 +212,7 @@ private fun CompanionSelectorBar(
                 ) {
                     Column {
                         Text(
-                            text = comp.name.ifBlank { "Companion" },
+                            text = comp.name.ifBlank { strings.defaultCompanionName },
                             color = if (isSelected) AppColors.Teal else AppColors.Text,
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Bold,
@@ -221,7 +224,7 @@ private fun CompanionSelectorBar(
                                 append(comp.roleOrType)
                                 append(" · ")
                             }
-                            append("PF ${comp.hpCurrent}/${comp.hpMax}")
+                            append(strings.companionHpShort(comp.hpCurrent, comp.hpMax))
                         }
                         Text(
                             text = sub,
@@ -235,7 +238,7 @@ private fun CompanionSelectorBar(
         }
 
         SmallActionButton(
-            label = "+ COMPANION",
+            label = strings.addCompanionShortUpper,
             color = AppColors.Gold,
             onClick = onAddNew,
             height = 44.dp
@@ -252,6 +255,7 @@ private fun CompanionDetailBody(
     onEditProfile: () -> Unit,
     onDeleteCompanion: () -> Unit
 ) {
+    val strings = LocalStrings.current
     var showHpModal by remember(companion.id) { mutableStateOf(false) }
     var showTempAcDialog by remember(companion.id) { mutableStateOf(false) }
     var showConditionsDialog by remember(companion.id) { mutableStateOf(false) }
@@ -290,7 +294,7 @@ private fun CompanionDetailBody(
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = companion.name.ifBlank { "Companion" },
+                    text = companion.name.ifBlank { strings.defaultCompanionName },
                     color = AppColors.Text,
                     fontSize = 20.sp,
                     fontWeight = FontWeight.Bold
@@ -307,13 +311,13 @@ private fun CompanionDetailBody(
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 SmallActionButton(
-                    label = "MODIFICA",
+                    label = strings.editUpper,
                     color = AppColors.Teal,
                     onClick = onEditProfile,
                     height = 36.dp
                 )
                 SmallActionButton(
-                    label = "ELIMINA",
+                    label = strings.deleteUpper,
                     color = AppColors.RedAccent,
                     onClick = onDeleteCompanion,
                     height = 36.dp
@@ -500,8 +504,8 @@ private fun CompanionDetailBody(
             hpCurrent = companion.hpCurrent,
             hpMax = companion.hpMax,
             tempHp = companion.tempHp,
-            title = "Punti Ferita Companion",
-            setTempHpLabel = "IMPOSTA PF TEMPORANEI",
+            title = strings.companionHpDialogTitle,
+            setTempHpLabel = strings.setTempHpButton,
             onDismiss = { showHpModal = false },
             onApplyDamage = { damage ->
                 val absorbed = minOf(companion.tempHp, damage)
@@ -546,8 +550,8 @@ private fun CompanionDetailBody(
     if (showConditionsDialog) {
         ConditionsSelectionDialog(
             activeConditions = companion.conditions,
-            title = "Condizioni Companion",
-            headerText = { count -> "Condizioni attive ($count):" },
+            title = strings.companionConditionsTitle,
+            headerText = { count -> strings.companionConditionsHeader(count) },
             onDismiss = { showConditionsDialog = false },
             onSave = { selected ->
                 onUpdateCompanion(companion.copy(conditions = selected))
@@ -558,7 +562,7 @@ private fun CompanionDetailBody(
 
     if (showEditInitDialog) {
         NumberInputDialog(
-            title = "Bonus extra Iniziativa (oltre a DES)",
+            title = strings.extraInitiativeDialogTitle,
             initialValue = companion.initiativeBonus,
             min = -20,
             max = 20,
@@ -572,7 +576,7 @@ private fun CompanionDetailBody(
 
     if (showEditProfDialog) {
         NumberInputDialog(
-            title = "Bonus competenza Companion",
+            title = strings.companionProfDialogTitle,
             initialValue = companion.proficiency,
             min = 0,
             max = 20,
@@ -593,14 +597,16 @@ private fun EditCompanionProfileDialog(
     onDismiss: () -> Unit,
     onSave: (CompanionSheet) -> Unit
 ) {
+    val strings = LocalStrings.current
+    val unitShort = strings.distanceUnitShort(distanceUnit)
     var name by remember { mutableStateOf(initial.name) }
     var roleOrType by remember { mutableStateOf(initial.roleOrType) }
     var hpMax by remember { mutableIntStateOf(initial.hpMax) }
     var baseAc by remember { mutableIntStateOf(initial.baseAc) }
     var proficiency by remember { mutableIntStateOf(initial.proficiency) }
-    var speedText by remember { mutableStateOf(distanceUnit.format(initial.speed, includeUnit = false)) }
-    var swimSpeedText by remember { mutableStateOf(distanceUnit.format(initial.swimSpeed, includeUnit = false)) }
-    var flySpeedText by remember { mutableStateOf(distanceUnit.format(initial.flySpeed, includeUnit = false)) }
+    var speedText by remember { mutableStateOf(distanceUnit.format(initial.speed, includeUnit = false, strings = strings)) }
+    var swimSpeedText by remember { mutableStateOf(distanceUnit.format(initial.swimSpeed, includeUnit = false, strings = strings)) }
+    var flySpeedText by remember { mutableStateOf(distanceUnit.format(initial.flySpeed, includeUnit = false, strings = strings)) }
     var weaponProfs by remember { mutableStateOf(initial.weaponProficiencies) }
     var armorProfs by remember { mutableStateOf(initial.armorProficiencies) }
 
@@ -617,7 +623,7 @@ private fun EditCompanionProfileDialog(
             onSave(
                 initial.copy(
                     id = initial.id.ifBlank { UUID.randomUUID().toString() },
-                    name = name.trim().ifBlank { "Companion" },
+                    name = name.trim().ifBlank { strings.defaultCompanionName },
                     roleOrType = roleOrType.trim(),
                     hpMax = safeHpMax,
                     hpCurrent = safeHpCurrent,
@@ -632,20 +638,20 @@ private fun EditCompanionProfileDialog(
             )
         }
     ) {
-        AppTextField("Nome companion", name, { name = it })
-        AppTextField("Tipo / Ruolo (es. Famiglio, Animale Compagno, Cavalcatura)", roleOrType, { roleOrType = it })
-        AppIntField("Punti ferita massimi", hpMax, { hpMax = it })
-        AppIntField("CA base senza armatura (10 standard, o armatura naturale)", baseAc, { baseAc = it })
-        AppIntField("Bonus competenza", proficiency, { proficiency = it })
-        AppTextField("Velocità a terra (${distanceUnit.shortLabel})", speedText, { speedText = it })
-        AppTextField("Velocità in acqua (${distanceUnit.shortLabel})", swimSpeedText, { swimSpeedText = it })
-        AppTextField("Velocità di volo (${distanceUnit.shortLabel})", flySpeedText, { flySpeedText = it })
+        AppTextField(strings.companionNameLabel, name, { name = it })
+        AppTextField(strings.companionRoleLabel, roleOrType, { roleOrType = it })
+        AppIntField(strings.maxHpLabel, hpMax, { hpMax = it })
+        AppIntField(strings.companionBaseAcLabel, baseAc, { baseAc = it })
+        AppIntField(strings.proficiencyBonusDialogTitle, proficiency, { proficiency = it })
+        AppTextField(strings.groundSpeedLabel(unitShort), speedText, { speedText = it })
+        AppTextField(strings.swimSpeedLabel(unitShort), swimSpeedText, { swimSpeedText = it })
+        AppTextField(strings.flySpeedLabel(unitShort), flySpeedText, { flySpeedText = it })
 
         HorizontalDivider(color = AppColors.CardLight, modifier = Modifier.padding(vertical = 8.dp))
-        Text("COMPETENZE NELLE ARMI", color = AppColors.Gold, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+        Text(strings.weaponProficienciesUpper, color = AppColors.Gold, fontSize = 12.sp, fontWeight = FontWeight.Bold)
         DnDConstants.WEAPON_CATEGORIES.forEach { cat ->
             AppCheckRow(
-                label = cat,
+                label = strings.weaponCategoryName(cat),
                 checked = weaponProfs[cat] == true,
                 onCheckedChange = { checked ->
                     weaponProfs = weaponProfs.toMutableMap().apply { put(cat, checked) }
@@ -654,10 +660,10 @@ private fun EditCompanionProfileDialog(
         }
 
         HorizontalDivider(color = AppColors.CardLight, modifier = Modifier.padding(vertical = 8.dp))
-        Text("COMPETENZE NELLE ARMATURE", color = AppColors.Gold, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+        Text(strings.armorProficienciesUpper, color = AppColors.Gold, fontSize = 12.sp, fontWeight = FontWeight.Bold)
         DnDConstants.ARMOR_PROFICIENCY_CATEGORIES.forEach { cat ->
             AppCheckRow(
-                label = cat,
+                label = strings.armorProficiencyName(cat),
                 checked = armorProfs[cat] == true,
                 onCheckedChange = { checked ->
                     armorProfs = armorProfs.toMutableMap().apply { put(cat, checked) }

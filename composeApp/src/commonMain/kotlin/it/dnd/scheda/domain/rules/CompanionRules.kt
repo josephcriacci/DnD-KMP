@@ -4,12 +4,14 @@ import it.dnd.scheda.domain.model.CompanionSheet
 import it.dnd.scheda.domain.model.DistanceUnit
 import it.dnd.scheda.domain.model.EquipmentItem
 import it.dnd.scheda.domain.model.FeatureItem
+import it.dnd.scheda.ui.i18n.AppStrings
+import it.dnd.scheda.ui.i18n.StringsIt
 
 object CompanionRules {
     fun armorClassBase(companion: CompanionSheet): Int {
         val asSheet = companion.toCharacterSheet()
         var armorBase = companion.baseAc
-        val dexMod = CharacterRules.modifier(companion.stats["des"] ?: 10)
+        val dexMod = CharacterRules.modifier(companion.stats["dex"] ?: 10)
         var dexCap = -1
         var shieldBonus = 0
         var armorExtraBonus = 0
@@ -17,9 +19,9 @@ object CompanionRules {
 
         for (item in companion.equipment) {
             if (!CharacterRules.isDefensiveType(item.type) || !item.equipped) continue
-            if (item.type == "Armatura") {
+            if (item.type == "Armor") {
                 val base = CharacterRules.armorEffectiveBase(asSheet, item)
-                val itemDexCap = if (item.category == "Speciale") -1 else item.maxDexBonus
+                val itemDexCap = if (item.category == "Special") -1 else item.maxDexBonus
                 val itemAcWithDex = base + (if (itemDexCap < 0) dexMod else minOf(dexMod, itemDexCap))
                 val currentAcWithDex = armorBase + (if (dexCap < 0) dexMod else minOf(dexMod, dexCap))
                 if (!hasArmor || itemAcWithDex > currentAcWithDex) {
@@ -28,7 +30,7 @@ object CompanionRules {
                     hasArmor = true
                 }
                 armorExtraBonus += item.armorClass
-            } else if (item.type == "Scudo") {
+            } else if (item.type == "Shield") {
                 shieldBonus += item.armorClass
             }
         }
@@ -59,8 +61,9 @@ object CompanionRules {
     fun equipmentSummary(
         companion: CompanionSheet,
         item: EquipmentItem,
-        distanceUnit: DistanceUnit = DistanceUnit.FEET
+        distanceUnit: DistanceUnit = DistanceUnit.FEET,
+        strings: AppStrings = StringsIt
     ): String {
-        return CharacterRules.equipmentSummary(companion.toCharacterSheet(), item, distanceUnit)
+        return CharacterRules.equipmentSummary(companion.toCharacterSheet(), item, distanceUnit, strings)
     }
 }

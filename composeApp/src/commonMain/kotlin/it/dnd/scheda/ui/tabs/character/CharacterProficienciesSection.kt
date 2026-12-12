@@ -25,6 +25,7 @@ import it.dnd.scheda.domain.rules.DnDConstants
 import it.dnd.scheda.ui.components.AppCheckRow
 import it.dnd.scheda.ui.components.SectionCard
 import it.dnd.scheda.ui.components.SmallActionButton
+import it.dnd.scheda.ui.i18n.LocalStrings
 import it.dnd.scheda.ui.theme.AppColors
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -34,6 +35,7 @@ internal fun ProficienciesAndLanguagesSection(
     twoColumns: Boolean,
     onUpdateSheet: (CharacterSheet) -> Unit
 ) {
+    val strings = LocalStrings.current
     var isEditing by remember(sheet.id) { mutableStateOf(false) }
     var tempWeaponProfs by remember(sheet.id) { mutableStateOf(sheet.weaponProficiencies) }
     var tempArmorProfs by remember(sheet.id) { mutableStateOf(sheet.armorProficiencies) }
@@ -48,7 +50,7 @@ internal fun ProficienciesAndLanguagesSection(
     var newLanguageInput by remember(sheet.id) { mutableStateOf("") }
 
     fun normalizeSorted(items: List<String>): List<String> =
-        CharacterRules.sortItalianStrings(items.map { it.trim() }.filter { it.isNotBlank() })
+        CharacterRules.sortStringsByLocale(items.map { it.trim() }.filter { it.isNotBlank() }, strings.locale)
 
     fun appendItems(existing: List<String>, rawInput: String): List<String> {
         val additions = rawInput.split(",")
@@ -61,14 +63,14 @@ internal fun ProficienciesAndLanguagesSection(
                 result.add(item)
             }
         }
-        return CharacterRules.sortItalianStrings(result)
+        return CharacterRules.sortStringsByLocale(result, strings.locale)
     }
 
     SectionCard(
-        title = "LINGUE E COMPETENZE",
+        title = strings.languagesAndProficienciesTitle,
         icon = "❖",
         accent = AppColors.Gold,
-        actionLabel = if (isEditing) "SALVA" else "MODIFICA",
+        actionLabel = if (isEditing) strings.saveUpper else strings.editUpper,
         actionColor = if (isEditing) AppColors.Teal else AppColors.Gold,
         onAction = {
             if (!isEditing) {
@@ -108,48 +110,45 @@ internal fun ProficienciesAndLanguagesSection(
     ) {
         if (!isEditing) {
             val languagesList = normalizeSorted(sheet.languages)
-            val weaponsList = DnDConstants.WEAPON_CATEGORIES.filter { sheet.weaponProficiencies[it] == true } +
+            val weaponsList = DnDConstants.WEAPON_CATEGORIES
+                .filter { sheet.weaponProficiencies[it] == true }
+                .map { strings.weaponCategoryName(it) } +
                 normalizeSorted(sheet.otherWeaponProficiencies)
-            val armorsList = DnDConstants.ARMOR_PROFICIENCY_CATEGORIES.filter {
-                it != "Scudi" && sheet.armorProficiencies[it] == true
-            }
-            val hasShields = sheet.armorProficiencies["Scudi"] == true
-            val armorAndShieldsList = buildList {
-                addAll(armorsList)
-                if (hasShields) add("Scudi")
-                addAll(normalizeSorted(sheet.otherArmorProficiencies))
-            }
+            val armorAndShieldsList = DnDConstants.ARMOR_PROFICIENCY_CATEGORIES
+                .filter { sheet.armorProficiencies[it] == true }
+                .map { strings.armorProficiencyName(it) } +
+                normalizeSorted(sheet.otherArmorProficiencies)
             val toolsList = normalizeSorted(sheet.toolProficiencies)
 
             val languagesBlock: @Composable () -> Unit = {
                 ProficiencyViewGroup(
-                    title = "LINGUE",
+                    title = strings.languagesUpper,
                     items = languagesList,
-                    emptyText = "Nessuna lingua aggiunta",
+                    emptyText = strings.noLanguagesAdded,
                     accent = AppColors.Teal
                 )
             }
             val weaponsBlock: @Composable () -> Unit = {
                 ProficiencyViewGroup(
-                    title = "ARMI",
+                    title = strings.weaponsUpper,
                     items = weaponsList,
-                    emptyText = "Nessuna competenza nelle armi",
+                    emptyText = strings.noWeaponProficiencies,
                     accent = AppColors.Gold
                 )
             }
             val armorsBlock: @Composable () -> Unit = {
                 ProficiencyViewGroup(
-                    title = "ARMATURE E SCUDI",
+                    title = strings.armorsAndShieldsUpper,
                     items = armorAndShieldsList,
-                    emptyText = "Nessuna competenza in armature o scudi",
+                    emptyText = strings.noArmorProficiencies,
                     accent = AppColors.Gold
                 )
             }
             val toolsBlock: @Composable () -> Unit = {
                 ProficiencyViewGroup(
-                    title = "STRUMENTI",
+                    title = strings.toolsUpper,
                     items = toolsList,
-                    emptyText = "Nessuno strumento aggiunto",
+                    emptyText = strings.noToolsAdded,
                     accent = AppColors.Teal
                 )
             }
@@ -191,8 +190,8 @@ internal fun ProficienciesAndLanguagesSection(
         } else {
             val languagesEditor: @Composable () -> Unit = {
                 TagListEditor(
-                    title = "LINGUE",
-                    placeholder = "Es. Comune, Elfico, Draconico",
+                    title = strings.languagesUpper,
+                    placeholder = strings.languagesPlaceholder,
                     items = tempLanguages,
                     input = newLanguageInput,
                     accent = AppColors.Teal,
@@ -207,8 +206,8 @@ internal fun ProficienciesAndLanguagesSection(
 
             val toolsEditor: @Composable () -> Unit = {
                 TagListEditor(
-                    title = "STRUMENTI",
-                    placeholder = "Es. Attrezzi da scasso, Liuto",
+                    title = strings.toolsUpper,
+                    placeholder = strings.toolsPlaceholder,
                     items = tempTools,
                     input = newToolInput,
                     accent = AppColors.Teal,
@@ -224,7 +223,7 @@ internal fun ProficienciesAndLanguagesSection(
             val weaponsEditor: @Composable () -> Unit = {
                 Column {
                     Text(
-                        text = "ARMI",
+                        text = strings.weaponsUpper,
                         color = AppColors.Gold,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
@@ -232,7 +231,7 @@ internal fun ProficienciesAndLanguagesSection(
                     )
                     DnDConstants.WEAPON_CATEGORIES.forEach { cat ->
                         AppCheckRow(
-                            label = cat,
+                            label = strings.weaponCategoryName(cat),
                             checked = tempWeaponProfs[cat] == true,
                             onCheckedChange = { checked ->
                                 tempWeaponProfs = tempWeaponProfs.toMutableMap().apply { put(cat, checked) }
@@ -241,8 +240,8 @@ internal fun ProficienciesAndLanguagesSection(
                     }
                     Spacer(Modifier.height(6.dp))
                     TagListEditor(
-                        title = "ARMI SPECIFICHE (FACOLTATIVE)",
-                        placeholder = "Es. Spada corta, Stocco, Balestra a mano",
+                        title = strings.specificWeaponsTitle,
+                        placeholder = strings.specificWeaponsPlaceholder,
                         items = tempOtherWeapons,
                         input = newWeaponInput,
                         accent = AppColors.Gold,
@@ -259,7 +258,7 @@ internal fun ProficienciesAndLanguagesSection(
             val armorsEditor: @Composable () -> Unit = {
                 Column {
                     Text(
-                        text = "ARMATURE E SCUDI",
+                        text = strings.armorsAndShieldsUpper,
                         color = AppColors.Gold,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
@@ -267,7 +266,7 @@ internal fun ProficienciesAndLanguagesSection(
                     )
                     DnDConstants.ARMOR_PROFICIENCY_CATEGORIES.forEach { cat ->
                         AppCheckRow(
-                            label = cat,
+                            label = strings.armorProficiencyName(cat),
                             checked = tempArmorProfs[cat] == true,
                             onCheckedChange = { checked ->
                                 tempArmorProfs = tempArmorProfs.toMutableMap().apply { put(cat, checked) }
@@ -276,8 +275,8 @@ internal fun ProficienciesAndLanguagesSection(
                     }
                     Spacer(Modifier.height(6.dp))
                     TagListEditor(
-                        title = "ARMATURE O SCUDI SPECIFICI (FACOLTATIVI)",
-                        placeholder = "Es. Giaco di maglia, Scudo torre",
+                        title = strings.specificArmorsTitle,
+                        placeholder = strings.specificArmorsPlaceholder,
                         items = tempOtherArmors,
                         input = newArmorInput,
                         accent = AppColors.Gold,
@@ -387,6 +386,7 @@ private fun TagListEditor(
     onAdd: () -> Unit,
     onRemove: (String) -> Unit
 ) {
+    val strings = LocalStrings.current
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
             text = title,
@@ -463,7 +463,7 @@ private fun TagListEditor(
                 modifier = Modifier.weight(1f)
             )
             SmallActionButton(
-                label = "+ AGGIUNGI",
+                label = strings.addUpper,
                 color = accent,
                 enabled = input.isNotBlank(),
                 onClick = onAdd,

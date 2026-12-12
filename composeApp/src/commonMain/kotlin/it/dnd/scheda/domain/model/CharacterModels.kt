@@ -75,10 +75,10 @@ data class CompanionSheet(
 @Serializable
 data class CharacterSheet(
     val id: String = UUID.randomUUID().toString(),
-    val schemaVersion: Int = 12,
-    val name: String = "Nuovo personaggio",
+    val schemaVersion: Int = DnDConstants.CURRENT_SCHEMA_VERSION,
+    val name: String = "New Character",
     val race: String = "",
-    val size: String = "Media",
+    val size: String = "Medium",
     val className: String = "",
     val level: Int = 1,
     val hitDice: List<HitDieEntry> = emptyList(),

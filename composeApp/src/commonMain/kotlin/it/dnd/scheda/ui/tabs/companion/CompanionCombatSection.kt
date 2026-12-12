@@ -20,7 +20,7 @@ import it.dnd.scheda.domain.model.CompanionSheet
 import it.dnd.scheda.domain.model.DistanceUnit
 import it.dnd.scheda.domain.rules.CharacterRules
 import it.dnd.scheda.domain.rules.CompanionRules
-import it.dnd.scheda.domain.rules.DnDConstants
+import it.dnd.scheda.ui.i18n.LocalStrings
 import it.dnd.scheda.ui.theme.AppColors
 import it.dnd.scheda.ui.theme.drawChamferedBoxTile
 import it.dnd.scheda.ui.theme.drawHeartTile
@@ -40,6 +40,7 @@ internal fun CompanionCombatSection(
     onConditionsClick: () -> Unit,
     onProfClick: () -> Unit
 ) {
+    val strings = LocalStrings.current
     val containerModifier = if (isCompact) {
         Modifier.widthIn(max = 360.dp).fillMaxWidth()
     } else {
@@ -92,7 +93,7 @@ internal fun CompanionCombatSection(
                 )
                 if (companion.tempHp > 0) {
                     Text(
-                        text = "+${companion.tempHp} TEMP",
+                        text = "+${companion.tempHp} ${strings.tempSuffix}",
                         color = AppColors.Teal,
                         fontSize = if (isCompact) 10.sp else 11.5.sp,
                         fontWeight = FontWeight.Bold,
@@ -101,7 +102,7 @@ internal fun CompanionCombatSection(
                 }
                 Spacer(Modifier.height(3.dp))
                 Text(
-                    text = "PUNTI FERITA",
+                    text = strings.hitPointsUpper,
                     color = AppColors.RedAccent,
                     fontSize = labelFontSize,
                     fontWeight = FontWeight.Bold,
@@ -131,7 +132,7 @@ internal fun CompanionCombatSection(
                 )
                 if (hasTempMod) {
                     Text(
-                        text = "Base $baseAc",
+                        text = strings.baseAcShort(baseAc),
                         color = AppColors.Muted,
                         fontSize = if (isCompact) 9.5.sp else 10.5.sp,
                         fontWeight = FontWeight.Medium,
@@ -141,7 +142,7 @@ internal fun CompanionCombatSection(
                 }
                 Spacer(Modifier.height(3.dp))
                 Text(
-                    text = "CLASSE\nARMATURA",
+                    text = strings.armorClassTwoLines,
                     color = AppColors.Gold,
                     fontSize = labelFontSize,
                     fontWeight = FontWeight.Bold,
@@ -175,7 +176,7 @@ internal fun CompanionCombatSection(
                 )
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    text = "INIZIATIVA",
+                    text = strings.initiativeUpper,
                     color = AppColors.Teal,
                     fontSize = labelFontSize,
                     fontWeight = FontWeight.Bold,
@@ -200,7 +201,7 @@ internal fun CompanionCombatSection(
                     .padding(8.dp)
             ) {
                 Text(
-                    text = distanceUnit.format(speedCells),
+                    text = distanceUnit.format(speedCells, strings = strings),
                     color = AppColors.Text,
                     fontSize = if (distanceUnit != DistanceUnit.CELLS) {
                         if (isCompact) 18.sp else 21.sp
@@ -212,7 +213,7 @@ internal fun CompanionCombatSection(
                 )
                 if (distanceUnit != DistanceUnit.CELLS) {
                     Text(
-                        text = DistanceUnit.CELLS.format(speedCells),
+                        text = DistanceUnit.CELLS.format(speedCells, strings = strings),
                         color = AppColors.Muted,
                         fontSize = if (isCompact) 10.5.sp else 12.sp,
                         fontWeight = FontWeight.SemiBold,
@@ -221,7 +222,7 @@ internal fun CompanionCombatSection(
                 }
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    text = DnDConstants.SPEED_LABELS[movementMode],
+                    text = strings.speedLabel(movementMode),
                     color = speedAccent,
                     fontSize = labelFontSize,
                     fontWeight = FontWeight.Bold,
@@ -252,7 +253,7 @@ internal fun CompanionCombatSection(
                 )
                 Spacer(Modifier.height(2.dp))
                 Text(
-                    text = "PERC.\nPASSIVA",
+                    text = strings.passivePerceptionShortTwoLines,
                     color = AppColors.Teal,
                     fontSize = 9.sp,
                     fontWeight = FontWeight.Bold,
@@ -281,7 +282,7 @@ internal fun CompanionCombatSection(
                 )
                 Spacer(Modifier.height(2.dp))
                 Text(
-                    text = "CONDIZIONI",
+                    text = strings.conditionsUpper,
                     color = condAccent,
                     fontSize = 9.sp,
                     fontWeight = FontWeight.Bold,
@@ -315,7 +316,7 @@ internal fun CompanionCombatSection(
                     fontWeight = FontWeight.Bold
                 )
                 Text(
-                    text = "COMP.",
+                    text = strings.proficiencyShortUpper,
                     color = AppColors.Gold,
                     fontSize = 9.sp,
                     fontWeight = FontWeight.Bold

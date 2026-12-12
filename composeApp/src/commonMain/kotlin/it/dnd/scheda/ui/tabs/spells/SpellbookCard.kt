@@ -25,12 +25,11 @@ import it.dnd.scheda.domain.model.CharacterSheet
 import it.dnd.scheda.domain.model.HitDieEntry
 import it.dnd.scheda.domain.model.SpellItem
 import it.dnd.scheda.domain.rules.CharacterRules
-import it.dnd.scheda.domain.rules.DnDConstants
 import it.dnd.scheda.ui.components.ItemOptionsMenu
 import it.dnd.scheda.ui.components.SectionCard
 import it.dnd.scheda.ui.components.SmallActionButton
+import it.dnd.scheda.ui.i18n.LocalStrings
 import it.dnd.scheda.ui.theme.AppColors
-import java.util.Locale
 
 @Composable
 internal fun SpellbookCard(
@@ -45,6 +44,7 @@ internal fun SpellbookCard(
     onDeleteSpell: (Int, SpellItem) -> Unit,
     onInspectSpell: (SpellItem) -> Unit
 ) {
+    val strings = LocalStrings.current
     val activeClassSpellIndices = remember(sheet.spells, sheet.spellcastingClasses, activeCaster.id) {
         sheet.spells.indices.filter { idx ->
             CharacterRules.effectiveSpellCasterClassId(sheet, sheet.spells[idx]) == activeCaster.id
@@ -124,15 +124,11 @@ internal fun SpellbookCard(
         if (isEditingPrepared) tempPreparedLimit else activeCaster.preparedSpellLimit
     }
     val preparedSubtitle = if (isPreparedCaster) {
-        buildString {
-            append("Base $basePreparedLimit")
-            if (activePreparedBonus != 0) {
-                append(" (${CharacterRules.formatModifier(activePreparedBonus)})")
-            }
-            if (alwaysPreparedCount > 0) {
-                append(" · +$alwaysPreparedCount sempre")
-            }
-        }
+        strings.preparedBaseSubtitle(
+            base = basePreparedLimit,
+            bonusFormatted = if (activePreparedBonus != 0) CharacterRules.formatModifier(activePreparedBonus) else null,
+            alwaysPreparedCount = alwaysPreparedCount
+        )
     } else {
         null
     }
@@ -142,16 +138,16 @@ internal fun SpellbookCard(
     }
 
     val cardTitle = if (hasMultipleCasters) {
-        "INCANTESIMI · ${casterDisplayName.uppercase(Locale.ITALIAN)}"
+        strings.classSpellsTitle(casterDisplayName.uppercase(strings.locale))
     } else {
-        "INCANTESIMI CONOSCIUTI"
+        strings.knownSpellsTitle
     }
 
     SectionCard(
         title = cardTitle,
         icon = "✧",
         accent = AppColors.Teal,
-        actionLabel = if (isEditingPrepared) "SALVA" else "MODIFICA",
+        actionLabel = if (isEditingPrepared) strings.saveUpper else strings.editUpper,
         actionColor = if (isEditingPrepared) AppColors.Gold else AppColors.Teal,
         onAction = {
             if (!isEditingPrepared) {
@@ -210,9 +206,9 @@ internal fun SpellbookCard(
         ) {
             val isCompact = maxWidth < 360.dp
             val leveledTitle = if (isPreparedCaster) {
-                if (isCompact) "PREPARATI" else "INCANTESIMI PREPARATI"
+                if (isCompact) strings.preparedShortUpper else strings.preparedSpellsUpper
             } else {
-                if (isCompact) "CONOSCIUTI" else "INCANTESIMI CONOSCIUTI"
+                if (isCompact) strings.knownShortUpper else strings.knownSpellsUpper
             }
 
             Row(
@@ -222,12 +218,12 @@ internal fun SpellbookCard(
                     .height(IntrinsicSize.Max)
             ) {
                 SpellLimitCard(
-                    title = "TRUCCHETTI",
+                    title = strings.cantripsUpper,
                     currentCount = cantripCardCount,
                     maxLimit = displayCantripLimit,
                     accent = AppColors.Teal,
                     isEditing = isEditingPrepared,
-                    overLimitMessage = { excess -> "Oltre il limite (+$excess)" },
+                    overLimitMessage = { excess -> strings.overLimitMessage(excess) },
                     showOverLimitOnlyWhenEditing = false,
                     onMaxLimitChange = { tempCantripLimit = it },
                     modifier = Modifier
@@ -240,7 +236,7 @@ internal fun SpellbookCard(
                     maxLimit = displayPreparedLimit,
                     accent = AppColors.Gold,
                     isEditing = isEditingPrepared,
-                    overLimitMessage = { excess -> "Oltre il limite (+$excess)" },
+                    overLimitMessage = { excess -> strings.overLimitMessage(excess) },
                     showOverLimitOnlyWhenEditing = false,
                     onMaxLimitChange = { newLimit ->
                         if (isPreparedCaster) {
@@ -260,9 +256,9 @@ internal fun SpellbookCard(
         if (activeClassSpellIndices.isEmpty()) {
             Text(
                 text = if (hasMultipleCasters) {
-                    "Nessun incantesimo aggiunto per $casterDisplayName."
+                    strings.noSpellsForClass(casterDisplayName)
                 } else {
-                    "Nessun incantesimo aggiunto."
+                    strings.noSpellsAdded
                 },
                 color = AppColors.Muted,
                 fontSize = 13.sp,
@@ -280,7 +276,7 @@ internal fun SpellbookCard(
                     val isSelected = lvl in selectedLevels
                     val count = sortedIndicesByLevel[lvl]?.size ?: 0
                     val btnAccent = if (lvl == 0) AppColors.Gold else AppColors.Teal
-                    val shortLabel = DnDConstants.SPELL_LEVEL_LABELS[lvl].uppercase(Locale.ITALIAN)
+                    val shortLabel = strings.spellLevelLabel(lvl).uppercase(strings.locale)
 
                     Surface(
                         onClick = {
@@ -321,7 +317,7 @@ internal fun SpellbookCard(
 
             if (visibleLevels.isEmpty()) {
                 Text(
-                    text = "Nessun livello selezionato. Tocca uno o più pulsanti qui sopra per visualizzare gli incantesimi.",
+                    text = strings.noLevelSelectedMessage,
                     color = AppColors.Muted,
                     fontSize = 13.sp,
                     lineHeight = 18.sp,
@@ -355,7 +351,7 @@ internal fun SpellbookCard(
                             ) {
                                 if (showLevelHeaders) {
                                     Text(
-                                        text = "${DnDConstants.SPELL_LEVEL_LABELS[lvl].uppercase(Locale.ITALIAN)} (${indices.size})",
+                                        text = "${strings.spellLevelLabel(lvl).uppercase(strings.locale)} (${indices.size})",
                                         color = if (lvl == 0) AppColors.Gold else AppColors.Teal,
                                         fontSize = 12.sp,
                                         fontWeight = FontWeight.Bold,
@@ -372,7 +368,8 @@ internal fun SpellbookCard(
                                     ) {
                                         rowIndices.forEach { idx ->
                                             val spell = sheet.spells[idx]
-                                            val isCantrip = spell.level == 0
+                                            val strings = LocalStrings.current
+    val isCantrip = spell.level == 0
                                             val isAlwaysPrepared = isPreparedCaster && !isCantrip && spell.alwaysPrepared
                                             val canTogglePrepared = isPreparedCaster && !isAlwaysPrepared
                                             val isSelected = if (!canTogglePrepared) {
@@ -427,9 +424,9 @@ internal fun SpellbookCard(
             Spacer(Modifier.height(4.dp))
             SmallActionButton(
                 label = if (hasMultipleCasters) {
-                    "+ AGGIUNGI INCANTESIMO (${casterDisplayName.uppercase(Locale.ITALIAN)})"
+                    strings.addSpellForClassUpper(casterDisplayName.uppercase(strings.locale))
                 } else {
-                    "+ AGGIUNGI INCANTESIMO"
+                    strings.addSpellUpper
                 },
                 color = AppColors.Teal,
                 onClick = onAddSpell,
@@ -620,6 +617,7 @@ private fun SpellCardItem(
     onDelete: () -> Unit,
     onInspect: () -> Unit
 ) {
+    val strings = LocalStrings.current
     val isCantrip = spell.level == 0
     val highlighted = isAlwaysPrepared || (canTogglePrepared && !isEditingPrepared && isSelected)
     val highlightColor = if (isAlwaysPrepared) AppColors.Gold else AppColors.Teal
@@ -668,7 +666,7 @@ private fun SpellCardItem(
 
             if (spell.school.isNotBlank()) {
                 Text(
-                    text = spell.school,
+                    text = strings.spellSchoolName(spell.school),
                     color = AppColors.Muted,
                     fontSize = 12.sp,
                     modifier = Modifier.padding(top = 2.dp)
@@ -678,9 +676,9 @@ private fun SpellCardItem(
             if (highlighted) {
                 Text(
                     text = when {
-                        isAlwaysPrepared -> "★ SEMPRE PREPARATO"
-                        isCantrip -> "★ CONOSCIUTO"
-                        else -> "★ PREPARATO"
+                        isAlwaysPrepared -> strings.tagAlwaysPrepared
+                        isCantrip -> strings.tagKnown
+                        else -> strings.tagPrepared
                     },
                     color = highlightColor,
                     fontSize = 11.sp,
@@ -691,7 +689,7 @@ private fun SpellCardItem(
 
             if (spell.description.isNotBlank()) {
                 Text(
-                    text = "Descrizione",
+                    text = strings.description,
                     color = AppColors.Teal,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,

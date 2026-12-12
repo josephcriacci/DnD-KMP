@@ -31,9 +31,9 @@ import androidx.compose.ui.unit.sp
 import it.dnd.scheda.domain.model.CharacterSheet
 import it.dnd.scheda.domain.rules.CharacterRules
 import it.dnd.scheda.domain.rules.DnDConstants
+import it.dnd.scheda.ui.i18n.LocalStrings
 import it.dnd.scheda.ui.theme.AppColors
 import it.dnd.scheda.ui.theme.drawAbilityCardTile
-import java.util.Locale
 
 @Composable
 fun AbilitiesSection(
@@ -43,13 +43,14 @@ fun AbilitiesSection(
     onToggleEdit: () -> Unit,
     onUpdateStat: (String, Int) -> Unit
 ) {
+    val strings = LocalStrings.current
     val focusManager = LocalFocusManager.current
 
     SectionCard(
-        title = "CARATTERISTICHE",
+        title = strings.abilitiesTitle,
         icon = "✦",
         accent = AppColors.Gold,
-        actionLabel = if (isEditing) "SALVA" else "MODIFICA",
+        actionLabel = if (isEditing) strings.saveUpper else strings.editUpper,
         actionColor = if (isEditing) AppColors.Teal else AppColors.Gold,
         onAction = {
             if (isEditing) focusManager.clearFocus()
@@ -91,7 +92,7 @@ fun AbilitiesSection(
                                 .padding(top = 10.dp, bottom = 22.dp, start = 6.dp, end = 6.dp)
                         ) {
                             Text(
-                                text = DnDConstants.ABILITY_NAMES[idx].uppercase(Locale.ITALIAN),
+                                text = strings.abilityName(key).uppercase(strings.locale),
                                 color = AppColors.Gold,
                                 fontSize = 9.5.sp,
                                 fontWeight = FontWeight.Bold,
@@ -252,11 +253,12 @@ fun SavingThrowsSection(
     onToggleEdit: () -> Unit,
     onUpdateTemp: (String, Boolean) -> Unit
 ) {
+    val strings = LocalStrings.current
     SectionCard(
-        title = "TIRI SALVEZZA",
+        title = strings.savingThrowsTitle,
         icon = "⬡",
         accent = AppColors.Gold,
-        actionLabel = if (isEditing) "SALVA" else "MODIFICA",
+        actionLabel = if (isEditing) strings.saveUpper else strings.editUpper,
         actionColor = if (isEditing) AppColors.Teal else AppColors.Gold,
         onAction = onToggleEdit
     ) {
@@ -290,7 +292,7 @@ fun SavingThrowsSection(
                     )
                 }
                 Text(
-                    text = DnDConstants.ABILITY_NAMES[idx],
+                    text = strings.abilityName(key),
                     color = if (proficient) AppColors.Gold else AppColors.Text,
                     fontSize = 15.sp,
                     modifier = Modifier.weight(1f)
@@ -326,17 +328,18 @@ fun SkillsSection(
     onToggleEdit: () -> Unit,
     onCycleSkill: (Int, Int) -> Unit
 ) {
+    val strings = LocalStrings.current
     SectionCard(
-        title = "ABILITÀ",
+        title = strings.skillsTitle,
         icon = "☷",
         accent = AppColors.Teal,
-        actionLabel = if (isEditing) "SALVA" else "MODIFICA",
+        actionLabel = if (isEditing) strings.saveUpper else strings.editUpper,
         actionColor = if (isEditing) AppColors.Gold else AppColors.Teal,
         onAction = onToggleEdit
     ) {
         if (isEditing) {
             Text(
-                text = "Tocca l'indicatore per ciclare: ☆ Nessuna · ½ Mezza · ★ Competenza · ★★ Maestria",
+                text = strings.skillsEditHint,
                 color = AppColors.Muted,
                 fontSize = 12.sp,
                 lineHeight = 16.sp,
@@ -395,11 +398,14 @@ private fun SkillAbilityGroup(
     tempSkills: Map<Int, Int>,
     onCycleSkill: (Int, Int) -> Unit
 ) {
+    val strings = LocalStrings.current
     val abilityKey = DnDConstants.ABILITY_KEYS[abilityIdx]
-    val groupIndices = remember(abilityKey) { CharacterRules.skillsForAbilitySorted(abilityKey) }
+    val groupIndices = remember(abilityKey, strings.language) {
+        CharacterRules.skillsForAbilitySorted(abilityKey, strings)
+    }
 
     Text(
-        text = DnDConstants.ABILITY_NAMES[abilityIdx].uppercase(Locale.ITALIAN),
+        text = strings.abilityName(abilityKey).uppercase(strings.locale),
         color = AppColors.Gold,
         fontSize = 12.sp,
         fontWeight = FontWeight.Bold,
@@ -457,7 +463,7 @@ private fun SkillAbilityGroup(
             }
 
             Text(
-                text = DnDConstants.SKILL_NAMES[skillIdx],
+                text = strings.skillName(skillIdx),
                 color = if (level > 0) AppColors.Teal else AppColors.Text,
                 fontSize = 15.sp,
                 modifier = Modifier.weight(1f)

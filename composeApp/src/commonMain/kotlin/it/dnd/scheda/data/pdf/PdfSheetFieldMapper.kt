@@ -4,6 +4,8 @@ import it.dnd.scheda.domain.model.CharacterSheet
 import it.dnd.scheda.domain.rules.CharacterRules
 import it.dnd.scheda.domain.rules.CompanionRules
 import it.dnd.scheda.domain.rules.DnDConstants
+import it.dnd.scheda.ui.i18n.AppStrings
+import it.dnd.scheda.ui.i18n.StringsIt
 
 data class PdfFormValues(
     val textFields: Map<String, String>,
@@ -14,30 +16,30 @@ object PdfSheetFieldMapper {
 
     private data class SkillPdfMapping(
         val index: Int,
-        val abilityKey: String,
         val textField: String,
         val checkBoxField: String
     )
 
+    // Matches DnDConstants.SKILL_NAMES indices (0..17) to official 5e fillable PDF field names.
     private val SKILLS_MAPPING = listOf(
-        SkillPdfMapping(0,  "des", "Acrobatics",    "Check Box 23"),
-        SkillPdfMapping(1,  "sag", "Animal",        "Check Box 24"),
-        SkillPdfMapping(2,  "int", "Arcana",        "Check Box 25"),
-        SkillPdfMapping(3,  "for", "Athletics",     "Check Box 26"),
-        SkillPdfMapping(4,  "car", "Deception ",    "Check Box 27"),
-        SkillPdfMapping(5,  "int", "History ",      "Check Box 28"),
-        SkillPdfMapping(6,  "sag", "Insight",       "Check Box 29"),
-        SkillPdfMapping(7,  "car", "Intimidation",  "Check Box 30"),
-        SkillPdfMapping(8,  "int", "Investigation ","Check Box 31"),
-        SkillPdfMapping(9,  "sag", "Medicine",      "Check Box 32"),
-        SkillPdfMapping(10, "int", "Nature",        "Check Box 33"),
-        SkillPdfMapping(11, "sag", "Perception ",   "Check Box 34"),
-        SkillPdfMapping(12, "car", "Performance",   "Check Box 35"),
-        SkillPdfMapping(13, "car", "Persuasion",    "Check Box 36"),
-        SkillPdfMapping(14, "int", "Religion",      "Check Box 37"),
-        SkillPdfMapping(15, "des", "SleightofHand", "Check Box 38"),
-        SkillPdfMapping(16, "des", "Stealth ",      "Check Box 39"),
-        SkillPdfMapping(17, "sag", "Survival",      "Check Box 40")
+        SkillPdfMapping(0,  "Acrobatics",    "Check Box 23"),
+        SkillPdfMapping(1,  "Animal",        "Check Box 24"),
+        SkillPdfMapping(2,  "Arcana",        "Check Box 25"),
+        SkillPdfMapping(3,  "Athletics",     "Check Box 26"),
+        SkillPdfMapping(6,  "Deception ",    "Check Box 27"),
+        SkillPdfMapping(17, "History ",      "Check Box 28"),
+        SkillPdfMapping(9,  "Insight",       "Check Box 29"),
+        SkillPdfMapping(7,  "Intimidation",  "Check Box 30"),
+        SkillPdfMapping(5,  "Investigation ","Check Box 31"),
+        SkillPdfMapping(10, "Medicine",      "Check Box 32"),
+        SkillPdfMapping(11, "Nature",        "Check Box 33"),
+        SkillPdfMapping(12, "Perception ",   "Check Box 34"),
+        SkillPdfMapping(8,  "Performance",   "Check Box 35"),
+        SkillPdfMapping(13, "Persuasion",    "Check Box 36"),
+        SkillPdfMapping(15, "Religion",      "Check Box 37"),
+        SkillPdfMapping(14, "SleightofHand", "Check Box 38"),
+        SkillPdfMapping(4,  "Stealth ",      "Check Box 39"),
+        SkillPdfMapping(16, "Survival",      "Check Box 40")
     )
 
     private data class SpellLevelBlock(
@@ -181,7 +183,7 @@ object PdfSheetFieldMapper {
         )
     )
 
-    fun map(sheet: CharacterSheet): PdfFormValues {
+    fun map(sheet: CharacterSheet, strings: AppStrings = StringsIt): PdfFormValues {
         val textFields = linkedMapOf<String, String>()
         val checkBoxes = linkedMapOf<String, Boolean>()
 
@@ -196,10 +198,10 @@ object PdfSheetFieldMapper {
         val abilityMod: (Int) -> Int = CharacterRules::modifier
         val formatMod: (Int) -> String = CharacterRules::formatModifier
 
-        // 1. Intestazione
+        // 1. Header
         val classLevelStr = if (sheet.effectiveHitDice.isNotEmpty()) {
             sheet.effectiveHitDice.joinToString(" / ") {
-                "${it.className.ifBlank { "Classe" }} ${it.count}"
+                "${it.className.ifBlank { strings.classFieldLabel }} ${it.count}"
             }
         } else {
             "${sheet.className} ${sheet.level}".trim()
@@ -213,14 +215,14 @@ object PdfSheetFieldMapper {
         setText("ProfBonus", formatMod(sheet.proficiency))
         setText("Inspiration", if (sheet.inspiration) "1" else "")
 
-        // 2. Caratteristiche
+        // 2. Ability Scores
         val statFields = listOf(
-            Triple("for", "STR", "STRmod"),
-            Triple("des", "DEX", "DEXmod "),
-            Triple("cos", "CON", "CONmod"),
+            Triple("str", "STR", "STRmod"),
+            Triple("dex", "DEX", "DEXmod "),
+            Triple("con", "CON", "CONmod"),
             Triple("int", "INT", "INTmod"),
-            Triple("sag", "WIS", "WISmod"),
-            Triple("car", "CHA", "CHamod")
+            Triple("wis", "WIS", "WISmod"),
+            Triple("cha", "CHA", "CHamod")
         )
         statFields.forEach { (key, scoreField, modField) ->
             val score = sheet.stats[key] ?: 10
@@ -228,49 +230,44 @@ object PdfSheetFieldMapper {
             setText(modField, formatMod(abilityMod(score)))
         }
 
-        // 3. Tiri Salvezza
+        // 3. Saving Throws
         val saveFields = listOf(
-            Triple("for", "ST Strength",     "Check Box 11"),
-            Triple("des", "ST Dexterity",    "Check Box 18"),
-            Triple("cos", "ST Constitution", "Check Box 19"),
+            Triple("str", "ST Strength",     "Check Box 11"),
+            Triple("dex", "ST Dexterity",    "Check Box 18"),
+            Triple("con", "ST Constitution", "Check Box 19"),
             Triple("int", "ST Intelligence", "Check Box 20"),
-            Triple("sag", "ST Wisdom",       "Check Box 21"),
-            Triple("car", "ST Charisma",     "Check Box 22")
+            Triple("wis", "ST Wisdom",       "Check Box 21"),
+            Triple("cha", "ST Charisma",     "Check Box 22")
         )
         saveFields.forEach { (key, textField, checkField) ->
-            val baseMod = abilityMod(sheet.stats[key] ?: 10)
             val isProf = sheet.saves[key] == true
-            val total = baseMod + if (isProf) sheet.proficiency else 0
+            val total = CharacterRules.savingThrowBonus(sheet, key)
             setCheck(checkField, isProf)
             setText(textField, formatMod(total))
         }
 
-        // 4. Abilità e Percezione Passiva
+        // 4. Skills and Passive Perception
         SKILLS_MAPPING.forEach { skill ->
-            val baseMod = abilityMod(sheet.stats[skill.abilityKey] ?: 10)
-            val bonus = sheet.skills[skill.index.toString()] ?: 0
-            val total = baseMod + bonus
-            setCheck(skill.checkBoxField, bonus > 0)
+            val level = CharacterRules.skillProficiencyLevel(sheet, skill.index)
+            val total = CharacterRules.skillBonus(sheet, skill.index)
+            setCheck(skill.checkBoxField, level > 0)
             setText(skill.textField, formatMod(total))
         }
-        val perceptionBonus = sheet.skills["11"] ?: 0
-        val passivePerception = 10 + abilityMod(sheet.stats["sag"] ?: 10) + perceptionBonus
-        setText("Passive", passivePerception.toString())
+        setText("Passive", CharacterRules.passivePerception(sheet).toString())
 
-        // 5. CA, Iniziativa, Velocità, PF, Dadi Vita
-        val dexMod = abilityMod(sheet.stats["des"] ?: 10)
+        // 5. AC, Initiative, Speed, HP, Hit Dice
         setText("AC", CharacterRules.armorClassTotal(sheet).toString())
-        setText("Initiative", formatMod(dexMod + sheet.initiativeBonus))
+        setText("Initiative", formatMod(CharacterRules.initiativeTotal(sheet)))
         setText("Speed", "${sheet.speed * 5} ft.")
 
         setText("HPMax", sheet.hpMax.toString())
         setText("HPCurrent", sheet.hpCurrent.toString())
         setText("HPTemp", sheet.tempHp.takeIf { it > 0 }?.toString().orEmpty())
         setText("HDTotal", "${sheet.totalLevel}d${sheet.hitDie}")
-        setText("HD", (sheet.totalLevel - sheet.hitDiceUsed).coerceAtLeast(0).toString())
+        setText("HD", CharacterRules.hitDiceAvailable(sheet).toString())
 
-        // 6. Armi (prime 3)
-        val weapons = sheet.equipment.filter { it.type == "Arma" }
+        // 6. Weapons (first 3)
+        val weapons = sheet.equipment.filter { it.type == "Weapon" }
         val wpnSlots = listOf(
             Triple("Wpn Name",   "Wpn1 AtkBonus",  "Wpn1 Damage"),
             Triple("Wpn Name 2", "Wpn2 AtkBonus ", "Wpn2 Damage "),
@@ -278,23 +275,10 @@ object PdfSheetFieldMapper {
         )
         weapons.take(3).forEachIndexed { idx, wpn ->
             val (nameF, atkF, dmgF) = wpnSlots[idx]
-            val atkKey = when (wpn.attackAbility.lowercase()) {
-                "destrezza" -> "des"
-                "intelligenza" -> "int"
-                "saggezza" -> "sag"
-                "carisma" -> "car"
-                else -> "for"
-            }
-            val dmgKey = when (wpn.damageAbility.lowercase()) {
-                "destrezza" -> "des"
-                "intelligenza" -> "int"
-                "saggezza" -> "sag"
-                "carisma" -> "car"
-                else -> "for"
-            }
-            val isProf = wpn.manualProficient || (sheet.weaponProficiencies[wpn.category] == true)
-            val atkTotal = abilityMod(sheet.stats[atkKey] ?: 10) + wpn.attackBonus + (if (isProf) sheet.proficiency else 0)
-            val dmgTotal = abilityMod(sheet.stats[dmgKey] ?: 10) + wpn.damageBonus
+            val isProf = CharacterRules.isWeaponProficient(sheet, wpn)
+            val atkTotal = CharacterRules.abilityModifierByName(sheet, wpn.attackAbility) +
+                wpn.attackBonus + (if (isProf) sheet.proficiency else 0)
+            val dmgTotal = CharacterRules.abilityModifierByName(sheet, wpn.damageAbility) + wpn.damageBonus
 
             setText(nameF, wpn.name)
             setText(atkF, formatMod(atkTotal))
@@ -303,10 +287,15 @@ object PdfSheetFieldMapper {
                 dmgTotal < 0 -> "$dmgTotal"
                 else -> ""
             }
-            setText(dmgF, "${wpn.dice}$dmgModStr ${wpn.damageType}".trim())
+            val dmgTypeStr = if (wpn.damageType == DnDConstants.DAMAGE_TYPE_NONE) {
+                ""
+            } else {
+                strings.damageTypeName(wpn.damageType)
+            }
+            setText(dmgF, "${wpn.dice}$dmgModStr $dmgTypeStr".trim())
         }
 
-        // 7. Monete ed Equipaggiamento
+        // 7. Coins & Equipment
         setText("CP", sheet.bronze.toString())
         setText("SP", sheet.silver.toString())
         setText("EP", sheet.electrum.toString())
@@ -320,64 +309,71 @@ object PdfSheetFieldMapper {
         }
         setText("Equipment", equipLines)
 
-        // 8. Lingue e Competenze
+        // 8. Languages & Proficiencies
         val profLines = buildList {
-            val langs = CharacterRules.sortItalianStrings(
-                sheet.languages.map { it.trim() }.filter { it.isNotBlank() }
+            val langs = CharacterRules.sortStringsByLocale(
+                sheet.languages.map { it.trim() }.filter { it.isNotBlank() },
+                strings.locale
             )
-            if (langs.isNotEmpty()) add("Lingue: ${langs.joinToString(", ")}")
+            if (langs.isNotEmpty()) add("${strings.pdfLanguagesPrefix}: ${langs.joinToString(", ")}")
 
-            val wProfs = DnDConstants.WEAPON_CATEGORIES.filter { sheet.weaponProficiencies[it] == true } +
-                CharacterRules.sortItalianStrings(
-                    sheet.otherWeaponProficiencies.map { it.trim() }.filter { it.isNotBlank() }
+            val wProfs = DnDConstants.WEAPON_CATEGORIES
+                .filter { sheet.weaponProficiencies[it] == true }
+                .map { strings.weaponCategoryName(it) } +
+                CharacterRules.sortStringsByLocale(
+                    sheet.otherWeaponProficiencies.map { it.trim() }.filter { it.isNotBlank() },
+                    strings.locale
                 )
-            if (wProfs.isNotEmpty()) add("Armi: ${wProfs.joinToString(", ")}")
+            if (wProfs.isNotEmpty()) add("${strings.pdfWeaponsPrefix}: ${wProfs.joinToString(", ")}")
 
-            val armorAndShields = DnDConstants.ARMOR_PROFICIENCY_CATEGORIES.filter {
-                sheet.armorProficiencies[it] == true
-            } + CharacterRules.sortItalianStrings(
-                sheet.otherArmorProficiencies.map { it.trim() }.filter { it.isNotBlank() }
-            )
-            if (armorAndShields.isNotEmpty()) add("Armature e Scudi: ${armorAndShields.joinToString(", ")}")
+            val armorAndShields = DnDConstants.ARMOR_PROFICIENCY_CATEGORIES
+                .filter { sheet.armorProficiencies[it] == true }
+                .map { strings.armorProficiencyName(it) } +
+                CharacterRules.sortStringsByLocale(
+                    sheet.otherArmorProficiencies.map { it.trim() }.filter { it.isNotBlank() },
+                    strings.locale
+                )
+            if (armorAndShields.isNotEmpty()) add("${strings.pdfArmorsPrefix}: ${armorAndShields.joinToString(", ")}")
 
-            val tools = CharacterRules.sortItalianStrings(
-                sheet.toolProficiencies.map { it.trim() }.filter { it.isNotBlank() }
+            val tools = CharacterRules.sortStringsByLocale(
+                sheet.toolProficiencies.map { it.trim() }.filter { it.isNotBlank() },
+                strings.locale
             )
-            if (tools.isNotEmpty()) add("Strumenti: ${tools.joinToString(", ")}")
+            if (tools.isNotEmpty()) add("${strings.pdfToolsPrefix}: ${tools.joinToString(", ")}")
         }.joinToString("\n")
         setText("ProficienciesLang", profLines)
 
-        // 9. Capacità e Tratti (solo nomi)
+        // 9. Features & Traits (names only)
         val featuresList = sheet.features.map { "• ${it.name}" }
         val midpoint = (featuresList.size + 1) / 2
         setText("Features and Traits", featuresList.take(midpoint).joinToString("\n"))
         setText("Feat+Traits", featuresList.drop(midpoint).joinToString("\n"))
 
-        // 10. Companion / Famigli
+        // 10. Companions / Familiars
         if (sheet.effectiveHasCompanions && sheet.companions.isNotEmpty()) {
             val alliesText = sheet.companions.joinToString("\n\n") { comp ->
                 val compSheet = comp.toCharacterSheet()
                 val header = if (comp.roleOrType.isNotBlank()) {
-                    "COMPANION: ${comp.name} (${comp.roleOrType})"
+                    "${strings.pdfCompanionPrefix}: ${comp.name} (${comp.roleOrType})"
                 } else {
-                    "COMPANION: ${comp.name}"
+                    "${strings.pdfCompanionPrefix}: ${comp.name}"
                 }
 
                 val speedParts = buildList {
                     add("${comp.speed * 5} ft.")
-                    if (comp.swimSpeed > 0) add("Nuoto ${comp.swimSpeed * 5} ft.")
-                    if (comp.flySpeed > 0) add("Volo ${comp.flySpeed * 5} ft.")
+                    if (comp.swimSpeed > 0) add("${strings.pdfSwimShort} ${comp.swimSpeed * 5} ft.")
+                    if (comp.flySpeed > 0) add("${strings.pdfFlyShort} ${comp.flySpeed * 5} ft.")
                 }.joinToString(", ")
 
                 val hpText = if (comp.tempHp > 0) {
-                    "${comp.hpCurrent}/${comp.hpMax} (+${comp.tempHp} temp)"
+                    "${comp.hpCurrent}/${comp.hpMax} (+${comp.tempHp} ${strings.tempSuffix.lowercase(strings.locale)})"
                 } else {
                     "${comp.hpCurrent}/${comp.hpMax}"
                 }
 
                 val statEntries = DnDConstants.ABILITY_KEYS.map { key ->
                     val score = comp.stats[key] ?: 10
-                    "${key.uppercase()} $score (${formatMod(abilityMod(score))})"
+                    "${strings.abilityShort(key)} $score (${formatMod(abilityMod(score))})"
                 }
                 val statsLine1 = statEntries.take(3).joinToString(" | ")
                 val statsLine2 = statEntries.drop(3).joinToString(" | ")
@@ -386,29 +382,29 @@ object PdfSheetFieldMapper {
                     .filter { comp.saves[it] == true }
                     .map { key ->
                         val total = CharacterRules.savingThrowBonus(compSheet, key)
-                        "${key.uppercase()} ${formatMod(total)}"
+                        "${strings.abilityShort(key)} ${formatMod(total)}"
                     }
 
                 val proficientSkills = DnDConstants.SKILL_NAMES.indices
                     .filter { idx -> CharacterRules.skillProficiencyLevel(compSheet, idx) > 0 }
                     .map { idx ->
                         val total = CharacterRules.skillBonus(compSheet, idx)
-                        "${DnDConstants.SKILL_NAMES[idx]} ${formatMod(total)}"
+                        "${strings.skillName(idx)} ${formatMod(total)}"
                     }
 
                 buildList {
                     add(header)
-                    add("CA ${CompanionRules.armorClassTotal(comp)} | PF $hpText | Vel. $speedParts | Comp. ${formatMod(comp.proficiency)}")
+                    add("${strings.pdfAcShort} ${CompanionRules.armorClassTotal(comp)} | ${strings.pdfHpShort} $hpText | ${strings.pdfSpeedShort} $speedParts | ${strings.pdfProfShort} ${formatMod(comp.proficiency)}")
                     add(statsLine1)
                     add(statsLine2)
                     if (proficientSaves.isNotEmpty()) {
-                        add("Tiri Salvezza: ${proficientSaves.joinToString(", ")}")
+                        add("${strings.pdfSavingThrowsPrefix}: ${proficientSaves.joinToString(", ")}")
                     }
                     if (proficientSkills.isNotEmpty()) {
-                        add("Abilità: ${proficientSkills.joinToString(", ")}")
+                        add("${strings.pdfSkillsPrefix}: ${proficientSkills.joinToString(", ")}")
                     }
                     if (comp.features.isNotEmpty()) {
-                        add("Capacità:")
+                        add("${strings.pdfFeaturesPrefix}:")
                         comp.features.forEach { feature ->
                             add("- ${feature.name}")
                         }
@@ -418,17 +414,17 @@ object PdfSheetFieldMapper {
             setText("Allies", alliesText)
         }
 
-        // 11. Incantesimi
+        // 11. Spells
         val casters = sheet.spellcastingClasses
         if (casters.isNotEmpty()) {
             val casterNames = casters.mapIndexed { idx, entry ->
-                CharacterRules.casterClassDisplayName(entry, idx)
+                CharacterRules.casterClassDisplayName(entry, idx, strings)
             }
             val distinctAbilities = casters
                 .map { it.castingAbility.ifBlank { "int" } }
                 .distinct()
             val casterNameById = casters.mapIndexed { idx, entry ->
-                entry.id to CharacterRules.casterClassDisplayName(entry, idx)
+                entry.id to CharacterRules.casterClassDisplayName(entry, idx, strings)
             }.toMap()
 
             setText(
@@ -437,7 +433,7 @@ object PdfSheetFieldMapper {
             )
             setText(
                 "SpellcastingAbility 2",
-                distinctAbilities.joinToString(" / ") { it.uppercase() }
+                distinctAbilities.joinToString(" / ") { strings.abilityShort(it) }
             )
             setText(
                 "SpellSaveDC  2",
@@ -455,6 +451,7 @@ object PdfSheetFieldMapper {
             )
 
             val spellsByLevel = sheet.spells.groupBy { it.level }
+            val casterById = casters.associateBy { it.id }
             SPELL_LEVEL_BLOCKS.forEach { (lvl, block) ->
                 if (lvl > 0 && block.totalField != null && block.remainingField != null) {
                     val slotInfo = sheet.slots[lvl.toString()]
@@ -464,25 +461,24 @@ object PdfSheetFieldMapper {
                     }
                 }
 
-                        val levelSpells = spellsByLevel[lvl].orEmpty()
-                        val casterById = casters.associateBy { it.id }
-                        levelSpells.take(block.spellFields.size).forEachIndexed { idx, spell ->
-                            val cId = CharacterRules.effectiveSpellCasterClassId(sheet, spell)
-                            val spellCaster = casterById[cId]
-                            val label = if (casters.size > 1) {
-                                val cName = casterNameById[cId].orEmpty()
-                                if (cName.isNotBlank()) "${spell.name} ($cName)" else spell.name
-                            } else {
-                                spell.name
-                            }
-                            setText(block.spellFields[idx], label)
-                            if (lvl > 0 && idx < block.prepCheckBoxes.size) {
-                                setCheck(
-                                    block.prepCheckBoxes[idx],
-                                    (spellCaster?.isPreparedCaster ?: true) && (spell.alwaysPrepared || spell.prepared)
-                                )
-                            }
-                        }
+                val levelSpells = spellsByLevel[lvl].orEmpty()
+                levelSpells.take(block.spellFields.size).forEachIndexed { idx, spell ->
+                    val cId = CharacterRules.effectiveSpellCasterClassId(sheet, spell)
+                    val spellCaster = casterById[cId]
+                    val label = if (casters.size > 1) {
+                        val cName = casterNameById[cId].orEmpty()
+                        if (cName.isNotBlank()) "${spell.name} ($cName)" else spell.name
+                    } else {
+                        spell.name
+                    }
+                    setText(block.spellFields[idx], label)
+                    if (lvl > 0 && idx < block.prepCheckBoxes.size) {
+                        setCheck(
+                            block.prepCheckBoxes[idx],
+                            (spellCaster?.isPreparedCaster ?: true) && (spell.alwaysPrepared || spell.prepared)
+                        )
+                    }
+                }
             }
         }
 

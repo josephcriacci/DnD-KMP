@@ -17,6 +17,8 @@ import it.dnd.scheda.domain.model.WeightUnit
 import it.dnd.scheda.platform.PlatformBridge
 import it.dnd.scheda.ui.components.CharacterPortrait
 import it.dnd.scheda.ui.components.SmallActionButton
+import it.dnd.scheda.ui.i18n.AppStrings
+import it.dnd.scheda.ui.i18n.LocalStrings
 import it.dnd.scheda.ui.tabs.character.CharacterTabContent
 import it.dnd.scheda.ui.tabs.character.EditCharacterProfileDialog
 import it.dnd.scheda.ui.tabs.companion.CompanionTabContent
@@ -27,13 +29,22 @@ import it.dnd.scheda.ui.tabs.spells.SpellsTabContent
 import it.dnd.scheda.ui.theme.AppColors
 import it.dnd.scheda.ui.theme.NavIconCanvas
 
-private enum class SheetTab(val title: String, val iconPage: Int) {
-    CHARACTER("Personaggio", 0),
-    EQUIPMENT("Equipaggiamento", 1),
-    FEATURES("Capacità", 2),
-    SPELLS("Incantesimi", 3),
-    COMPANIONS("Companion", 4),
-    NOTES("Note", 5)
+private enum class SheetTab(val iconPage: Int) {
+    CHARACTER(0),
+    EQUIPMENT(1),
+    FEATURES(2),
+    SPELLS(3),
+    COMPANIONS(4),
+    NOTES(5);
+
+    fun title(strings: AppStrings): String = when (this) {
+        CHARACTER -> strings.tabCharacter
+        EQUIPMENT -> strings.tabEquipment
+        FEATURES -> strings.tabFeatures
+        SPELLS -> strings.tabSpells
+        COMPANIONS -> strings.tabCompanions
+        NOTES -> strings.tabNotes
+    }
 }
 
 @Composable
@@ -45,6 +56,7 @@ fun CharacterSheetScreen(
     onUpdateSheet: (CharacterSheet) -> Unit,
     onBackToRoster: () -> Unit
 ) {
+    val strings = LocalStrings.current
     val visibleTabs = remember(sheet.hasAnySpellcasting, sheet.effectiveHasCompanions) {
         buildList {
             add(SheetTab.CHARACTER)
@@ -119,7 +131,7 @@ fun CharacterSheetScreen(
                         Column {
                             CharacterHeaderSection(
                                 sheet = sheet,
-                                currentTabTitle = activeTab.title,
+                                currentTabTitle = activeTab.title(strings),
                                 bridge = bridge,
                                 onBack = onBackToRoster,
                                 onEdit = { showEditProfile = true }
@@ -174,7 +186,7 @@ fun CharacterSheetScreen(
                 ) {
                     CharacterHeaderSection(
                         sheet = sheet,
-                        currentTabTitle = activeTab.title,
+                        currentTabTitle = activeTab.title(strings),
                         bridge = bridge,
                         onBack = onBackToRoster,
                         onEdit = { showEditProfile = true }
@@ -215,9 +227,10 @@ private fun CharacterHeaderSection(
     onBack: () -> Unit,
     onEdit: () -> Unit
 ) {
+    val strings = LocalStrings.current
     Column(modifier = Modifier.fillMaxWidth()) {
         Text(
-            text = "ADVENTURE • 5E 2014",
+            text = strings.appBrandSubtitle,
             color = AppColors.Teal,
             fontSize = 11.sp,
             fontWeight = FontWeight.Bold,
@@ -227,7 +240,7 @@ private fun CharacterHeaderSection(
         Spacer(Modifier.height(6.dp))
 
         SmallActionButton(
-            label = "‹ PERSONAGGI",
+            label = strings.backToCharacters,
             color = AppColors.Teal,
             onClick = onBack,
             height = 36.dp
@@ -246,7 +259,7 @@ private fun CharacterHeaderSection(
             )
             Spacer(Modifier.width(12.dp))
             Text(
-                text = sheet.name.ifBlank { "Personaggio" },
+                text = sheet.name.ifBlank { strings.defaultCharacterFallbackName },
                 color = AppColors.Text,
                 fontSize = 24.sp,
                 fontWeight = FontWeight.Bold,
@@ -254,7 +267,7 @@ private fun CharacterHeaderSection(
             )
             Spacer(Modifier.width(8.dp))
             SmallActionButton(
-                label = "MODIFICA",
+                label = strings.editUpper,
                 color = AppColors.Teal,
                 onClick = onEdit,
                 height = 40.dp
@@ -294,15 +307,15 @@ private fun CharacterHeaderSection(
             }
             if (unnamedCount > 0) {
                 if (classLevels.isNotEmpty() || unnamedCount > 1) {
-                    parts.add("Senza classe $unnamedTotal")
+                    parts.add(strings.noClassLevel(unnamedTotal))
                 } else {
-                    parts.add("Livello $unnamedTotal")
+                    parts.add(strings.levelLabel(unnamedTotal))
                 }
             }
             if (parts.isNotEmpty()) {
                 append(parts.joinToString("  ·  "))
             } else {
-                append("Livello ").append(sheet.totalLevel)
+                append(strings.levelLabel(sheet.totalLevel))
             }
         }
 

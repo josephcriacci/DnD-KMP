@@ -15,6 +15,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import it.dnd.scheda.domain.model.SpellSlot
 import it.dnd.scheda.ui.components.SectionCard
+import it.dnd.scheda.ui.i18n.LocalStrings
 import it.dnd.scheda.ui.theme.AppColors
 
 @Composable
@@ -23,16 +24,17 @@ internal fun SpellSlotsCard(
     onSaveAllSlots: (Map<String, SpellSlot>) -> Unit,
     onUpdateSlot: (level: Int, updated: SpellSlot) -> Unit
 ) {
+    val strings = LocalStrings.current
     var isEditing by remember { mutableStateOf(false) }
     var tempMaxSlots by remember {
         mutableStateOf((1..9).associateWith { maxOf(0, slots[it.toString()]?.max ?: 0) })
     }
 
     SectionCard(
-        title = "SLOT INCANTESIMO",
+        title = strings.spellSlotsTitle,
         icon = "✧",
         accent = AppColors.Gold,
-        actionLabel = if (isEditing) "SALVA" else "MODIFICA",
+        actionLabel = if (isEditing) strings.saveUpper else strings.editUpper,
         actionColor = if (isEditing) AppColors.Teal else AppColors.Gold,
         onAction = {
             if (!isEditing) {
@@ -50,11 +52,7 @@ internal fun SpellSlotsCard(
         }
     ) {
         Text(
-            text = if (isEditing) {
-                "Imposta il numero massimo di slot per ciascun livello."
-            } else {
-                "Tocca − per usare uno slot e + per ripristinarlo."
-            },
+            text = if (isEditing) strings.spellSlotsEditHint else strings.spellSlotsViewHint,
             color = AppColors.Muted,
             fontSize = 12.sp,
             modifier = Modifier.padding(bottom = 8.dp)
@@ -101,6 +99,7 @@ private fun SpellSlotCell(
     onUpdate: (SpellSlot) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val strings = LocalStrings.current
     val max = maxOf(0, slot.max)
     val used = slot.used.coerceIn(0, max)
     val remaining = max - used
@@ -121,7 +120,7 @@ private fun SpellSlotCell(
             fontWeight = FontWeight.Bold
         )
         Text(
-            text = if (isEditing) "Max ${level}° liv." else "${level}° livello",
+            text = if (isEditing) strings.spellSlotMaxShort(level) else strings.spellSlotLevel(level),
             color = AppColors.Muted,
             fontSize = 10.sp,
             modifier = Modifier.padding(bottom = 4.dp)

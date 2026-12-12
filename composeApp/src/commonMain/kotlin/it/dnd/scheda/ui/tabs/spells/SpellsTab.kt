@@ -25,8 +25,8 @@ import it.dnd.scheda.domain.model.SpellItem
 import it.dnd.scheda.domain.rules.CharacterRules
 import it.dnd.scheda.domain.rules.sortedIndicesWhere
 import it.dnd.scheda.ui.components.SectionCard
+import it.dnd.scheda.ui.i18n.LocalStrings
 import it.dnd.scheda.ui.theme.AppColors
-import java.util.Locale
 import java.util.UUID
 
 internal val CenteredTagTextStyle = TextStyle(
@@ -41,6 +41,7 @@ fun SpellsTabContent(
     sheet: CharacterSheet,
     onUpdateSheet: (CharacterSheet) -> Unit
 ) {
+    val strings = LocalStrings.current
     val spellcastingClasses = sheet.spellcastingClasses
     if (spellcastingClasses.isEmpty()) {
         NotASpellcasterCard()
@@ -64,15 +65,21 @@ fun SpellsTabContent(
         if (it >= 0) it else 0
     }
     val activeCaster = spellcastingClasses[activeCasterIndex]
-    val activeCasterName = CharacterRules.casterClassDisplayName(activeCaster, activeCasterIndex)
+    val activeCasterName = CharacterRules.casterClassDisplayName(activeCaster, activeCasterIndex, strings)
     val hasMultipleCasters = spellcastingClasses.size > 1
 
     var editingSpell by remember { mutableStateOf<Pair<Int, SpellItem>?>(null) }
     var inspectSpell by remember { mutableStateOf<SpellItem?>(null) }
 
-    val sortedIndicesByLevel = remember(sheet.spells, spellcastingClasses, activeCaster.id, activeCaster.isPreparedCaster) {
+    val sortedIndicesByLevel = remember(
+        sheet.spells,
+        spellcastingClasses,
+        activeCaster.id,
+        activeCaster.isPreparedCaster,
+        strings.language
+    ) {
         (0..9).associateWith { lvl ->
-            val baseSorted = sheet.spells.sortedIndicesWhere({ it.name }) { spell ->
+            val baseSorted = sheet.spells.sortedIndicesWhere({ it.name }, strings.locale) { spell ->
                 spell.level == lvl &&
                     CharacterRules.effectiveSpellCasterClassId(sheet, spell) == activeCaster.id
             }
@@ -155,7 +162,7 @@ fun SpellsTabContent(
             hasMultipleCasters = hasMultipleCasters,
             sortedIndicesByLevel = sortedIndicesByLevel,
             onUpdateSheet = { currentOnUpdateSheet(it) },
-            onAddSpell = { editingSpell = -1 to SpellItem(casterClassId = activeCaster.id) },
+            onAddSpell = { editingSpell = -1 to SpellItem(name = strings.defaultSpellName, casterClassId = activeCaster.id) },
             onEditSpell = { idx, spell ->
                 val resolvedSpell = spell.copy(
                     casterClassId = CharacterRules.effectiveSpellCasterClassId(sheet, spell)
@@ -231,7 +238,7 @@ fun SpellsTabContent(
         val idx = spellcastingClasses.indexOfFirst { it.id == effectiveId }.coerceAtLeast(0)
         val spellCaster = spellcastingClasses[idx]
         val casterLabel = if (hasMultipleCasters) {
-            CharacterRules.casterClassDisplayName(spellCaster, idx)
+            CharacterRules.casterClassDisplayName(spellCaster, idx, strings)
         } else {
             null
         }
@@ -306,9 +313,10 @@ private fun CasterClassSwitchButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val strings = LocalStrings.current
     val btnAccent = if (index % 2 == 0) AppColors.Teal else AppColors.Gold
-    val displayName = CharacterRules.casterClassDisplayName(caster, index)
-    val abilityShort = caster.castingAbility.ifBlank { "int" }.uppercase(Locale.ITALIAN)
+    val displayName = CharacterRules.casterClassDisplayName(caster, index, strings)
+    val abilityShort = strings.abilityShort(caster.castingAbility.ifBlank { "int" })
 
     Surface(
         onClick = onClick,
@@ -327,7 +335,7 @@ private fun CasterClassSwitchButton(
                 .padding(horizontal = 8.dp)
         ) {
             Text(
-                text = "${displayName.uppercase(Locale.ITALIAN)} · $abilityShort",
+                text = "${displayName.uppercase(strings.locale)} · $abilityShort",
                 color = if (isSelected) btnAccent else AppColors.Muted,
                 fontSize = 11.sp,
                 lineHeight = 12.sp,
@@ -343,9 +351,10 @@ private fun CasterClassSwitchButton(
 
 @Composable
 private fun NotASpellcasterCard() {
-    SectionCard(title = "INCANTESIMI", icon = "✧", accent = AppColors.Teal) {
+    val strings = LocalStrings.current
+    SectionCard(title = strings.spellsTitle, icon = "✧", accent = AppColors.Teal) {
         Text(
-            text = "Questo personaggio non ha nessuna classe impostata come incantatore.\nImposta \"Tipo di incantatore\" su una o più classi da Modifica personaggio per gestire slot, trucchetti e grimorio.",
+            text = strings.notASpellcasterMessage,
             color = AppColors.Muted,
             fontSize = 14.sp,
             lineHeight = 20.sp
@@ -360,26 +369,27 @@ private fun SpellStatsCard(
     casterDisplayName: String,
     showClassName: Boolean
 ) {
+    val strings = LocalStrings.current
     val abilityKey = caster.castingAbility.ifBlank { "int" }
     val abilityMod = CharacterRules.modifier(sheet.stats[abilityKey] ?: 10)
     val spellDc = 8 + sheet.proficiency + abilityMod
     val spellAtk = sheet.proficiency + abilityMod
     val casterTypeLabel = if (caster.isPreparedCaster) {
-        if (caster.isHalfCaster) "Preparato (Half Caster)" else "Preparato (Full Caster)"
+        if (caster.isHalfCaster) strings.casterTypePreparedHalf else strings.casterTypePreparedFull
     } else {
-        "Innato"
+        strings.casterTypeInnate
     }
 
-    SectionCard(title = "STATISTICHE INCANTESIMI", icon = "✧", accent = AppColors.Teal) {
+    SectionCard(title = strings.spellStatsTitle, icon = "✧", accent = AppColors.Teal) {
         Text(
             text = buildString {
                 if (showClassName) {
-                    append("Classe: ").append(casterDisplayName).append('\n')
+                    append(strings.classFieldLabel).append(": ").append(casterDisplayName).append('\n')
                 }
-                append("Tipo: ").append(casterTypeLabel).append('\n')
-                append("Caratteristica: ").append(CharacterRules.abilityName(abilityKey)).append('\n')
-                append("Tiro per colpire: ").append(CharacterRules.formatModifier(spellAtk)).append('\n')
-                append("CD: ").append(spellDc)
+                append(strings.casterTypeFieldLabel).append(": ").append(casterTypeLabel).append('\n')
+                append(strings.abilityFieldLabel).append(": ").append(strings.abilityName(abilityKey)).append('\n')
+                append(strings.spellAttackFieldLabel).append(": ").append(CharacterRules.formatModifier(spellAtk)).append('\n')
+                append(strings.spellDcFieldLabel).append(": ").append(spellDc)
             },
             color = AppColors.Text,
             fontSize = 14.sp,

@@ -2,17 +2,22 @@ package it.dnd.scheda.platform
 
 import it.dnd.scheda.data.pdf.PdfSheetFieldMapper
 import it.dnd.scheda.domain.model.CharacterSheet
+import it.dnd.scheda.ui.i18n.AppStrings
+import it.dnd.scheda.ui.i18n.StringsIt
 import org.apache.pdfbox.pdmodel.PDDocument
 import org.apache.pdfbox.pdmodel.interactive.form.PDCheckBox
 import org.apache.pdfbox.pdmodel.interactive.form.PDTextField
 import java.io.ByteArrayOutputStream
 
 object PdfSheetExporter {
-    fun generateCharacterPdf(sheet: CharacterSheet): ByteArray {
+    fun generateCharacterPdf(
+        sheet: CharacterSheet,
+        strings: AppStrings = StringsIt
+    ): ByteArray {
         val stream = PdfSheetExporter::class.java.getResourceAsStream("/5E_CharacterSheet_Fillable.pdf")
-            ?: error("Template PDF non trovato nelle risorse")
+            ?: error(strings.pdfTemplateNotFoundError)
 
-        val formValues = PdfSheetFieldMapper.map(sheet)
+        val formValues = PdfSheetFieldMapper.map(sheet, strings)
 
         stream.use { inputStream ->
             PDDocument.load(inputStream).use { document ->

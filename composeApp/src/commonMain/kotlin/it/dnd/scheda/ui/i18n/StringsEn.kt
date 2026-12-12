@@ -1,0 +1,743 @@
+package it.dnd.scheda.ui.i18n
+
+import it.dnd.scheda.domain.model.AppLanguage
+import it.dnd.scheda.domain.model.DistanceUnit
+import it.dnd.scheda.domain.model.WeightUnit
+import it.dnd.scheda.domain.rules.ConditionInfo
+import java.util.Locale
+
+object StringsEn : AppStrings {
+    override val language: AppLanguage = AppLanguage.ENGLISH
+
+    private val skillNamesList = listOf(
+        "Acrobatics", "Animal Handling", "Arcana", "Athletics", "Stealth",
+        "Investigation", "Deception", "Intimidation", "Performance", "Insight",
+        "Medicine", "Nature", "Perception", "Persuasion", "Sleight of Hand",
+        "Religion", "Survival", "History"
+    )
+
+    override fun abilityName(keyOrName: String): String = when (keyOrName.trim().lowercase(Locale.ROOT)) {
+        "str", "strength", "for", "forza" -> "Strength"
+        "dex", "dexterity", "des", "destrezza" -> "Dexterity"
+        "con", "constitution", "cos", "costituzione" -> "Constitution"
+        "int", "intelligence", "intelligenza" -> "Intelligence"
+        "wis", "wisdom", "sag", "saggezza" -> "Wisdom"
+        "cha", "charisma", "car", "carisma" -> "Charisma"
+        else -> keyOrName
+    }
+
+    override fun abilityShort(key: String): String = when (key.trim().lowercase(Locale.ROOT)) {
+        "str", "for" -> "STR"
+        "dex", "des" -> "DEX"
+        "con", "cos" -> "CON"
+        "int" -> "INT"
+        "wis", "sag" -> "WIS"
+        "cha", "car" -> "CHA"
+        else -> key.uppercase(locale)
+    }
+
+    override fun skillName(index: Int): String = skillNamesList.getOrElse(index) { "" }
+
+    override fun equipmentTypeName(key: String): String = when (key) {
+        "Weapon" -> "Weapon"
+        "Armor" -> "Armor"
+        "Shield" -> "Shield"
+        "Consumable" -> "Consumable"
+        "Other" -> "Other"
+        else -> key
+    }
+
+    override fun weaponCategoryName(key: String): String = when (key) {
+        "Simple" -> "Simple"
+        "Martial" -> "Martial"
+        else -> key
+    }
+
+    override fun weaponTypeName(key: String): String = when (key) {
+        "Melee" -> "Melee"
+        "Ranged" -> "Ranged"
+        else -> key
+    }
+
+    override fun armorCategoryName(key: String): String = when (key) {
+        "Light" -> "Light"
+        "Medium" -> "Medium"
+        "Heavy" -> "Heavy"
+        "Special" -> "Special"
+        "Shield" -> "Shield"
+        "Shields" -> "Shields"
+        else -> key
+    }
+
+    override fun armorProficiencyName(key: String): String = when (key) {
+        "Light" -> "Light"
+        "Medium" -> "Medium"
+        "Heavy" -> "Heavy"
+        "Shields" -> "Shields"
+        else -> key
+    }
+
+    override fun damageTypeName(key: String): String = when (key) {
+        "None" -> "None"
+        "Bludgeoning" -> "Bludgeoning"
+        "Slashing" -> "Slashing"
+        "Piercing" -> "Piercing"
+        "Acid" -> "Acid"
+        "Cold" -> "Cold"
+        "Fire" -> "Fire"
+        "Force" -> "Force"
+        "Lightning" -> "Lightning"
+        "Necrotic" -> "Necrotic"
+        "Poison" -> "Poison"
+        "Psychic" -> "Psychic"
+        "Radiant" -> "Radiant"
+        "Thunder" -> "Thunder"
+        else -> key
+    }
+
+    override fun spellSchoolName(key: String): String = when (key) {
+        "Abjuration" -> "Abjuration"
+        "Enchantment" -> "Enchantment"
+        "Divination" -> "Divination"
+        "Conjuration" -> "Conjuration"
+        "Illusion" -> "Illusion"
+        "Evocation" -> "Evocation"
+        "Necromancy" -> "Necromancy"
+        "Transmutation" -> "Transmutation"
+        else -> key
+    }
+
+    override fun spellLevelLabel(level: Int): String = when (level) {
+        0 -> "Cantrip"
+        1 -> "1st level"
+        2 -> "2nd level"
+        3 -> "3rd level"
+        else -> "${level}th level"
+    }
+
+    override fun rechargeName(key: String): String = when (key) {
+        "Short Rest" -> "Short Rest"
+        "Long Rest" -> "Long Rest"
+        "Never" -> "Never"
+        else -> key
+    }
+
+    override fun featureCategoryName(key: String): String = when (key) {
+        "Class Feature" -> "Class Feature"
+        "Racial Trait" -> "Racial Trait"
+        "Misc" -> "Misc"
+        else -> key
+    }
+
+    override fun featureCategoryShort(key: String): String = when (key) {
+        "Class Feature" -> "Class"
+        "Racial Trait" -> "Racial"
+        else -> key
+    }
+
+    override fun featureUseScalingLabel(key: String): String = when (key) {
+        "none" -> "None (fixed value only)"
+        "str" -> "+ Strength modifier"
+        "dex" -> "+ Dexterity modifier"
+        "con" -> "+ Constitution modifier"
+        "int" -> "+ Intelligence modifier"
+        "wis" -> "+ Wisdom modifier"
+        "cha" -> "+ Charisma modifier"
+        "level" -> "+ Character level"
+        "half_level" -> "+ Half character level (rounded down)"
+        else -> key
+    }
+
+    override fun creatureSizeName(key: String): String = when (key) {
+        "Tiny" -> "Tiny"
+        "Small" -> "Small"
+        "Medium" -> "Medium"
+        "Large" -> "Large"
+        "Huge" -> "Huge"
+        "Gargantuan" -> "Gargantuan"
+        else -> key
+    }
+
+    override fun coinName(key: String): String = when (key) {
+        "bronze" -> "Copper"
+        "silver" -> "Silver"
+        "electrum" -> "Electrum"
+        "gold" -> "Gold"
+        "platinum" -> "Platinum"
+        else -> key
+    }
+
+    override fun speedLabel(mode: Int): String = when (mode) {
+        0 -> "SPEED · WALK"
+        1 -> "SPEED · SWIM"
+        else -> "SPEED · FLY"
+    }
+
+    override fun noteCategoryName(key: String): String = when (key) {
+        "General" -> "General"
+        "Quests" -> "Quests"
+        "NPCs" -> "NPCs"
+        "Locations" -> "Locations"
+        "History & Lore" -> "History & Lore"
+        "Clues & Items" -> "Clues & Items"
+        else -> key
+    }
+
+    override val conditions: List<ConditionInfo> = listOf(
+        ConditionInfo(
+            key = "Blinded",
+            name = "Blinded",
+            effect = "• A blinded creature can't see and automatically fails any ability check that requires sight.\n" +
+                "• Attack rolls against the creature have advantage, and the creature's attack rolls have disadvantage."
+        ),
+        ConditionInfo(
+            key = "Charmed",
+            name = "Charmed",
+            effect = "• A charmed creature can't attack the charmer or target the charmer with harmful abilities or magical effects.\n" +
+                "• The charmer has advantage on any ability check to interact socially with the creature."
+        ),
+        ConditionInfo(
+            key = "Grappled",
+            name = "Grappled",
+            effect = "• A grappled creature's speed becomes 0, and it can't benefit from any bonus to its speed.\n" +
+                "• The condition ends if the grappler is incapacitated.\n" +
+                "• The condition also ends if an effect removes the grappled creature from the reach of the grappler or grappling effect."
+        ),
+        ConditionInfo(
+            key = "Deafened",
+            name = "Deafened",
+            effect = "• A deafened creature can't hear and automatically fails any ability check that requires hearing."
+        ),
+        ConditionInfo(
+            key = "Poisoned",
+            name = "Poisoned",
+            effect = "• A poisoned creature has disadvantage on attack rolls and ability checks."
+        ),
+        ConditionInfo(
+            key = "Incapacitated",
+            name = "Incapacitated",
+            effect = "• An incapacitated creature can't take actions or reactions."
+        ),
+        ConditionInfo(
+            key = "Exhaustion",
+            name = "Exhaustion",
+            effect = "Exhaustion is measured in six cumulative levels (each level includes the effects of all lower levels):\n" +
+                "• Level 1: Disadvantage on ability checks.\n" +
+                "• Level 2: Speed halved.\n" +
+                "• Level 3: Disadvantage on attack rolls and saving throws.\n" +
+                "• Level 4: Hit point maximum halved.\n" +
+                "• Level 5: Speed reduced to 0.\n" +
+                "• Level 6: Death.\n\n" +
+                "Finishing a long rest reduces a creature's exhaustion level by 1, provided that the creature has also ingested some food and drink."
+        ),
+        ConditionInfo(
+            key = "Invisible",
+            name = "Invisible",
+            effect = "• An invisible creature is impossible to see without the aid of magic or a special sense. For the purpose of hiding, the creature is heavily obscured. Its location can be detected by any noise it makes or any tracks it leaves.\n" +
+                "• Attack rolls against the creature have disadvantage, and the creature's attack rolls have advantage."
+        ),
+        ConditionInfo(
+            key = "Paralyzed",
+            name = "Paralyzed",
+            effect = "• A paralyzed creature is incapacitated and can't move or speak.\n" +
+                "• The creature automatically fails Strength and Dexterity saving throws.\n" +
+                "• Attack rolls against the creature have advantage.\n" +
+                "• Any attack that hits the creature is a critical hit if the attacker is within 5 feet of the creature."
+        ),
+        ConditionInfo(
+            key = "Petrified",
+            name = "Petrified",
+            effect = "• A petrified creature is transformed, along with any nonmagical object it is wearing or carrying, into a solid inanimate substance (usually stone). Its weight increases by a factor of ten, and it ceases aging.\n" +
+                "• The creature is incapacitated, can't move or speak, and is unaware of its surroundings.\n" +
+                "• Attack rolls against the creature have advantage.\n" +
+                "• The creature automatically fails Strength and Dexterity saving throws.\n" +
+                "• The creature has resistance to all damage.\n" +
+                "• The creature is immune to poison and disease, although a poison or disease already in its system is suspended, not neutralized."
+        ),
+        ConditionInfo(
+            key = "Unconscious",
+            name = "Unconscious",
+            effect = "• An unconscious creature is incapacitated, can't move or speak, and is unaware of its surroundings.\n" +
+                "• The creature drops whatever it's holding and falls prone.\n" +
+                "• The creature automatically fails Strength and Dexterity saving throws.\n" +
+                "• Attack rolls against the creature have advantage.\n" +
+                "• Any attack that hits the creature is a critical hit if the attacker is within 5 feet of the creature."
+        ),
+        ConditionInfo(
+            key = "Prone",
+            name = "Prone",
+            effect = "• A prone creature's only movement option is to crawl, unless it stands up and thereby ends the condition.\n" +
+                "• The creature has disadvantage on attack rolls.\n" +
+                "• An attack roll against the creature has advantage if the attacker is within 5 feet of the creature. Otherwise, the attack roll has disadvantage."
+        ),
+        ConditionInfo(
+            key = "Frightened",
+            name = "Frightened",
+            effect = "• A frightened creature has disadvantage on ability checks and attack rolls while the source of its fear is within line of sight.\n" +
+                "• The creature can't willingly move closer to the source of its fear."
+        ),
+        ConditionInfo(
+            key = "Stunned",
+            name = "Stunned",
+            effect = "• A stunned creature is incapacitated, can't move, and can speak only falteringly.\n" +
+                "• The creature automatically fails Strength and Dexterity saving throws.\n" +
+                "• Attack rolls against the creature have advantage."
+        ),
+        ConditionInfo(
+            key = "Restrained",
+            name = "Restrained",
+            effect = "• A restrained creature's speed becomes 0, and it can't benefit from any bonus to its speed.\n" +
+                "• Attack rolls against the creature have advantage, and the creature's attack rolls have disadvantage.\n" +
+                "• The creature has disadvantage on Dexterity saving throws."
+        )
+    )
+
+    override fun distanceUnitLabel(unit: DistanceUnit): String = when (unit) {
+        DistanceUnit.CELLS -> "Cells"
+        DistanceUnit.METERS -> "Meters"
+        DistanceUnit.FEET -> "Feet"
+    }
+
+    override fun distanceUnitShort(unit: DistanceUnit, singular: Boolean): String = when (unit) {
+        DistanceUnit.CELLS -> if (singular) "cell" else "cells"
+        DistanceUnit.METERS -> "m"
+        DistanceUnit.FEET -> "ft"
+    }
+
+    override fun weightUnitLabel(unit: WeightUnit): String = when (unit) {
+        WeightUnit.POUNDS -> "Pounds"
+        WeightUnit.KILOGRAMS -> "Kilograms"
+    }
+
+    override fun weightUnitShort(unit: WeightUnit): String = when (unit) {
+        WeightUnit.POUNDS -> "lb"
+        WeightUnit.KILOGRAMS -> "kg"
+    }
+
+    override val casterTypeLabels = listOf("None", "Prepared Spellcaster", "Known Spellcaster")
+    override val preparedCasterProgressionLabels = listOf(
+        "Full Caster (up to 9th level)",
+        "Half Caster (up to 5th level)"
+    )
+    override val dexCapNone = "No limit"
+
+    // Common UI
+    override val appBrandSubtitle = "ADVENTURE • 5E 2014"
+    override val backToCharacters = "‹ CHARACTERS"
+    override val edit = "Edit"
+    override val editUpper = "EDIT"
+    override val saveUpper = "SAVE"
+    override val cancelUpper = "CANCEL"
+    override val delete = "Delete"
+    override val deleteUpper = "DELETE"
+    override val closeUpper = "CLOSE"
+    override val okUpper = "OK"
+    override val addUpper = "+ ADD"
+    override val yes = "Yes"
+    override val no = "No"
+    override val showAll = "Show all"
+    override val description = "Description"
+    override val name = "Name"
+    override val title = "Title"
+    override val category = "Category"
+    override val type = "Type"
+    override val quantity = "Quantity"
+    override val portraitContentDescription = "Character portrait"
+
+    // Character list screen
+    override val yourCharactersTitle = "Your Characters"
+    override val optionsButton = "⚙ OPTIONS"
+    override val savedOnDeviceSubtitle = "Character sheets saved on this device."
+    override val newCharacterShort = "+ NEW"
+    override val newCharacterFull = "+ NEW CHARACTER"
+    override val importJsonButton = "IMPORT JSON"
+    override val invalidJsonMessage = "Invalid JSON file or unsupported format."
+    override val characterImportedMessage = "Character imported."
+    override val noSheetTitle = "NO SHEETS"
+    override val noSheetEmptyText = "Create a character to get started."
+    override val defaultNewCharacterName = "New Character"
+    override val defaultCharacterFallbackName = "Character"
+    override fun levelLabel(level: Int) = "Level $level"
+    override val openUpper = "OPEN"
+    override val exportJsonShort = "JSON"
+    override val exportJsonFull = "EXPORT JSON"
+    override val exportPdfShort = "PDF"
+    override val exportPdfFull = "EXPORT PDF"
+    override val deleteCharacterTitle = "Delete character"
+    override fun deleteCharacterMessage(name: String) = "Delete \"$name\" and its character sheet?"
+
+    // Options screen
+    override val optionsTitle = "Options"
+    override val optionsSubtitle = "Global character sheet preferences."
+    override val languageSectionTitle = "LANGUAGE"
+    override val languageSectionDescription = "Choose the interface language. Exported JSON files use a universal standard format compatible with any language."
+    override val distanceUnitSectionTitle = "DISTANCE UNIT"
+    override val distanceUnitSectionDescription = "Choose how to display and enter speeds, reach, and ranges. Internally all values are stored in cells (1 cell = 5 ft = 1.5 m)."
+    override fun distanceUnitExample(unit: DistanceUnit): String = when (unit) {
+        DistanceUnit.CELLS -> "E.g. standard speed: 6 cells · reach: 1 cell"
+        DistanceUnit.METERS -> "E.g. standard speed: 9 m · reach: 1.5 m"
+        DistanceUnit.FEET -> "E.g. standard speed: 30 ft · reach: 5 ft"
+    }
+    override val weightUnitSectionTitle = "WEIGHT UNIT"
+    override val weightUnitSectionDescription = "Choose how to display and enter item weights. Internally all weights are stored in pounds using D&D conversion (1 kg = 2 lb)."
+    override fun weightUnitExample(unit: WeightUnit): String = when (unit) {
+        WeightUnit.POUNDS -> "E.g. longsword: 3 lb · plate armor: 65 lb"
+        WeightUnit.KILOGRAMS -> "E.g. longsword: 1.5 kg · plate armor: 32.5 kg"
+    }
+
+    // Tabs & Header
+    override val tabCharacter = "Character"
+    override val tabEquipment = "Equipment"
+    override val tabFeatures = "Features"
+    override val tabSpells = "Spells"
+    override val tabCompanions = "Companions"
+    override val tabNotes = "Notes"
+    override fun noClassLevel(level: Int) = "No class $level"
+
+    // Combat stats, abilities, saves, skills & dialogs
+    override val hitPointsUpper = "HIT POINTS"
+    override val tempSuffix = "TEMP"
+    override val armorClassTwoLines = "ARMOR\nCLASS"
+    override fun baseAcShort(base: Int) = "Base $base"
+    override val initiativeUpper = "INITIATIVE"
+    override val passivePerceptionTwoLines = "PASSIVE\nPERCEPTION"
+    override val passivePerceptionShortTwoLines = "PASSIVE\nPERC."
+    override val conditionsUpper = "CONDITIONS"
+    override val proficiencyBonusTwoLines = "PROFICIENCY\nBONUS"
+    override val proficiencyShortUpper = "PROF."
+    override val inspirationUpper = "INSPIRATION"
+    override val abilitiesTitle = "ABILITY SCORES"
+    override val savingThrowsTitle = "SAVING THROWS"
+    override val skillsTitle = "SKILLS"
+    override val skillsEditHint = "Tap the indicator to cycle: ☆ None · ½ Half · ★ Proficient · ★★ Expertise"
+    override val hpDialogTitle = "Hit Points"
+    override fun hpCurrentLabel(current: Int, max: Int) = "Current: $current / $max"
+    override fun hpTempLabel(temp: Int) = "Temporary: $temp"
+    override val damageButton = "DAMAGE (−)"
+    override val healButton = "HEAL (+)"
+    override val addTempHpButton = "SET TEMPORARY HP"
+    override val setTempHpButton = "SET TEMPORARY HP"
+    override val clearTempHpButton = "CLEAR TEMPORARY HP"
+    override val tempAcDialogTitle = "Temporary AC Modifier"
+    override fun tempAcSummary(base: Int, total: Int) = "Base AC: $base  ·  Total AC: $total"
+    override val tempAcModifierLabel = "Temporary modifier"
+    override val quickEffectsUpper = "QUICK EFFECTS"
+    override val quickShieldOfFaithLabel = "+2 Shield of Faith"
+    override val quickShieldOfFaithNote = "Shield of Faith"
+    override val quickHalfCoverLabel = "+2 Half Cover"
+    override val quickHalfCoverNote = "Half Cover"
+    override val quickShieldSpellLabel = "+5 Shield"
+    override val quickShieldSpellNote = "Shield"
+    override val resetZeroButton = "Reset (0)"
+    override val tempAcNoteLabelFull = "Note (optional, e.g. Shield of Faith)"
+    override val tempAcNoteLabelSimple = "Note (optional)"
+    override val conditionsDialogTitle = "Conditions"
+    override fun conditionsCharacterHeader(count: Int) = "Select active conditions on the character ($count):"
+    override val conditionActiveSubtitle = "Active condition"
+    override val conditionDefaultSubtitle = "Condition · D&D 5e 2014"
+    override val extraInitiativeDialogTitle = "Extra Initiative Bonus (beyond DEX)"
+    override val proficiencyBonusDialogTitle = "Proficiency Bonus"
+    override fun movementSpeedsDialogTitle(unitLabelLower: String) = "Movement speeds ($unitLabelLower)"
+    override fun groundSpeedLabel(unitShort: String) = "Walking speed ($unitShort)"
+    override fun swimSpeedLabel(unitShort: String) = "Swimming speed ($unitShort)"
+    override fun swimSpeedFullLabel(unitShort: String) = "Swimming speed ($unitShort)"
+    override fun flySpeedLabel(unitShort: String) = "Flying speed ($unitShort)"
+
+    // Rests
+    override val restsTitle = "RESTS"
+    override fun shortRestsAvailable(remaining: Int, max: Int) = "Short rests available: $remaining / $max"
+    override fun hitDiceAvailable(summary: String) = "Hit dice available: $summary"
+    override val shortRestButton = "Short Rest"
+    override val longRestButton = "Long Rest"
+    override fun restsHelpText(maxShortRests: Int) =
+        "You can take a number of short rests equal to your total level ($maxShortRests). During a short rest you can choose how many hit dice of each type to spend; rolls and hit points are updated manually. Short rests and hit dice recharge on a long rest."
+    override val noShortRestsTitle = "No short rests left"
+    override fun noShortRestsMessage(maxShortRests: Int) =
+        "You have already used all $maxShortRests short rests available for your character's total level. Take a long rest to recharge them."
+    override val shortRestDialogTitle = "Short Rest"
+    override val shortRestDialogDescription =
+        "Features that recharge on a short rest will be restored. Choose how many hit dice to spend (leave at 0 to spend none); the app will not roll dice or modify hit points."
+    override fun hitDiceToSpend(selected: Int) = "Hit dice to spend (selected: $selected):"
+    override fun hitDiceAvailableDetail(available: Int, dieSize: Int, total: Int) =
+        "Available: ${available}d${dieSize} (of $total)"
+    override val noHitDiceAvailable = "No hit dice available to spend."
+    override val longRestConfirmTitle = "Confirm long rest"
+    override val longRestConfirmMessage =
+        "Take a long rest? Hit points, spell slots, features, short rests, and all hit dice will be restored."
+    override val restUpper = "REST"
+
+    // Proficiencies & languages
+    override val languagesAndProficienciesTitle = "LANGUAGES & PROFICIENCIES"
+    override val languagesUpper = "LANGUAGES"
+    override val weaponsUpper = "WEAPONS"
+    override val armorsAndShieldsUpper = "ARMOR & SHIELDS"
+    override val toolsUpper = "TOOLS"
+    override val noLanguagesAdded = "No languages added"
+    override val noWeaponProficiencies = "No weapon proficiencies"
+    override val noArmorProficiencies = "No armor or shield proficiencies"
+    override val noToolsAdded = "No tools added"
+    override val languagesPlaceholder = "E.g. Common, Elvish, Draconic"
+    override val toolsPlaceholder = "E.g. Thieves' Tools, Lute"
+    override val specificWeaponsTitle = "SPECIFIC WEAPONS (OPTIONAL)"
+    override val specificWeaponsPlaceholder = "E.g. Shortsword, Rapier, Hand Crossbow"
+    override val specificArmorsTitle = "SPECIFIC ARMOR OR SHIELDS (OPTIONAL)"
+    override val specificArmorsPlaceholder = "E.g. Chain Shirt, Tower Shield"
+
+    // Edit character profile
+    override val editProfileDialogTitle = "Character Sheet"
+    override val choosePhotoUpper = "CHOOSE PHOTO"
+    override val removePhotoUpper = "REMOVE PHOTO"
+    override val characterNameLabel = "Character name"
+    override val racePlaceholderLabel = "Race (e.g. Human, High Elf, Dwarf)"
+    override val sizeLabel = "Size"
+    override val hitDiceAndClassesUpper = "HIT DICE & CLASSES"
+    override fun totalLevelLabel(level: Int) = "Total level: $level"
+    override fun classIndexHeader(index: Int) = "CLASS ${index + 1}"
+    override val removeLabel = "Remove"
+    override val associatedClassLabel = "Class name (e.g. Wizard, Bard, Rogue)"
+    override val hitDieTypeLabel = "Hit die type"
+    override val hitDieCountLabel = "Number of hit dice (class levels)"
+    override val casterTypeLabel = "Spellcaster type"
+    override val castingAbilityLabel = "Spellcasting ability"
+    override val casterProgressionLabel = "Spellcaster progression"
+    override val addClassButton = "+ Add hit die / class"
+    override val maxHpLabel = "Maximum hit points"
+    override val hasCompanionsCheckLabel = "Has familiar, companion, or mount"
+
+    // Equipment, coins, carrying capacity
+    override val equipmentTitle = "EQUIPMENT"
+    override val equipmentTabWeapons = "Weapons"
+    override val equipmentTabDefense = "Defense"
+    override val equipmentTabConsumables = "Consum."
+    override val equipmentTabMisc = "Misc"
+    override fun totalEquipmentWeight(formatted: String) = "Total equipment weight: $formatted"
+    override val emptyWeapons = "No weapons"
+    override val emptyDefense = "No armor or shields"
+    override val emptyConsumables = "No consumables"
+    override val emptyMisc = "No misc items"
+    override val addWeaponUpper = "+ ADD WEAPON"
+    override val addDefenseUpper = "+ ADD ARMOR OR SHIELD"
+    override val addConsumableUpper = "+ ADD CONSUMABLE"
+    override val addMiscUpper = "+ ADD MISC"
+    override fun usesLabel(total: Int) = "Uses: $total"
+    override val useUpper = "USE"
+    override fun proficiencyLabel(proficient: Boolean) = "Proficiency: ${if (proficient) "★ Yes" else "No"}"
+    override fun weightUpperLabel(formatted: String) = "WEIGHT: $formatted"
+    override fun consumableMeta(qty: Int, usesPerUnit: Int, weight: String) =
+        "Count: $qty  ·  Uses/item: $usesPerUnit  ·  Weight: $weight"
+    override fun otherMeta(weight: String, qty: Int) = "Weight: $weight  ·  Quantity: $qty"
+    override val detailWeight = "Weight"
+    override val detailInstances = "Count"
+    override val detailUsesPerInstance = "Uses/item"
+    override val detailUsesRemaining = "Uses remaining"
+    override val newItemTitle = "New item"
+    override val editItemTitle = "Edit item"
+    override fun unitWeightLabel(unitShort: String) = "Unit weight ($unitShort)"
+    override val weaponCategoryLabel = "Category"
+    override val attackTypeLabel = "Attack type"
+    override val twoHandedCheckLabel = "Two-handed weapon"
+    override val manualWeaponProfLabel = "Manual proficiency with this weapon"
+    override val weaponPropertiesLabel = "Properties (e.g. Light, Finesse)"
+    override fun reachLabel(unitShort: String, example: String) = "Reach in $unitShort ($example)"
+    override fun rangeLabel(unitShort: String, example: String) = "Range in $unitShort ($example)"
+    override fun reachExample(unit: DistanceUnit): String = when (unit) {
+        DistanceUnit.CELLS -> "e.g. 1 or 2"
+        DistanceUnit.METERS -> "e.g. 1.5 or 3"
+        DistanceUnit.FEET -> "e.g. 5 or 10"
+    }
+    override fun rangeExample(unit: DistanceUnit): String = when (unit) {
+        DistanceUnit.CELLS -> "e.g. 16/64"
+        DistanceUnit.METERS -> "e.g. 24/96"
+        DistanceUnit.FEET -> "e.g. 80/320"
+    }
+    override val damageDiceLabel = "Damage dice (e.g. 1d8)"
+    override val attackAbilityLabel = "Attack roll ability"
+    override val damageAbilityLabel = "Damage ability"
+    override val damageTypeLabel = "Damage type"
+    override val attackBonusLabel = "Attack bonus"
+    override val damageBonusLabel = "Damage bonus"
+    override val extraDamagesTitle = "Extra damage"
+    override val extraDiceLabel = "Extra dice (e.g. 1d6)"
+    override val extraDamageTypeLabel = "Extra damage type"
+    override val removeExtraDamageLabel = "Remove extra damage"
+    override val addExtraDamageLabel = "+ Add extra damage"
+    override val armorCategoryLabel = "Armor category"
+    override val specialArmorAbilityLabel = "AC ability (10 + Ability + DEX)"
+    override val armorBaseLabel = "Base armor AC"
+    override val maxDexBonusLabel = "Max DEX bonus"
+    override val extraAcBonusLabel = "Additional AC bonus"
+    override val equippedLabel = "Equipped"
+    override val equippedShieldLabel = "Equipped"
+    override val manualProficiencyLabel = "Manual proficiency"
+    override val shieldAcBonusLabel = "Shield AC bonus (e.g. 2)"
+    override val instancesQuantityLabel = "Count (quantity)"
+    override val usesPerInstanceLabel = "Uses per item"
+    override val summaryAttack = "Attack"
+    override val summaryDamage = "Damage"
+    override val summaryType = "Type"
+    override val summaryProperties = "Properties"
+    override val summaryRange = "Range"
+    override val summaryReach = "Reach"
+    override val summaryExtraDamage = "Extra damage"
+    override val summaryTwoHanded = "Two-handed"
+    override val summaryBaseAc = "Base AC"
+    override val summaryMaxDex = "Max DEX"
+    override val summaryUnlimited = "unlimited"
+    override val summaryAcBonus = "AC bonus"
+    override val summaryAcShort = "AC"
+    override val coinsTitle = "COINS"
+    override fun coinsCurrentLabel(amount: Int) = "Current: $amount"
+    override val spendButton = "SPEND (−)"
+    override val earnButton = "GAIN (+)"
+    override val setUpper = "SET"
+    override val carryingCapacityTitle = "CARRYING CAPACITY"
+    override val carryingCapacityRowLabel = "Carrying capacity"
+    override val pushDragLiftRowLabel = "Push / Drag / Lift"
+    override val strengthSizeRowLabel = "Strength · Size"
+    override val overPushDragLiftWarning =
+        "Maximum limit exceeded: weight exceeds even what you can push, drag, or lift."
+    override fun overCapacityWarning(reducedSpeed: String) =
+        "Over carrying capacity: while pushing or dragging this weight, your speed drops to $reducedSpeed."
+    override fun carryingCapacityRulesNote(reducedSpeed: String) =
+        "Carrying: 15 × STR (× size). Push, drag, or lift: up to 2× capacity; above carrying capacity your speed drops to $reducedSpeed."
+
+    // Features
+    override val featuresTitle = "FEATURES"
+    override fun emptyFeatureCategory(categoryLower: String) = "No entries in $categoryLower"
+    override fun addCategoryUpper(categoryUpper: String) = "+ ADD ($categoryUpper)"
+    override val passiveTypeLabel = "Passive feature"
+    override val passiveShortLabel = "Passive"
+    override val rechargeLabel = "Recharge"
+    override val usesDetailLabel = "Uses"
+    override val unlimitedLabel = "Unlimited"
+    override val unlimitedUsesLabel = "Unlimited uses"
+    override fun usesRemainingLabel(remaining: Int, max: Int, recharge: String) =
+        "Uses remaining: $remaining / $max · $recharge"
+    override val newFeatureTitle = "New feature"
+    override val editFeatureTitle = "Edit feature"
+    override val featureNameLabel = "Feature name"
+    override val passiveCheckLabel = "Passive feature (no uses or recharge)"
+    override val unlimitedUsesCheckLabel = "Unlimited uses"
+    override val baseUsesLabel = "Base uses"
+    override val useScalingLabel = "Additional uses bonus"
+    override val defaultFeatureName = "Feature"
+
+    // Spells
+    override val spellsTitle = "SPELLS"
+    override val notASpellcasterMessage =
+        "This character has no spellcasting class.\nSet \"Spellcaster type\" on one or more classes in Edit Character to manage slots, cantrips, and spells."
+    override val spellStatsTitle = "SPELLCASTING STATS"
+    override val classFieldLabel = "Class"
+    override val casterTypeFieldLabel = "Type"
+    override val abilityFieldLabel = "Ability"
+    override val spellAttackFieldLabel = "Spell attack"
+    override val spellDcFieldLabel = "Save DC"
+    override val casterTypePreparedFull = "Prepared (Full Caster)"
+    override val casterTypePreparedHalf = "Prepared (Half Caster)"
+    override val casterTypeInnate = "Known / Innate"
+    override val spellSlotsTitle = "SPELL SLOTS"
+    override val spellSlotsEditHint = "Set the maximum number of spell slots for each level."
+    override val spellSlotsViewHint = "Tap − to expend a slot and + to restore it."
+    override fun spellSlotMaxShort(level: Int) = "Max lvl $level"
+    override fun spellSlotLevel(level: Int) = spellLevelLabel(level)
+    override val knownSpellsTitle = "KNOWN SPELLS"
+    override fun classSpellsTitle(classUpper: String) = "SPELLS · $classUpper"
+    override val cantripsUpper = "CANTRIPS"
+    override val preparedShortUpper = "PREPARED"
+    override val preparedSpellsUpper = "PREPARED SPELLS"
+    override val knownShortUpper = "KNOWN"
+    override val knownSpellsUpper = "KNOWN SPELLS"
+    override fun overLimitMessage(excess: Int) = "Over limit (+$excess)"
+    override fun preparedBaseSubtitle(base: Int, bonusFormatted: String?, alwaysPreparedCount: Int): String =
+        buildString {
+            append("Base $base")
+            if (!bonusFormatted.isNullOrBlank()) append(" ($bonusFormatted)")
+            if (alwaysPreparedCount > 0) append(" · +$alwaysPreparedCount always")
+        }
+    override val noSpellsAdded = "No spells added."
+    override fun noSpellsForClass(className: String) = "No spells added for $className."
+    override val noLevelSelectedMessage =
+        "No spell level selected. Tap one or more buttons above to display spells."
+    override val addSpellUpper = "+ ADD SPELL"
+    override fun addSpellForClassUpper(classUpper: String) = "+ ADD SPELL ($classUpper)"
+    override val tagAlwaysPrepared = "★ ALWAYS PREPARED"
+    override val tagKnown = "★ KNOWN"
+    override val tagPrepared = "★ PREPARED"
+    override val newSpellTitle = "New spell"
+    override val editSpellTitle = "Edit spell"
+    override val casterClassLabel = "Spellcasting class"
+    override val levelFieldLabel = "Level"
+    override val spellSchoolLabel = "School of magic"
+    override val concentrationCheckLabel = "Requires concentration"
+    override val ritualCheckLabel = "Can be cast as a ritual"
+    override val alwaysPreparedCheckLabel = "Always prepared (doesn't count toward limit)"
+    override val concentrationMetaLabel = "Concentration"
+    override val statusMetaLabel = "Status"
+    override val statusKnown = "Known"
+    override val statusPrepared = "Prepared"
+    override val statusAlwaysPrepared = "Always prepared"
+    override val ritualSuffix = "Ritual"
+    override val defaultSpellName = "Spell"
+    override fun defaultCasterClassName(index: Int) = "Class ${index + 1}"
+
+    // Companions
+    override val noCompanionTitle = "NO COMPANIONS"
+    override val noCompanionDescription =
+        "Add a familiar, animal companion, mount, or sidekick to manage its hit points, ability scores, saving throws, skills, features, and equipment in one place."
+    override val addCompanionFullUpper = "+ ADD COMPANION"
+    override val addCompanionShortUpper = "+ COMPANION"
+    override val newCompanionTitle = "New Companion"
+    override val editCompanionTitle = "Edit Companion"
+    override val deleteCompanionTitle = "Delete companion"
+    override fun deleteCompanionMessage(name: String) =
+        "Delete \"$name\"? This action cannot be undone."
+    override fun companionHpShort(current: Int, max: Int) = "HP $current/$max"
+    override val companionHpDialogTitle = "Companion Hit Points"
+    override val companionConditionsTitle = "Companion Conditions"
+    override fun companionConditionsHeader(count: Int) = "Active conditions ($count):"
+    override val companionProfDialogTitle = "Companion Proficiency Bonus"
+    override val companionNameLabel = "Companion name"
+    override val companionRoleLabel = "Type / Role (e.g. Familiar, Animal Companion, Mount)"
+    override val companionBaseAcLabel = "Unarmored base AC (10 standard, or natural armor)"
+    override val weaponProficienciesUpper = "WEAPON PROFICIENCIES"
+    override val armorProficienciesUpper = "ARMOR PROFICIENCIES"
+    override val defaultCompanionName = "Companion"
+
+    // Notes
+    override val campaignNotesTitle = "CAMPAIGN NOTES"
+    override fun emptyNotesCategory(categoryLower: String) = "No notes in $categoryLower"
+    override val newNoteTitle = "New note"
+    override val editNoteTitle = "Edit note"
+    override val newCategoryOption = "+ New category..."
+    override val newCategoryNameLabel = "New category name"
+    override val defaultNoteTitle = "Note"
+
+    // Platform & PDF
+    override val pickPortraitDialogTitle = "Choose character portrait"
+    override val exportJsonDialogTitle = "Export character JSON"
+    override val importJsonDialogTitle = "Import character JSON"
+    override val exportPdfDialogTitle = "Export PDF sheet"
+    override val jsonExportSuccess = "Character exported."
+    override val jsonExportError = "Error while writing JSON file."
+    override val jsonImportError = "Unable to import: invalid or unreadable JSON file."
+    override val fileTooLargeError = "File is too large"
+    override val cannotOpenFileError = "Unable to open file"
+    override val pdfExportSuccess = "PDF sheet exported successfully."
+    override fun pdfGenerateError(msg: String?) = "PDF generation error: ${msg.orEmpty()}"
+    override fun pdfSaveError(msg: String?) = "PDF save error: ${msg.orEmpty()}"
+    override val pdfTemplateNotFoundError = "PDF template not found in resources"
+    override val pdfLanguagesPrefix = "Languages"
+    override val pdfWeaponsPrefix = "Weapons"
+    override val pdfArmorsPrefix = "Armor & Shields"
+    override val pdfToolsPrefix = "Tools"
+    override val pdfCompanionPrefix = "COMPANION"
+    override val pdfSwimShort = "Swim"
+    override val pdfFlyShort = "Fly"
+    override val pdfAcShort = "AC"
+    override val pdfHpShort = "HP"
+    override val pdfSpeedShort = "Spd"
+    override val pdfProfShort = "Prof"
+    override val pdfSavingThrowsPrefix = "Saving Throws"
+    override val pdfSkillsPrefix = "Skills"
+    override val pdfFeaturesPrefix = "Features"
+}

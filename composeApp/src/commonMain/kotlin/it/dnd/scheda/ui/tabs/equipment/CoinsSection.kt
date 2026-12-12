@@ -24,6 +24,7 @@ import it.dnd.scheda.domain.rules.DnDConstants
 import it.dnd.scheda.ui.components.SectionCard
 import it.dnd.scheda.ui.components.SmallActionButton
 import it.dnd.scheda.ui.components.StepIconButton
+import it.dnd.scheda.ui.i18n.LocalStrings
 import it.dnd.scheda.ui.theme.AppColors
 
 internal fun CharacterSheet.coinAmount(key: String): Int = when (key) {
@@ -51,7 +52,8 @@ internal fun CoinsSectionCard(
     onUpdateCoin: (String, Int) -> Unit,
     onEditCoin: (String) -> Unit
 ) {
-    SectionCard(title = "MONETE", icon = "◉", accent = AppColors.Gold) {
+    val strings = LocalStrings.current
+    SectionCard(title = strings.coinsTitle, icon = "◉", accent = AppColors.Gold) {
         DnDConstants.COIN_KEYS.forEachIndexed { idx, key ->
             val currentAmount = sheet.coinAmount(key)
             Row(
@@ -59,7 +61,7 @@ internal fun CoinsSectionCard(
                 modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)
             ) {
                 Text(
-                    text = DnDConstants.COIN_NAMES[idx],
+                    text = strings.coinName(key),
                     color = AppColors.Text,
                     fontSize = 15.sp,
                     modifier = Modifier.weight(1f)
@@ -93,6 +95,7 @@ internal fun CoinTransactionDialog(
     onDismiss: () -> Unit,
     onConfirm: (Int) -> Unit
 ) {
+    val strings = LocalStrings.current
     var quantityText by remember(title, currentAmount) { mutableStateOf("1") }
     val parsedAmount = quantityText.toIntOrNull()?.coerceIn(0, max)
 
@@ -111,14 +114,14 @@ internal fun CoinTransactionDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(
-                    text = "Attuali: $currentAmount",
+                    text = strings.coinsCurrentLabel(currentAmount),
                     color = AppColors.Muted,
                     fontSize = 14.sp
                 )
 
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(
-                        text = "Quantità",
+                        text = strings.quantity,
                         color = AppColors.Muted,
                         fontSize = 13.sp
                     )
@@ -148,7 +151,7 @@ internal fun CoinTransactionDialog(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     SmallActionButton(
-                        label = "SPENDI (−)",
+                        label = strings.spendButton,
                         color = AppColors.RedAccent,
                         enabled = (parsedAmount ?: 0) > 0,
                         onClick = {
@@ -159,7 +162,7 @@ internal fun CoinTransactionDialog(
                         height = 42.dp
                     )
                     SmallActionButton(
-                        label = "GUADAGNA (+)",
+                        label = strings.earnButton,
                         color = AppColors.Teal,
                         enabled = (parsedAmount ?: 0) > 0,
                         onClick = {
@@ -172,7 +175,7 @@ internal fun CoinTransactionDialog(
                 }
 
                 SmallActionButton(
-                    label = "IMPOSTA",
+                    label = strings.setUpper,
                     color = AppColors.Gold,
                     enabled = parsedAmount != null,
                     onClick = {
@@ -187,7 +190,7 @@ internal fun CoinTransactionDialog(
         confirmButton = {
             TextButton(onClick = onDismiss) {
                 Text(
-                    text = "CHIUDI",
+                    text = strings.closeUpper,
                     color = AppColors.Muted,
                     fontWeight = FontWeight.SemiBold
                 )
