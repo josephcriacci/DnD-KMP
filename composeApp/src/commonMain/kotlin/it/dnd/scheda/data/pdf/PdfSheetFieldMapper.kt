@@ -2,6 +2,8 @@ package it.dnd.scheda.data.pdf
 
 import it.dnd.scheda.domain.model.CharacterSheet
 import it.dnd.scheda.domain.rules.CharacterRules
+import it.dnd.scheda.domain.rules.CompanionRules
+import it.dnd.scheda.domain.rules.DnDConstants
 
 data class PdfFormValues(
     val textFields: Map<String, String>,
@@ -329,18 +331,73 @@ object PdfSheetFieldMapper {
         }.joinToString("\n")
         setText("ProficienciesLang", profLines)
 
-        // 9. Capacità e Tratti
-        val featuresList = sheet.features.map { "• ${it.name} (${it.category}): ${it.description}" }
+        // 9. Capacità e Tratti (solo nomi)
+        val featuresList = sheet.features.map { "• ${it.name}" }
         val midpoint = (featuresList.size + 1) / 2
-        setText("Features and Traits", featuresList.take(midpoint).joinToString("\n\n"))
-        setText("Feat+Traits", featuresList.drop(midpoint).joinToString("\n\n"))
+        setText("Features and Traits", featuresList.take(midpoint).joinToString("\n"))
+        setText("Feat+Traits", featuresList.drop(midpoint).joinToString("\n"))
 
         // 10. Companion / Famigli
         if (sheet.companions.isNotEmpty()) {
             val alliesText = sheet.companions.joinToString("\n\n") { comp ->
-                "COMPANION: ${comp.name} (${comp.roleOrType})\n" +
-                    "CA ${comp.baseAc + comp.tempAcBonus} | PF ${comp.hpCurrent}/${comp.hpMax} | Vel. ${comp.speed * 5} ft.\n" +
-                    comp.features.joinToString("\n") { "- ${it.name}: ${it.description}" }
+                val compSheet = comp.toCharacterSheet()
+                val header = if (comp.roleOrType.isNotBlank()) {
+                    "COMPANION: ${comp.name} (${comp.roleOrType})"
+                } else {
+                    "COMPANION: ${comp.name}"
+                }
+
+                val speedParts = buildList {
+                    add("${comp.speed * 5} ft.")
+                    if (comp.swimSpeed > 0) add("Nuoto ${comp.swimSpeed * 5} ft.")
+                    if (comp.flySpeed > 0) add("Volo ${comp.flySpeed * 5} ft.")
+                }.joinToString(", ")
+
+                val hpText = if (comp.tempHp > 0) {
+                    "${comp.hpCurrent}/${comp.hpMax} (+${comp.tempHp} temp)"
+                } else {
+                    "${comp.hpCurrent}/${comp.hpMax}"
+                }
+
+                val statEntries = DnDConstants.ABILITY_KEYS.map { key ->
+                    val score = comp.stats[key] ?: 10
+                    "${key.uppercase()} $score (${formatMod(abilityMod(score))})"
+                }
+                val statsLine1 = statEntries.take(3).joinToString(" | ")
+                val statsLine2 = statEntries.drop(3).joinToString(" | ")
+
+                val proficientSaves = DnDConstants.ABILITY_KEYS
+                    .filter { comp.saves[it] == true }
+                    .map { key ->
+                        val total = CharacterRules.savingThrowBonus(compSheet, key)
+                        "${key.uppercase()} ${formatMod(total)}"
+                    }
+
+                val proficientSkills = DnDConstants.SKILL_NAMES.indices
+                    .filter { idx -> CharacterRules.skillProficiencyLevel(compSheet, idx) > 0 }
+                    .map { idx ->
+                        val total = CharacterRules.skillBonus(compSheet, idx)
+                        "${DnDConstants.SKILL_NAMES[idx]} ${formatMod(total)}"
+                    }
+
+                buildList {
+                    add(header)
+                    add("CA ${CompanionRules.armorClassTotal(comp)} | PF $hpText | Vel. $speedParts | Comp. ${formatMod(comp.proficiency)}")
+                    add(statsLine1)
+                    add(statsLine2)
+                    if (proficientSaves.isNotEmpty()) {
+                        add("Tiri Salvezza: ${proficientSaves.joinToString(", ")}")
+                    }
+                    if (proficientSkills.isNotEmpty()) {
+                        add("Abilità: ${proficientSkills.joinToString(", ")}")
+                    }
+                    if (comp.features.isNotEmpty()) {
+                        add("Capacità:")
+                        comp.features.forEach { feature ->
+                            add("- ${feature.name}")
+                        }
+                    }
+                }.joinToString("\n")
             }
             setText("Allies", alliesText)
         }
