@@ -26,7 +26,13 @@ actual fun rememberPlatformBridge(stringsProvider: () -> AppStrings): PlatformBr
     val currentStringsProvider by rememberUpdatedState(stringsProvider)
 
     return remember {
-        val appDir = File(System.getProperty("user.home"), ".dnd_scheda").apply { mkdirs() }
+        val homeDir = File(System.getProperty("user.home"))
+        val appDir = File(homeDir, ".dnd_sheet")
+        val legacyDir = File(homeDir, ".dnd_scheda")
+        if (!appDir.exists() && legacyDir.exists()) {
+            runCatching { legacyDir.copyRecursively(appDir, overwrite = false) }
+        }
+        appDir.mkdirs()
         val portraitsDir = File(appDir, "portraits").apply { mkdirs() }
         val rosterFile = File(appDir, "characters.json")
         val settingsFile = File(appDir, "settings.json")

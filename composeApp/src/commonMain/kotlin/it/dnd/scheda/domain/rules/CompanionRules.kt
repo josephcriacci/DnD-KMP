@@ -5,7 +5,7 @@ import it.dnd.scheda.domain.model.DistanceUnit
 import it.dnd.scheda.domain.model.EquipmentItem
 import it.dnd.scheda.domain.model.FeatureItem
 import it.dnd.scheda.ui.i18n.AppStrings
-import it.dnd.scheda.ui.i18n.StringsIt
+import it.dnd.scheda.ui.i18n.StringsEn
 
 object CompanionRules {
     fun armorClassBase(companion: CompanionSheet): Int {
@@ -62,7 +62,7 @@ object CompanionRules {
         companion: CompanionSheet,
         item: EquipmentItem,
         distanceUnit: DistanceUnit = DistanceUnit.FEET,
-        strings: AppStrings = StringsIt
+        strings: AppStrings = StringsEn
     ): String {
         return CharacterRules.equipmentSummary(companion.toCharacterSheet(), item, distanceUnit, strings)
     }

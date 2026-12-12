@@ -77,7 +77,7 @@ android {
 
     signingConfigs {
         create("release") {
-            storeFile = rootProject.file("dnd-scheda.jks")
+            storeFile = rootProject.file("dnd-sheet.jks")
             storePassword = localProperties.getProperty("STORE_PASSWORD") ?: System.getenv("STORE_PASSWORD")
             keyAlias = "release"
             keyPassword = localProperties.getProperty("KEY_PASSWORD") ?: System.getenv("KEY_PASSWORD")

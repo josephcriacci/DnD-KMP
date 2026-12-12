@@ -3,7 +3,7 @@ package it.dnd.scheda.platform
 import it.dnd.scheda.data.pdf.PdfSheetFieldMapper
 import it.dnd.scheda.domain.model.CharacterSheet
 import it.dnd.scheda.ui.i18n.AppStrings
-import it.dnd.scheda.ui.i18n.StringsIt
+import it.dnd.scheda.ui.i18n.StringsEn
 import org.apache.pdfbox.pdmodel.PDDocument
 import org.apache.pdfbox.pdmodel.interactive.form.PDCheckBox
 import org.apache.pdfbox.pdmodel.interactive.form.PDTextField
@@ -12,7 +12,7 @@ import java.io.ByteArrayOutputStream
 object PdfSheetExporter {
     fun generateCharacterPdf(
         sheet: CharacterSheet,
-        strings: AppStrings = StringsIt
+        strings: AppStrings = StringsEn
     ): ByteArray {
         val stream = PdfSheetExporter::class.java.getResourceAsStream("/5E_CharacterSheet_Fillable.pdf")
             ?: error(strings.pdfTemplateNotFoundError)

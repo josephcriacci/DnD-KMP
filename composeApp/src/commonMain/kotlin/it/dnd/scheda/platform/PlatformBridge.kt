@@ -5,7 +5,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import it.dnd.scheda.domain.model.AppSettings
 import it.dnd.scheda.domain.model.CharacterSheet
 import it.dnd.scheda.ui.i18n.AppStrings
-import it.dnd.scheda.ui.i18n.StringsIt
+import it.dnd.scheda.ui.i18n.StringsEn
 
 interface PlatformBridge {
     fun loadCharacters(): List<CharacterSheet>
@@ -23,4 +23,4 @@ interface PlatformBridge {
 }
 
 @Composable
-expect fun rememberPlatformBridge(stringsProvider: () -> AppStrings = { StringsIt }): PlatformBridge
+expect fun rememberPlatformBridge(stringsProvider: () -> AppStrings = { StringsEn }): PlatformBridge

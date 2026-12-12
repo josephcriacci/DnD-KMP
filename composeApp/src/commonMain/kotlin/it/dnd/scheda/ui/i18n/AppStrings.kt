@@ -432,4 +432,4 @@ fun stringsFor(language: AppLanguage): AppStrings = when (language) {
     AppLanguage.ENGLISH -> StringsEn
 }
 
-val LocalStrings = staticCompositionLocalOf<AppStrings> { StringsIt }
+val LocalStrings = staticCompositionLocalOf<AppStrings> { StringsEn }

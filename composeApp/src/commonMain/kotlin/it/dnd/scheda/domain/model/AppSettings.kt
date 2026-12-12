@@ -1,7 +1,7 @@
 package it.dnd.scheda.domain.model
 
 import it.dnd.scheda.ui.i18n.AppStrings
-import it.dnd.scheda.ui.i18n.StringsIt
+import it.dnd.scheda.ui.i18n.StringsEn
 import kotlinx.serialization.Serializable
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -11,12 +11,12 @@ enum class AppLanguage(
     val code: String,
     val nativeName: String
 ) {
-    ITALIAN("it", "Italiano"),
-    ENGLISH("en", "English");
+    ENGLISH("en", "English"),
+    ITALIAN("it", "Italiano");
 
     fun toLocale(): Locale = when (this) {
-        ITALIAN -> Locale.ITALIAN
         ENGLISH -> Locale.ENGLISH
+        ITALIAN -> Locale.ITALIAN
     }
 }
 
@@ -31,7 +31,7 @@ enum class DistanceUnit(
     fun format(
         cells: Int,
         includeUnit: Boolean = true,
-        strings: AppStrings = StringsIt
+        strings: AppStrings = StringsEn
     ): String {
         val safeCells = maxOf(0, cells)
         val value = safeCells * perCell
@@ -57,7 +57,7 @@ enum class DistanceUnit(
     fun formatCellRangeString(
         rawCells: String,
         includeUnit: Boolean = true,
-        strings: AppStrings = StringsIt
+        strings: AppStrings = StringsEn
     ): String {
         val trimmed = rawCells.trim()
         if (trimmed.isEmpty()) return ""
@@ -112,7 +112,7 @@ enum class WeightUnit(
     fun format(
         pounds: Double,
         includeUnit: Boolean = true,
-        strings: AppStrings = StringsIt
+        strings: AppStrings = StringsEn
     ): String {
         val safePounds = maxOf(0.0, pounds)
         val value = safePounds / poundsPerUnit
@@ -120,10 +120,10 @@ enum class WeightUnit(
         return if (includeUnit) "$formattedNumber ${strings.weightUnitShort(this)}" else formattedNumber
     }
 
-    fun format(pounds: Long, includeUnit: Boolean = true, strings: AppStrings = StringsIt): String =
+    fun format(pounds: Long, includeUnit: Boolean = true, strings: AppStrings = StringsEn): String =
         format(pounds.toDouble(), includeUnit, strings)
 
-    fun format(pounds: Int, includeUnit: Boolean = true, strings: AppStrings = StringsIt): String =
+    fun format(pounds: Int, includeUnit: Boolean = true, strings: AppStrings = StringsEn): String =
         format(pounds.toDouble(), includeUnit, strings)
 
     fun parseToPounds(input: String): Int? {
@@ -144,7 +144,7 @@ enum class WeightUnit(
 
 @Serializable
 data class AppSettings(
-    val language: AppLanguage = AppLanguage.ITALIAN,
+    val language: AppLanguage = AppLanguage.ENGLISH,
     val distanceUnit: DistanceUnit = DistanceUnit.FEET,
     val weightUnit: WeightUnit = WeightUnit.POUNDS
 )

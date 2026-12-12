@@ -17,7 +17,7 @@ import it.dnd.scheda.domain.model.CharacterSheet
 import it.dnd.scheda.platform.rememberPlatformBridge
 import it.dnd.scheda.ui.i18n.AppStrings
 import it.dnd.scheda.ui.i18n.LocalStrings
-import it.dnd.scheda.ui.i18n.StringsIt
+import it.dnd.scheda.ui.i18n.StringsEn
 import it.dnd.scheda.ui.i18n.stringsFor
 import it.dnd.scheda.ui.screens.CharacterListScreen
 import it.dnd.scheda.ui.screens.CharacterSheetScreen
@@ -30,7 +30,7 @@ fun DnDSchedaApp() {
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
 
-    val stringsRef = remember { object { var value: AppStrings = StringsIt } }
+    val stringsRef = remember { object { var value: AppStrings = StringsEn } }
     val bridge = rememberPlatformBridge { stringsRef.value }
     var settings by remember { mutableStateOf(bridge.loadSettings()) }
     val activeStrings = remember(settings.language) { stringsFor(settings.language) }

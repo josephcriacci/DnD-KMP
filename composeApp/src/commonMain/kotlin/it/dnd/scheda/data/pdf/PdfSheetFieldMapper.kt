@@ -5,7 +5,7 @@ import it.dnd.scheda.domain.rules.CharacterRules
 import it.dnd.scheda.domain.rules.CompanionRules
 import it.dnd.scheda.domain.rules.DnDConstants
 import it.dnd.scheda.ui.i18n.AppStrings
-import it.dnd.scheda.ui.i18n.StringsIt
+import it.dnd.scheda.ui.i18n.StringsEn
 
 data class PdfFormValues(
     val textFields: Map<String, String>,
@@ -183,7 +183,7 @@ object PdfSheetFieldMapper {
         )
     )
 
-    fun map(sheet: CharacterSheet, strings: AppStrings = StringsIt): PdfFormValues {
+    fun map(sheet: CharacterSheet, strings: AppStrings = StringsEn): PdfFormValues {
         val textFields = linkedMapOf<String, String>()
         val checkBoxes = linkedMapOf<String, Boolean>()
 

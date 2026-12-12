@@ -1,96 +1,101 @@
 # Adventure — 5e Character Sheet (`DnD-KMP`)
 
-Applicazione multipiattaforma per la gestione delle schede personaggio di **Dungeons & Dragons 5ª Edizione (2014)**, sviluppata con **Kotlin Multiplatform** e **Compose Multiplatform** per **Android** e **Desktop (JVM)**.
+A cross-platform **Dungeons & Dragons 5th Edition (2014)** character sheet application built with **Kotlin Multiplatform** and **Compose Multiplatform** for **Android** and **Desktop (JVM)**.
 
-L'app è interamente in italiano, funziona completamente offline salvando i dati in locale e offre un'interfaccia scura responsiva che si adatta automaticamente a smartphone, tablet e schermi desktop.
-
----
-
-## Funzionalità principali
-
-### Gestione Personaggi & Portabilità
-
-- **Roster multi-personaggio**: crea, modifica ed elimina più schede salvate localmente sul dispositivo, ciascuna con ritratto personalizzabile.
-- **Importazione ed esportazione JSON**: salva e condividi singole schede in formato `.json` (incluso il ritratto codificato in Base64), con migrazione automatica da versioni precedenti dello schema.
-- **Esportazione PDF**: compila ed esporta automaticamente la scheda personaggio sul modello ufficiale 5e (`5E_CharacterSheet_Fillable.pdf`).
-- **Unità di misura configurabili**: scegli dalle **Opzioni** tra **Piedi (`ft`)**, **Metri (`m`)** o **Celle** per velocità, portate e gittate (memorizzazione interna in celle: `1 cella = 5 ft = 1,5 m`, con visualizzazione affiancata delle celle accanto alla velocità) e tra **Libbre (`lb`)** o **Chilogrammi (`kg`)** per il peso dell'equipaggiamento (`1 kg = 2 lb`).
-
-### Scheda Personaggio (6 sezioni)
-
-1. **Personaggio**
-   - Gestione **multiclasse** con Dadi Vita per classe e taglia (`d6`, `d8`, `d10`, `d12`, `d20`) e calcolo automatico del livello totale.
-   - Statistiche di combattimento interattive: **Punti Ferita** (attuali, massimi, PF temporanei, gestione danni/cure), **Classe Armatura** (calcolata automaticamente da armature/scudi equipaggiati con supporto a modificatori temporanei), **Iniziativa**, **Velocità** (terra, acqua/nuoto, volo), **Percezione Passiva**, **Condizioni attive**, **Bonus Competenza** e **Ispirazione**.
-   - **Caratteristiche** (FOR, DES, COS, INT, SAG, CAR) con calcolo automatico dei modificatori, **Tiri Salvezza** e tutte le **18 Abilità** (nessuna, mezza competenza, competenza, maestria).
-   - **Riposo Breve** (spesa dei Dadi Vita per taglia e ricarica capacità) e **Riposo Lungo** (ripristino di PF, slot incantesimo, capacità, riposi brevi e dadi vita).
-2. **Equipaggiamento**
-   - Organizzato in **Armi**, **Difesa** (armature e scudi), **Consumabili** e **Misc**, con calcolo automatico del peso totale (`lb`).
-   - Armi con calcolo automatico del tiro per colpire e danno (incluse competenze, danni aggiuntivi, proprietà, portata/gittata e uso a due mani).
-   - Armature e scudi equipaggiabili con aggiornamento automatico della CA e gestione del limite di Destrezza.
-   - Consumabili con tracciamento di istanze e usi residui per istanza.
-   - **Capacità di carico (Carrying Capacity)**: calcolo automatico secondo le regole 5e (`15 × FOR`, `2×` per spingere/trascinare/sollevare, moltiplicatori di taglia da *Minuscola* a *Mastodontica*) con barra di progresso, indicazione percentuale e avviso di sovraccarico.
-   - **Monete** (Bronzo, Argento, Electrum, Oro, Platino) con pulsanti rapidi e finestra di transazione (spendi, guadagna, imposta).
-3. **Capacità**
-   - Suddivise in **Capacità di Classe**, **Tratti Razziali** e **Misc**.
-   - Supporto a capacità passive, a usi illimitati o limitati con scalatura automatica (valore fisso, modificatore di caratteristica, livello o metà livello) e ricarica su riposo breve o lungo.
-4. **Incantesimi**
-   - Configurabile **per singola classe** (con supporto al multiclasse incantatore): scegli per ciascuna classe se è incantatore e la relativa caratteristica (INT, SAG, CAR), con calcolo automatico di **CD** e **Tiro per colpire**.
-   - Selettore rapido tra classi incantatrici con liste incantesimi, limiti di trucchetti/preparati e statistiche dedicati per ogni classe.
-   - Gestione degli **Slot Incantesimo** condivisi dal 1° al 9° livello.
-   - **Grimorio** ordinato per livello (da Trucchetto al 9° livello) con scuola di magia, indicatori di concentrazione/rituale e stato preparato/conosciuto.
-5. **Companion**
-   - Schede complete per uno o più compagni (famigli, compagni animali, cavalcature, seguaci) con PF, CA, caratteristiche, tiri salvezza, abilità, condizioni, capacità, equipaggiamento e note.
-6. **Note**
-   - Note di campagna organizzate per categorie predefinite (*Generale*, *Missioni*, *PNG*, *Luoghi*, *Storia & Lore*, *Indizi & Oggetti*) e categorie personalizzate.
+The app works completely offline with local storage, supports **multiple languages** (English and Italian out of the box, with an extensible i18n architecture), and features a responsive dark interface that adapts seamlessly to phones, tablets, and desktop screens.
 
 ---
 
-## Stack tecnologico
+## Key Features
 
-| Componente | Tecnologia / Versione |
+### Character Roster, Portability & Preferences
+
+- **Multi-character roster**: create, edit, and delete multiple character sheets stored locally on your device, sorted alphabetically and each with a customizable portrait.
+- **Universal JSON import/export (Schema v13)**: export and share individual character sheets as `.json` files (including Base64-encoded portraits) using canonical English 5e keys so sheets are portable across languages, with automatic migration from legacy schemas (`v1–v12`).
+- **Fillable PDF export**: automatically populates and exports the official 5e fillable character sheet (`5E_CharacterSheet_Fillable.pdf`), including stats, saving throws, skills, AC, languages & proficiencies, spells (with prepared / always-prepared flags), feature names, and companion stat blocks.
+- **Multi-language support**: switch instantly at runtime between **English** and **Italian** from **Options** without restarting the app.
+- **Configurable units**: choose between **Feet (`ft`)**, **Meters (`m`)**, or **Cells** for speeds, reach, and ranges (stored internally in cells: `1 cell = 5 ft = 1.5 m`, with cell equivalents displayed alongside speed), and between **Pounds (`lb`)** or **Kilograms (`kg`)** for equipment weight (`1 kg = 2 lb`).
+
+### Character Sheet (up to 6 dynamic tabs)
+
+> The **Spells** tab is automatically hidden if the character has no spellcasting class, and the **Companions** tab can be toggled from **Edit Character** (*Has familiar, companion, or mount*).
+
+1. **Character**
+   - **Profile & Multiclassing**: character name, race, creature size, portrait, and per-class Hit Dice (`d6`, `d8`, `d10`, `d12`, `d20`) with automatic total level calculation.
+   - **Interactive combat stats**: **Hit Points** (current, max, temporary HP, damage/heal dialog), **Armor Class** (auto-calculated from equipped armor/shields with temporary AC modifiers & quick effects), **Initiative**, **Speed** (walk, swim, fly), **Passive Perception**, **Active Conditions** (with full 5e condition descriptions), **Proficiency Bonus**, and **Inspiration**.
+   - **Ability Scores** (`STR`, `DEX`, `CON`, `INT`, `WIS`, `CHA`) with D&D-styled tiles and automatic modifiers, **Saving Throws**, and all **18 Skills** (none, half proficiency, proficiency, expertise).
+   - **Languages & Proficiencies**: dedicated section for languages, tools (sorted alphabetically), and weapon/armor/shield proficiencies (generic categories first, followed by specific proficiencies in alphabetical order).
+   - **Short Rest** (spend Hit Dice by die size and recharge short-rest features) and **Long Rest** (restore HP, spell slots, features, short rests, and all Hit Dice).
+2. **Equipment**
+   - Organized into **Weapons**, **Defense** (armor & shields), **Consumables**, and **Misc**, with total carried weight calculation.
+   - **Weapons**: automatic attack roll & damage calculation (proficiency, ability modifiers, extra damage dice, properties, reach/range, two-handed).
+   - **Armor & Shields**: equippable Light, Medium, Heavy, Shields, and **Special** armor (`10 + Ability modifier + DEX modifier`, e.g., Barbarian or Monk *Unarmored Defense*) with automatic AC updates and DEX cap handling.
+   - **Consumables**: tracks item count and remaining uses per item.
+   - **Carrying Capacity**: automatic 5e encumbrance calculation (`15 × STR`, `2×` for Push/Drag/Lift, creature size multipliers from *Tiny* to *Gargantuan*) with a progress bar, percentage indicator, and overload warnings.
+   - **Coins** (Copper, Silver, Electrum, Gold, Platinum) with quick +/- controls and a transaction dialog (spend, gain, set).
+3. **Features**
+   - Categorized into **Class Features**, **Racial Traits**, and **Misc**.
+   - Supports passive features, unlimited-use features, and limited-use features with automatic scaling (fixed base, ability modifier, character level, or half level) and short/long rest recharge.
+4. **Spells**
+   - **Per-class multiclass spellcasting**: configure each class as **None**, **Prepared Spellcaster**, or **Known / Innate Spellcaster** with its own casting ability (`INT`, `WIS`, `CHA`), Spell Save DC, Spell Attack bonus, and separate spell list.
+   - **Prepared Spellcasters**: choose **Full Caster** (`class level + ability mod`) or **Half Caster** (`⌊class level / 2⌋ + ability mod`) automatic base prepared limit with optional manual bonus/malus adjustments, plus **"Always Prepared"** spells (e.g. domain/oath spells) that do not count toward the limit.
+   - **Known / Innate Spellcasters**: track known cantrips and leveled spells against editable limits with over-limit red highlighting.
+   - Shared **Spell Slots** tracker (1st–9th level) and level-filterable **Spellbook** with magic schools, concentration (`C`), and ritual (`R`) tags.
+5. **Companions**
+   - Full stat sheets for one or more familiars, animal companions, mounts, or sidekicks — including HP, AC, ability scores, saving throws, skills, conditions, features, and equipment.
+6. **Notes**
+   - Campaign notes organized into built-in categories (*General*, *Quests*, *NPCs*, *Locations*, *History & Lore*, *Clues & Items*) plus custom user categories.
+
+---
+
+## Tech Stack
+
+| Component | Technology / Version |
 | --- | --- |
-| Linguaggio | Kotlin `2.0.21` (Kotlin Multiplatform) |
+| Language | Kotlin `2.0.21` (Kotlin Multiplatform) |
 | UI | Compose Multiplatform `1.7.0` (Material 3) |
-| Serializzazione | `kotlinx-serialization-json` `1.7.3` |
-| Target Android | AGP `8.5.2`, `minSdk 24`, `compileSdk` / `targetSdk 34`, AndroidX Activity Compose `1.9.3` |
-| Target Desktop | JVM `17`, `compose.desktop.currentOs` |
-| Esportazione PDF | Apache PDFBox `2.0.31` (Desktop) · `pdfbox-android` `2.0.27.0` (Android) |
-| Build system | Gradle `8.9` |
+| Serialization | `kotlinx-serialization-json` `1.7.3` |
+| Android Target | AGP `8.5.2`, `minSdk 24`, `compileSdk` / `targetSdk 34`, AndroidX Activity Compose `1.9.3` |
+| Desktop Target | JVM `17`, `compose.desktop.currentOs` |
+| PDF Export | Apache PDFBox `2.0.31` (Desktop) · `pdfbox-android` `2.0.27.0` (Android) |
+| Build System | Gradle `8.9` |
 
 ---
 
-## Struttura del progetto
+## Project Structure
 
 ```text
 DnD-KMP/
 ├── .github/workflows/
-│   └── release.yaml                 # Pipeline CI/CD per APK Android e installer Windows (.exe)
+│   └── release.yaml                 # CI/CD pipeline for Android APK and Windows installer (.exe)
 ├── composeApp/
-│   ├── build.gradle.kts             # Configurazione KMP, Android e Compose Desktop
-│   ├── icons/                       # Icone applicazione (PNG / ICO)
+│   ├── build.gradle.kts             # KMP, Android, and Compose Desktop configuration
+│   ├── icons/                       # Application icons (PNG / ICO)
 │   └── src/
 │       ├── commonMain/
-│       │   ├── composeResources/    # Risorse condivise Compose (app_icon.png)
+│       │   ├── composeResources/    # Shared Compose resources (app_icon.png)
 │       │   └── kotlin/it/dnd/scheda/
-│       │       ├── App.kt                          # Entry point Compose, tema e navigazione principale
+│       │       ├── App.kt                          # Compose entry point, theme, i18n provider, navigation
 │       │       ├── domain/
-│       │       │   ├── model/                      # Modelli dati (CharacterModels, SpellModels, EquipmentModels, FeatureAndNoteModels, AppSettings)
-│       │       │   └── rules/                      # Costanti e regole 5e (DnDConstants, CharacterRules, CompanionRules)
+│       │       │   ├── model/                      # Data models (CharacterModels, SpellModels, EquipmentModels, FeatureAndNoteModels, AppSettings)
+│       │       │   └── rules/                      # 5e constants & rules (DnDConstants, CharacterRules, CompanionRules)
 │       │       ├── data/
-│       │       │   ├── serialization/              # Serializzazione JSON e migrazione legacy (SheetSerializer, SettingsSerializer)
-│       │       │   └── pdf/                        # Mapping condiviso dei campi AcroForm (PdfSheetFieldMapper)
+│       │       │   ├── serialization/              # JSON serialization & v1–v12 → v13 migration (SheetSerializer, SettingsSerializer)
+│       │       │   └── pdf/                        # Shared AcroForm field mapper (PdfSheetFieldMapper)
 │       │       ├── platform/
-│       │       │   └── PlatformBridge.kt           # Interfaccia expect/actual per storage, file picker e PDF
+│       │       │   └── PlatformBridge.kt           # expect/actual interface for storage, file pickers, and PDF export
 │       │       └── ui/
-│       │           ├── theme/                      # Palette e disegni Canvas (AppColors, CustomCanvas)
-│       │           ├── components/                 # Componenti riusabili (AppButtonsAndCards, AppInputs, AppDialogs, CombatDialogs, StatsSections)
-│       │           ├── screens/                    # Schermate principali (CharacterListScreen, CharacterSheetScreen, OptionsScreen)
+│       │           ├── i18n/                       # Type-safe localization (AppStrings, StringsIt, StringsEn)
+│       │           ├── theme/                      # Color palette & custom Canvas tiles (AppColors, CustomCanvas)
+│       │           ├── components/                 # Reusable UI (AppButtonsAndCards, AppInputs, AppDialogs, CombatDialogs, StatsSections)
+│       │           ├── screens/                    # Top-level screens (CharacterListScreen, CharacterSheetScreen, OptionsScreen)
 │       │           └── tabs/
-│       │               ├── character/              # Tab Personaggio, combattimento, riposi e modifica profilo
-│       │               ├── equipment/              # Tab Equipaggiamento, form oggetti, monete e capacità di carico
-│       │               ├── features/               # Tab Capacità e form capacità
-│       │               ├── spells/                 # Tab Incantesimi, selettore classi, slot, grimorio e dialoghi
-│       │               ├── companion/              # Tab Companion, combattimento, capacità ed equipaggiamento
-│       │               └── notes/                  # Tab Note di campagna
+│       │               ├── character/              # Character tab, combat stats, proficiencies, rests, profile editor
+│       │               ├── equipment/              # Equipment tab, item form, coins, carrying capacity
+│       │               ├── features/               # Features tab & form dialog
+│       │               ├── spells/                 # Spells tab, class switcher, spell slots, spellbook, dialogs
+│       │               ├── companion/              # Companion tab, combat stats, features, equipment
+│       │               └── notes/                  # Campaign notes tab
 │       ├── androidMain/
 │       │   ├── assets/5E_CharacterSheet_Fillable.pdf
 │       │   ├── AndroidManifest.xml
@@ -111,61 +116,71 @@ DnD-KMP/
 └── gradle.properties
 ```
 
-### Architettura e persistenza
+### Architecture & Persistence
 
-Il progetto è strutturato a livelli in `commonMain` (`domain`, `data`, `platform`, `ui`): tutta la logica di dominio, le regole 5e, la serializzazione JSON e il mapping dei campi PDF risiedono in moduli puri e condivisi. Le funzionalità specifiche di piattaforma (persistenza, selezione file/immagini, import/export JSON ed esportazione PDF) sono astratte tramite `it.dnd.scheda.platform.PlatformBridge` (`expect fun rememberPlatformBridge()`):
+The shared codebase in `commonMain` is layered into `domain`, `data`, `platform`, and `ui`: all 5e rules, JSON serialization/migrations, and PDF AcroForm mapping live in pure shared Kotlin. Platform-specific capabilities (local storage, image/file pickers, JSON import/export, and PDF generation) are abstracted via `it.dnd.scheda.platform.PlatformBridge`:
 
-- **Desktop**: i dati vengono salvati nella directory `~/.dnd_scheda/` (`characters.json`, `settings.json` e sottocartella `portraits/`).
-- **Android**: i dati vengono salvati tramite `SharedPreferences` (`character_roster` e `app_settings`) e i ritratti importati nella memoria interna dell'app; i file JSON/PDF utilizzano lo Storage Access Framework (`ActivityResultContracts`).
+- **Desktop**: data is saved in `~/.dnd_sheet/` (`characters.json`, `settings.json`, and `portraits/`), automatically migrating any existing `~/.dnd_scheda/` folder.
+- **Android**: data is stored in `SharedPreferences` (`character_roster` and `app_settings`), imported portraits are stored in app-private storage, and JSON/PDF import/export uses Android's Storage Access Framework (`ActivityResultContracts`).
+
+### Adding a New Language
+
+Localization is type-safe and powered by `AppStrings` + `LocalStrings` (`CompositionLocalProvider`):
+
+1. Add a new entry to `AppLanguage` in `domain/model/AppSettings.kt`.
+2. Create `Strings<Code>.kt` in `ui/i18n/` implementing `AppStrings` (the Kotlin compiler ensures every string is translated).
+3. Register the new language in `stringsFor()` inside `ui/i18n/AppStrings.kt`.
 
 ---
 
-## Requisiti ed esecuzione
+## Requirements & Running Locally
 
-### Prerequisiti
+### Prerequisites
 
-- **JDK 17** (es. Eclipse Temurin 17)
-- **Android SDK** con API `34` (necessario solo per compilare il target Android)
+- **JDK 17** (e.g. Eclipse Temurin 17)
+- **Android SDK** with API `34` (required only for building the Android target)
 
-### Avvio su Desktop (JVM)
+### Run on Desktop (JVM)
 
 ```bash
 ./gradlew :composeApp:run
 ```
 
-### Build Android
+### Build Android APK
 
-Compilazione APK di debug:
+Debug APK:
 
 ```bash
 ./gradlew :composeApp:assembleDebug
 ```
 
-Compilazione APK di release firmato:
+Signed release APK:
 
 ```bash
 ./gradlew :composeApp:assembleRelease
 ```
 
-> La configurazione `release` richiede il keystore `dnd-scheda.jks` nella root del progetto (alias `release`) e le proprietà `STORE_PASSWORD` e `KEY_PASSWORD` definite in `local.properties` oppure come variabili d'ambiente.
+> The `release` signing config expects `dnd-sheet.jks` in the project root (alias `release`) and `STORE_PASSWORD` / `KEY_PASSWORD` defined in `local.properties` or as environment variables.
 
-### Pacchetto Windows (`.exe`)
+### Build Windows Installer (`.exe`)
 
-Su Windows è possibile generare l'installer nativo con:
+On Windows, generate the native installer with:
 
 ```powershell
 .\gradlew.bat :composeApp:packageExe
 ```
 
-L'eseguibile viene generato in `composeApp/build/compose/binaries/main/exe/`.
+The installer is output to `composeApp/build/compose/binaries/main/exe/`.
 
 ---
 
-## Release automatiche (CI/CD)
+## Automated Releases (CI/CD)
 
-Il workflow GitHub Actions (`.github/workflows/release.yaml`) si attiva automaticamente al push di un tag nel formato `v*` (es. `v1.1.7`):
+The GitHub Actions workflow (`.github/workflows/release.yaml`) triggers automatically when pushing a `v*` tag (e.g. `v1.2.0`):
 
-1. Estrae la versione dal tag (`APP_VERSION`).
-2. Compila l'APK Android firmato (`Adventure-5eCharacterSheet.apk`) su `ubuntu-latest` utilizzando i secrets `KEYSTORE_BASE64`, `STORE_PASSWORD` e `KEY_PASSWORD`.
-3. Compila l'installer Windows (`.exe`) su `windows-latest`.
-4. Pubblica entrambi gli artefatti nella relativa **GitHub Release** con note di rilascio generate automaticamente.
+1. Extracts the version from the tag (`APP_VERSION`).
+2. Builds the signed Android APK (`Adventure-5eCharacterSheet.apk`) on `ubuntu-latest` using the `KEYSTORE_BASE64`, `STORE_PASSWORD`, and `KEY_PASSWORD` secrets.
+3. Builds the Windows installer (`.exe`) on `windows-latest`.
+4. Publishes both artifacts to a **GitHub Release** with auto-generated release notes.
+
+> On CI (`CI=true`), `settings.gradle.kts` automatically uses Google's Maven Central mirror to avoid Maven Central `429 Too Many Requests` rate limiting on shared runner IPs.

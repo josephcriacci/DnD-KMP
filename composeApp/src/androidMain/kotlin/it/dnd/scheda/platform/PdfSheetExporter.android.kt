@@ -8,14 +8,14 @@ import com.tom_roush.pdfbox.pdmodel.interactive.form.PDTextField
 import it.dnd.scheda.data.pdf.PdfSheetFieldMapper
 import it.dnd.scheda.domain.model.CharacterSheet
 import it.dnd.scheda.ui.i18n.AppStrings
-import it.dnd.scheda.ui.i18n.StringsIt
+import it.dnd.scheda.ui.i18n.StringsEn
 import java.io.ByteArrayOutputStream
 
 object PdfSheetExporter {
     fun generateCharacterPdf(
         context: Context,
         sheet: CharacterSheet,
-        strings: AppStrings = StringsIt
+        strings: AppStrings = StringsEn
     ): ByteArray {
         PDFBoxResourceLoader.init(context.applicationContext)
 

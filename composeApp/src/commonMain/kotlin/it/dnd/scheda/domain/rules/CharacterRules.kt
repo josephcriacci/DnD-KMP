@@ -7,7 +7,7 @@ import it.dnd.scheda.domain.model.FeatureItem
 import it.dnd.scheda.domain.model.HitDieEntry
 import it.dnd.scheda.domain.model.SpellItem
 import it.dnd.scheda.ui.i18n.AppStrings
-import it.dnd.scheda.ui.i18n.StringsIt
+import it.dnd.scheda.ui.i18n.StringsEn
 import java.text.Collator
 import java.util.Locale
 import kotlin.math.floor
@@ -17,7 +17,7 @@ object CharacterRules {
 
     fun formatModifier(value: Int): String = if (value >= 0) "+$value" else value.toString()
 
-    fun abilityName(key: String, strings: AppStrings = StringsIt): String = strings.abilityName(key)
+    fun abilityName(key: String, strings: AppStrings = StringsEn): String = strings.abilityName(key)
 
     fun abilityKeyFromName(name: String): String {
         val idx = DnDConstants.ABILITY_NAMES.indexOfFirst { it.equals(name.trim(), ignoreCase = true) }
@@ -56,7 +56,7 @@ object CharacterRules {
         return baseMod + skillProficiencyBonus(level, sheet.proficiency)
     }
 
-    fun skillsForAbilitySorted(abilityKey: String, strings: AppStrings = StringsIt): List<Int> {
+    fun skillsForAbilitySorted(abilityKey: String, strings: AppStrings = StringsEn): List<Int> {
         val collator = Collator.getInstance(strings.locale)
         return DnDConstants.SKILL_ABILITIES.indices
             .filter { DnDConstants.SKILL_ABILITIES[it] == abilityKey }
@@ -312,7 +312,7 @@ object CharacterRules {
         sheet: CharacterSheet,
         item: EquipmentItem,
         distanceUnit: DistanceUnit = DistanceUnit.FEET,
-        strings: AppStrings = StringsIt
+        strings: AppStrings = StringsEn
     ): String {
         if (item.type == "Weapon") {
             val atkBonus = (if (isWeaponProficient(sheet, item)) sheet.proficiency else 0) +
@@ -375,19 +375,19 @@ object CharacterRules {
         return strings.equipmentTypeName(item.type)
     }
 
-    fun sortByLocaleName(names: List<String>, locale: Locale = Locale.ITALIAN): List<Int> {
+    fun sortByLocaleName(names: List<String>, locale: Locale = Locale.ENGLISH): List<Int> {
         val collator = Collator.getInstance(locale).apply {
             strength = Collator.PRIMARY
         }
         return names.indices.sortedWith { a, b -> collator.compare(names[a], names[b]) }
     }
 
-    fun sortStringsByLocale(items: List<String>, locale: Locale = Locale.ITALIAN): List<String> {
+    fun sortStringsByLocale(items: List<String>, locale: Locale = Locale.ENGLISH): List<String> {
         if (items.size <= 1) return items
         return sortByLocaleName(items, locale).map { items[it] }
     }
 
-    fun casterClassDisplayName(entry: HitDieEntry, fallbackIndex: Int, strings: AppStrings = StringsIt): String {
+    fun casterClassDisplayName(entry: HitDieEntry, fallbackIndex: Int, strings: AppStrings = StringsEn): String {
         return entry.className.trim().ifBlank { strings.defaultCasterClassName(fallbackIndex) }
     }
 
@@ -447,7 +447,7 @@ object CharacterRules {
 
 fun <T> List<T>.sortedIndicesWhere(
     nameSelector: (T) -> String,
-    locale: Locale = Locale.ITALIAN,
+    locale: Locale = Locale.ENGLISH,
     predicate: (T) -> Boolean
 ): List<Int> {
     val matching = indices.filter { predicate(this[it]) }
@@ -456,7 +456,7 @@ fun <T> List<T>.sortedIndicesWhere(
 }
 
 fun List<EquipmentItem>.sortedEquipmentIndicesWhere(
-    locale: Locale = Locale.ITALIAN,
+    locale: Locale = Locale.ENGLISH,
     predicate: (EquipmentItem) -> Boolean
 ): List<Int> {
     val baseSorted = sortedIndicesWhere({ it.name }, locale, predicate)

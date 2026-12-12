@@ -11,7 +11,7 @@ import org.jetbrains.compose.resources.painterResource
 fun main() = application {
     Window(
         onCloseRequest = ::exitApplication,
-        title = "DnD-Scheda",
+        title = "Adventure - 5e Character Sheet",
         icon = painterResource(Res.drawable.app_icon),
         state = rememberWindowState(width = 1100.dp, height = 800.dp)
     ) {
