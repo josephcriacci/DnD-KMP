@@ -145,6 +145,12 @@ fun CharacterTabContent(
                     }
                 )
 
+                ProficienciesAndLanguagesSection(
+                    sheet = sheet,
+                    twoColumns = false,
+                    onUpdateSheet = onUpdateSheet
+                )
+
                 RestsSection(
                     sheet = sheet,
                     horizontalButtons = false,
@@ -253,18 +259,34 @@ fun CharacterTabContent(
                     }
                 )
 
-                RestsSection(
-                    sheet = sheet,
-                    horizontalButtons = true,
-                    onShortRest = {
-                        if (shortRestsRemaining > 0) {
-                            showShortRestDialog = true
-                        } else {
-                            showNoShortRestsDialog = true
-                        }
-                    },
-                    onLongRest = { showLongRestConfirmDialog = true }
-                )
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    verticalAlignment = Alignment.Top,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Box(modifier = Modifier.weight(1f)) {
+                        ProficienciesAndLanguagesSection(
+                            sheet = sheet,
+                            twoColumns = false,
+                            onUpdateSheet = onUpdateSheet
+                        )
+                    }
+
+                    Box(modifier = Modifier.weight(1f)) {
+                        RestsSection(
+                            sheet = sheet,
+                            horizontalButtons = true,
+                            onShortRest = {
+                                if (shortRestsRemaining > 0) {
+                                    showShortRestDialog = true
+                                } else {
+                                    showNoShortRestsDialog = true
+                                }
+                            },
+                            onLongRest = { showLongRestConfirmDialog = true }
+                        )
+                    }
+                }
             }
         }
     }

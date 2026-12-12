@@ -47,9 +47,7 @@ private data class CharacterProfileDraft(
     val speedText: String,
     val swimSpeedText: String,
     val flySpeedText: String,
-    val portraitUri: String,
-    val weaponProfs: Map<String, Boolean>,
-    val armorProfs: Map<String, Boolean>
+    val portraitUri: String
 ) {
     val totalLevel: Int
         get() = hitDice.sumOf { maxOf(1, it.count) }.coerceAtLeast(1)
@@ -83,9 +81,7 @@ private fun CharacterSheet.toProfileDraft(distanceUnit: DistanceUnit): Character
         speedText = distanceUnit.format(speed, includeUnit = false),
         swimSpeedText = distanceUnit.format(swimSpeed, includeUnit = false),
         flySpeedText = distanceUnit.format(flySpeed, includeUnit = false),
-        portraitUri = portraitUri,
-        weaponProfs = weaponProficiencies,
-        armorProfs = armorProficiencies
+        portraitUri = portraitUri
     )
 }
 
@@ -170,9 +166,7 @@ private fun CharacterSheet.applyProfileDraft(
         castingAbility = firstCaster?.castingAbility ?: castingAbility,
         preparedSpellLimit = firstCaster?.preparedSpellLimit ?: preparedSpellLimit,
         cantripLimit = firstCaster?.cantripLimit ?: cantripLimit,
-        spells = updatedSpells,
-        weaponProficiencies = draft.weaponProfs,
-        armorProficiencies = draft.armorProfs
+        spells = updatedSpells
     )
 }
 
@@ -218,24 +212,6 @@ fun EditCharacterProfileDialog(
         AppTextField("Velocità a terra (${distanceUnit.shortLabel})", draft.speedText, { draft = draft.copy(speedText = it) })
         AppTextField("Velocità in acqua (${distanceUnit.shortLabel})", draft.swimSpeedText, { draft = draft.copy(swimSpeedText = it) })
         AppTextField("Velocità di volo (${distanceUnit.shortLabel})", draft.flySpeedText, { draft = draft.copy(flySpeedText = it) })
-
-        ProficiencyChecklistSection(
-            title = "COMPETENZE NELLE ARMI",
-            categories = DnDConstants.WEAPON_CATEGORIES,
-            proficiencies = draft.weaponProfs,
-            onToggle = { cat, checked ->
-                draft = draft.copy(weaponProfs = draft.weaponProfs.toMutableMap().apply { put(cat, checked) })
-            }
-        )
-
-        ProficiencyChecklistSection(
-            title = "COMPETENZE NELLE ARMATURE",
-            categories = DnDConstants.ARMOR_PROFICIENCY_CATEGORIES,
-            proficiencies = draft.armorProfs,
-            onToggle = { cat, checked ->
-                draft = draft.copy(armorProfs = draft.armorProfs.toMutableMap().apply { put(cat, checked) })
-            }
-        )
     }
 }
 
@@ -406,23 +382,5 @@ private fun CharacterPortraitPickerRow(
                 )
             }
         }
-    }
-}
-
-@Composable
-private fun ProficiencyChecklistSection(
-    title: String,
-    categories: List<String>,
-    proficiencies: Map<String, Boolean>,
-    onToggle: (String, Boolean) -> Unit
-) {
-    HorizontalDivider(color = AppColors.CardLight, modifier = Modifier.padding(vertical = 8.dp))
-    Text(title, color = AppColors.Gold, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-    categories.forEach { cat ->
-        AppCheckRow(
-            label = cat,
-            checked = proficiencies[cat] == true,
-            onCheckedChange = { onToggle(cat, it) }
-        )
     }
 }

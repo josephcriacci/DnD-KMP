@@ -83,7 +83,10 @@ object CharacterRules {
     fun isDefensiveType(type: String): Boolean = type == "Armatura" || type == "Scudo"
 
     fun isWeaponProficient(sheet: CharacterSheet, item: EquipmentItem): Boolean {
-        return (sheet.weaponProficiencies[item.category] == true) || item.manualProficient
+        val matchesSpecific = sheet.otherWeaponProficiencies.any {
+            it.trim().equals(item.name.trim(), ignoreCase = true)
+        }
+        return (sheet.weaponProficiencies[item.category] == true) || item.manualProficient || matchesSpecific
     }
 
     fun isArmorProficient(sheet: CharacterSheet, item: EquipmentItem): Boolean {
