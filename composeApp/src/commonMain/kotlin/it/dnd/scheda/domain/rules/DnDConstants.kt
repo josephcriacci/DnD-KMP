@@ -3,6 +3,11 @@ package it.dnd.scheda.domain.rules
 object DnDConstants {
     val HIT_DIE_SIZES = listOf(6, 8, 10, 12, 20)
     val HIT_DIE_LABELS = listOf("d6", "d8", "d10", "d12", "d20")
+    val CASTER_TYPE_LABELS = listOf("Nessuno", "Incantatore Preparato", "Incantatore Innato")
+    val PREPARED_CASTER_PROGRESSION_LABELS = listOf(
+        "Full Caster (fino al 9° livello)",
+        "Half Caster (fino al 5° livello)"
+    )
     val CASTING_ABILITY_LABELS = listOf("Intelligenza", "Saggezza", "Carisma")
     val CASTING_ABILITY_KEYS = listOf("int", "sag", "car")
 

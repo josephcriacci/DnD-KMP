@@ -17,7 +17,6 @@ import it.dnd.scheda.domain.model.DistanceUnit
 import it.dnd.scheda.domain.model.HitDieEntry
 import it.dnd.scheda.domain.rules.DnDConstants
 import it.dnd.scheda.platform.PlatformBridge
-import it.dnd.scheda.ui.components.AppCheckRow
 import it.dnd.scheda.ui.components.AppIntField
 import it.dnd.scheda.ui.components.AppTextField
 import it.dnd.scheda.ui.components.CharacterPortrait
@@ -32,11 +31,16 @@ private data class HitDieDraft(
     val className: String = "",
     val dieSizeIdx: Int = 1, // default d8
     val count: Int = 1,
-    val isSpellcaster: Boolean = false,
+    val casterTypeIdx: Int = 0, // 0 = Nessuno, 1 = Incantatore Preparato, 2 = Incantatore Innato
+    val isHalfCaster: Boolean = false,
     val castingAbilityIdx: Int = 0, // default Intelligenza
     val preparedSpellLimit: Int = 0,
+    val preparedSpellBonus: Int = 0,
     val cantripLimit: Int = 0
-)
+) {
+    val isSpellcaster: Boolean get() = casterTypeIdx != 0
+    val isPreparedCaster: Boolean get() = casterTypeIdx == 1
+}
 
 private data class CharacterProfileDraft(
     val name: String,
@@ -60,9 +64,15 @@ private fun CharacterSheet.toProfileDraft(distanceUnit: DistanceUnit): Character
             className = entry.className,
             dieSizeIdx = DnDConstants.HIT_DIE_SIZES.indexOf(entry.dieSize).coerceAtLeast(0),
             count = entry.count.coerceAtLeast(1),
-            isSpellcaster = entry.isSpellcaster,
+            casterTypeIdx = when {
+                !entry.isSpellcaster -> 0
+                entry.isPreparedCaster -> 1
+                else -> 2
+            },
+            isHalfCaster = entry.isHalfCaster,
             castingAbilityIdx = DnDConstants.CASTING_ABILITY_KEYS.indexOf(entry.castingAbility).coerceAtLeast(0),
             preparedSpellLimit = entry.preparedSpellLimit,
+            preparedSpellBonus = entry.preparedSpellBonus,
             cantripLimit = entry.cantripLimit
         )
     }
@@ -97,8 +107,11 @@ private fun CharacterSheet.applyProfileDraft(
                 dieSize = DnDConstants.HIT_DIE_SIZES[item.dieSizeIdx],
                 count = item.count.coerceIn(1, 20),
                 isSpellcaster = item.isSpellcaster,
+                isPreparedCaster = item.isPreparedCaster,
+                isHalfCaster = item.isHalfCaster,
                 castingAbility = DnDConstants.CASTING_ABILITY_KEYS[item.castingAbilityIdx],
                 preparedSpellLimit = item.preparedSpellLimit.coerceIn(0, 99),
+                preparedSpellBonus = item.preparedSpellBonus.coerceIn(-99, 99),
                 cantripLimit = item.cantripLimit.coerceIn(0, 99)
             )
         }
@@ -313,12 +326,13 @@ private fun HitDiceClassesEditor(
                         }
                     )
 
-                    AppCheckRow(
-                        label = "Incantatore di incantesimi",
-                        checked = entry.isSpellcaster,
-                        onCheckedChange = { checked ->
+                    DropdownSelector(
+                        label = "Tipo di incantatore",
+                        options = DnDConstants.CASTER_TYPE_LABELS,
+                        selectedIndex = entry.casterTypeIdx,
+                        onSelect = { selectedIdx ->
                             onChange(entries.toMutableList().apply {
-                                this[idx] = entry.copy(isSpellcaster = checked)
+                                this[idx] = entry.copy(casterTypeIdx = selectedIdx)
                             })
                         }
                     )
@@ -334,6 +348,19 @@ private fun HitDiceClassesEditor(
                                 })
                             }
                         )
+
+                        if (entry.isPreparedCaster) {
+                            DropdownSelector(
+                                label = "Progressione incantatore",
+                                options = DnDConstants.PREPARED_CASTER_PROGRESSION_LABELS,
+                                selectedIndex = if (entry.isHalfCaster) 1 else 0,
+                                onSelect = { selectedIdx ->
+                                    onChange(entries.toMutableList().apply {
+                                        this[idx] = entry.copy(isHalfCaster = selectedIdx == 1)
+                                    })
+                                }
+                            )
+                        }
                     }
                 }
             }

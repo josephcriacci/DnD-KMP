@@ -33,6 +33,7 @@ internal fun SpellFormDialog(
     }
     var concentration by remember { mutableStateOf(initialSpell.concentration) }
     var ritual by remember { mutableStateOf(initialSpell.ritual) }
+    var alwaysPrepared by remember { mutableStateOf(initialSpell.alwaysPrepared) }
     var description by remember { mutableStateOf(initialSpell.description) }
 
     val casterOptions = remember(spellcastingClasses) {
@@ -43,13 +44,17 @@ internal fun SpellFormDialog(
         }
     }
 
+    val selectedCaster = spellcastingClasses.getOrNull(casterIdx)
+    val canBeAlwaysPrepared = levelIdx > 0 && selectedCaster?.isPreparedCaster == true
     val wasSelected = if (initialSpell.level == 0) initialSpell.cantripKnown else initialSpell.prepared
 
     FormDialog(
         title = if (isNew) "Nuovo incantesimo" else "Modifica incantesimo",
         onDismiss = onDismiss,
         onSave = {
-            val chosenCasterId = spellcastingClasses.getOrNull(casterIdx)?.id ?: defaultCasterClassId
+            val chosenCaster = spellcastingClasses.getOrNull(casterIdx)
+            val chosenCasterId = chosenCaster?.id ?: defaultCasterClassId
+            val isAlwaysPrepared = levelIdx > 0 && (chosenCaster?.isPreparedCaster == true) && alwaysPrepared
             onSave(
                 initialSpell.copy(
                     id = initialSpell.id.ifBlank { UUID.randomUUID().toString() },
@@ -59,7 +64,8 @@ internal fun SpellFormDialog(
                     concentration = concentration,
                     ritual = ritual,
                     cantripKnown = levelIdx == 0 && wasSelected,
-                    prepared = levelIdx > 0 && wasSelected,
+                    prepared = levelIdx > 0 && wasSelected && !isAlwaysPrepared,
+                    alwaysPrepared = isAlwaysPrepared,
                     description = description.trim(),
                     casterClassId = chosenCasterId
                 )
@@ -79,6 +85,13 @@ internal fun SpellFormDialog(
         DropdownSelector("Scuola di magia", DnDConstants.SPELL_SCHOOLS, schoolIdx, { schoolIdx = it })
         AppCheckRow("Richiede concentrazione", concentration, { concentration = it })
         AppCheckRow("Lanciabile come rituale", ritual, { ritual = it })
+        if (canBeAlwaysPrepared) {
+            AppCheckRow(
+                label = "Sempre preparato (non conta nel limite)",
+                checked = alwaysPrepared,
+                onCheckedChange = { alwaysPrepared = it }
+            )
+        }
         AppTextField("Descrizione", description, { description = it }, singleLine = false, minLines = 3)
     }
 }
@@ -87,14 +100,20 @@ internal fun SpellFormDialog(
 internal fun SpellDetailsDialog(
     spell: SpellItem,
     casterClassName: String?,
+    isPreparedCaster: Boolean,
     onDismiss: () -> Unit
 ) {
     val lvlLabel = DnDConstants.SPELL_LEVEL_LABELS.getOrElse(spell.level) { "Trucchetto" }
     val meta = buildList {
         if (!casterClassName.isNullOrBlank()) add("Classe" to casterClassName)
         if (spell.concentration) add("Concentrazione" to "Sì")
-        if (spell.level == 0 && spell.cantripKnown) add("Stato" to "Conosciuto")
-        if (spell.level > 0 && spell.prepared) add("Stato" to "Preparato")
+        if (isPreparedCaster && spell.level == 0 && spell.cantripKnown) add("Stato" to "Conosciuto")
+        if (isPreparedCaster && spell.level > 0) {
+            when {
+                spell.alwaysPrepared -> add("Stato" to "Sempre preparato")
+                spell.prepared -> add("Stato" to "Preparato")
+            }
+        }
     }
     val subtitle = buildString {
         append(lvlLabel)

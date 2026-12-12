@@ -70,15 +70,19 @@ fun SpellsTabContent(
     var editingSpell by remember { mutableStateOf<Pair<Int, SpellItem>?>(null) }
     var inspectSpell by remember { mutableStateOf<SpellItem?>(null) }
 
-    val sortedIndicesByLevel = remember(sheet.spells, spellcastingClasses, activeCaster.id) {
+    val sortedIndicesByLevel = remember(sheet.spells, spellcastingClasses, activeCaster.id, activeCaster.isPreparedCaster) {
         (0..9).associateWith { lvl ->
             val baseSorted = sheet.spells.sortedIndicesWhere({ it.name }) { spell ->
                 spell.level == lvl &&
                     CharacterRules.effectiveSpellCasterClassId(sheet, spell) == activeCaster.id
             }
             val (preparedOrKnown, unprepared) = baseSorted.partition { idx ->
-                val spell = sheet.spells[idx]
-                if (spell.level == 0) spell.cantripKnown else spell.prepared
+                if (!activeCaster.isPreparedCaster) {
+                    false
+                } else {
+                    val spell = sheet.spells[idx]
+                    if (spell.level == 0) spell.cantripKnown else (spell.alwaysPrepared || spell.prepared)
+                }
             }
             preparedOrKnown + unprepared
         }.filterValues { it.isNotEmpty() }
@@ -223,16 +227,18 @@ fun SpellsTabContent(
     }
 
     inspectSpell?.let { spell ->
+        val effectiveId = CharacterRules.effectiveSpellCasterClassId(sheet, spell)
+        val idx = spellcastingClasses.indexOfFirst { it.id == effectiveId }.coerceAtLeast(0)
+        val spellCaster = spellcastingClasses[idx]
         val casterLabel = if (hasMultipleCasters) {
-            val effectiveId = CharacterRules.effectiveSpellCasterClassId(sheet, spell)
-            val idx = spellcastingClasses.indexOfFirst { it.id == effectiveId }.coerceAtLeast(0)
-            CharacterRules.casterClassDisplayName(spellcastingClasses[idx], idx)
+            CharacterRules.casterClassDisplayName(spellCaster, idx)
         } else {
             null
         }
         SpellDetailsDialog(
             spell = spell,
             casterClassName = casterLabel,
+            isPreparedCaster = spellCaster.isPreparedCaster,
             onDismiss = { inspectSpell = null }
         )
     }
@@ -339,7 +345,7 @@ private fun CasterClassSwitchButton(
 private fun NotASpellcasterCard() {
     SectionCard(title = "INCANTESIMI", icon = "✧", accent = AppColors.Teal) {
         Text(
-            text = "Questo personaggio non ha nessuna classe impostata come incantatore.\nAttiva \"Incantatore di incantesimi\" su una o più classi da Modifica personaggio per gestire slot, trucchetti e grimorio.",
+            text = "Questo personaggio non ha nessuna classe impostata come incantatore.\nImposta \"Tipo di incantatore\" su una o più classi da Modifica personaggio per gestire slot, trucchetti e grimorio.",
             color = AppColors.Muted,
             fontSize = 14.sp,
             lineHeight = 20.sp
@@ -358,6 +364,11 @@ private fun SpellStatsCard(
     val abilityMod = CharacterRules.modifier(sheet.stats[abilityKey] ?: 10)
     val spellDc = 8 + sheet.proficiency + abilityMod
     val spellAtk = sheet.proficiency + abilityMod
+    val casterTypeLabel = if (caster.isPreparedCaster) {
+        if (caster.isHalfCaster) "Preparato (Half Caster)" else "Preparato (Full Caster)"
+    } else {
+        "Innato"
+    }
 
     SectionCard(title = "STATISTICHE INCANTESIMI", icon = "✧", accent = AppColors.Teal) {
         Text(
@@ -365,6 +376,7 @@ private fun SpellStatsCard(
                 if (showClassName) {
                     append("Classe: ").append(casterDisplayName).append('\n')
                 }
+                append("Tipo: ").append(casterTypeLabel).append('\n')
                 append("Caratteristica: ").append(CharacterRules.abilityName(abilityKey)).append('\n')
                 append("Tiro per colpire: ").append(CharacterRules.formatModifier(spellAtk)).append('\n')
                 append("CD: ").append(spellDc)

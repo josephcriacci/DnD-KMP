@@ -11,8 +11,11 @@ data class HitDieEntry(
     val dieSize: Int = 8,
     val count: Int = 1,
     val isSpellcaster: Boolean = false,
+    val isPreparedCaster: Boolean = true,
+    val isHalfCaster: Boolean = false,
     val castingAbility: String = "int",
     val preparedSpellLimit: Int = 0,
+    val preparedSpellBonus: Int = 0,
     val cantripLimit: Int = 0
 )
 

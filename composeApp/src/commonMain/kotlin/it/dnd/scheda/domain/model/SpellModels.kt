@@ -19,6 +19,7 @@ data class SpellItem(
     val ritual: Boolean = false,
     val description: String = "",
     val prepared: Boolean = false,
+    val alwaysPrepared: Boolean = false,
     val cantripKnown: Boolean = false,
     val casterClassId: String = ""
 )

@@ -458,20 +458,25 @@ object PdfSheetFieldMapper {
                     }
                 }
 
-                val levelSpells = spellsByLevel[lvl].orEmpty()
-                levelSpells.take(block.spellFields.size).forEachIndexed { idx, spell ->
-                    val label = if (casters.size > 1) {
-                        val cId = CharacterRules.effectiveSpellCasterClassId(sheet, spell)
-                        val cName = casterNameById[cId].orEmpty()
-                        if (cName.isNotBlank()) "${spell.name} ($cName)" else spell.name
-                    } else {
-                        spell.name
-                    }
-                    setText(block.spellFields[idx], label)
-                    if (lvl > 0 && idx < block.prepCheckBoxes.size) {
-                        setCheck(block.prepCheckBoxes[idx], spell.prepared)
-                    }
-                }
+                        val levelSpells = spellsByLevel[lvl].orEmpty()
+                        val casterById = casters.associateBy { it.id }
+                        levelSpells.take(block.spellFields.size).forEachIndexed { idx, spell ->
+                            val cId = CharacterRules.effectiveSpellCasterClassId(sheet, spell)
+                            val spellCaster = casterById[cId]
+                            val label = if (casters.size > 1) {
+                                val cName = casterNameById[cId].orEmpty()
+                                if (cName.isNotBlank()) "${spell.name} ($cName)" else spell.name
+                            } else {
+                                spell.name
+                            }
+                            setText(block.spellFields[idx], label)
+                            if (lvl > 0 && idx < block.prepCheckBoxes.size) {
+                                setCheck(
+                                    block.prepCheckBoxes[idx],
+                                    (spellCaster?.isPreparedCaster ?: true) && (spell.alwaysPrepared || spell.prepared)
+                                )
+                            }
+                        }
             }
         }
 

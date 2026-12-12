@@ -358,17 +358,35 @@ object CharacterRules {
         return casters.first().id
     }
 
+    fun preparedSpellBaseLimit(sheet: CharacterSheet, caster: HitDieEntry): Int {
+        val abilityKey = caster.castingAbility.ifBlank { "int" }
+        val abilityMod = modifier(sheet.stats[abilityKey] ?: 10)
+        val classLevel = caster.count.coerceAtLeast(1)
+        val levelContribution = if (caster.isHalfCaster) classLevel / 2 else classLevel
+        return maxOf(1, levelContribution + abilityMod)
+    }
+
+    fun effectivePreparedSpellLimit(sheet: CharacterSheet, caster: HitDieEntry): Int {
+        return if (caster.isPreparedCaster) {
+            maxOf(0, preparedSpellBaseLimit(sheet, caster) + caster.preparedSpellBonus)
+        } else {
+            caster.preparedSpellLimit.coerceIn(0, 99)
+        }
+    }
+
     fun updateCasterSpellLimits(
         sheet: CharacterSheet,
         casterClassId: String,
         cantripLimit: Int,
-        preparedSpellLimit: Int
+        preparedSpellLimit: Int? = null,
+        preparedSpellBonus: Int? = null
     ): CharacterSheet {
         val updatedEntries = sheet.effectiveHitDice.map { entry ->
             if (entry.id == casterClassId) {
                 entry.copy(
                     cantripLimit = cantripLimit.coerceIn(0, 99),
-                    preparedSpellLimit = preparedSpellLimit.coerceIn(0, 99)
+                    preparedSpellLimit = preparedSpellLimit?.coerceIn(0, 99) ?: entry.preparedSpellLimit,
+                    preparedSpellBonus = preparedSpellBonus?.coerceIn(-99, 99) ?: entry.preparedSpellBonus
                 )
             } else {
                 entry

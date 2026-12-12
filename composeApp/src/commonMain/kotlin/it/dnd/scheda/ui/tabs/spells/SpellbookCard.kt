@@ -14,6 +14,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -28,7 +29,6 @@ import it.dnd.scheda.domain.rules.DnDConstants
 import it.dnd.scheda.ui.components.ItemOptionsMenu
 import it.dnd.scheda.ui.components.SectionCard
 import it.dnd.scheda.ui.components.SmallActionButton
-import it.dnd.scheda.ui.components.StepIconButton
 import it.dnd.scheda.ui.theme.AppColors
 import java.util.Locale
 
@@ -72,7 +72,14 @@ internal fun SpellbookCard(
     var tempPreparedLimit by remember(sheet.id, activeCaster.id) {
         mutableIntStateOf(activeCaster.preparedSpellLimit.coerceIn(0, 99))
     }
+    var tempPreparedBonus by remember(sheet.id, activeCaster.id) {
+        mutableIntStateOf(activeCaster.preparedSpellBonus)
+    }
     var tempSelectedIndices by remember(sheet.id, activeCaster.id) { mutableStateOf(setOf<Int>()) }
+
+    val isPreparedCaster = activeCaster.isPreparedCaster
+    val basePreparedLimit = CharacterRules.preparedSpellBaseLimit(sheet, activeCaster)
+    val activePreparedBonus = if (isEditingPrepared) tempPreparedBonus else activeCaster.preparedSpellBonus
 
     val currentCantripsCount = if (isEditingPrepared) {
         tempSelectedIndices.count { idx -> sheet.spells.getOrNull(idx)?.level == 0 }
@@ -82,17 +89,53 @@ internal fun SpellbookCard(
             sp.level == 0 && sp.cantripKnown
         }
     }
+    val alwaysPreparedCount = remember(sheet.spells, activeClassSpellIndices) {
+        activeClassSpellIndices.count { idx ->
+            val sp = sheet.spells[idx]
+            sp.level > 0 && sp.alwaysPrepared
+        }
+    }
     val currentPreparedCount = if (isEditingPrepared) {
-        tempSelectedIndices.count { idx -> (sheet.spells.getOrNull(idx)?.level ?: 0) > 0 }
+        tempSelectedIndices.count { idx ->
+            val sp = sheet.spells.getOrNull(idx)
+            sp != null && sp.level > 0 && !sp.alwaysPrepared
+        }
     } else {
         activeClassSpellIndices.count { idx ->
             val sp = sheet.spells[idx]
-            sp.level > 0 && sp.prepared
+            sp.level > 0 && sp.prepared && !sp.alwaysPrepared
         }
     }
 
+    val knownCantripsCount = remember(sheet.spells, activeClassSpellIndices) {
+        activeClassSpellIndices.count { idx -> sheet.spells[idx].level == 0 }
+    }
+    val knownLeveledSpellsCount = remember(sheet.spells, activeClassSpellIndices) {
+        activeClassSpellIndices.count { idx -> sheet.spells[idx].level > 0 }
+    }
+
+    val cantripCardCount = if (isPreparedCaster) currentCantripsCount else knownCantripsCount
+    val leveledCardCount = if (isPreparedCaster) currentPreparedCount else knownLeveledSpellsCount
+
     val displayCantripLimit = if (isEditingPrepared) tempCantripLimit else activeCaster.cantripLimit
-    val displayPreparedLimit = if (isEditingPrepared) tempPreparedLimit else activeCaster.preparedSpellLimit
+    val displayPreparedLimit = if (isPreparedCaster) {
+        maxOf(0, basePreparedLimit + activePreparedBonus)
+    } else {
+        if (isEditingPrepared) tempPreparedLimit else activeCaster.preparedSpellLimit
+    }
+    val preparedSubtitle = if (isPreparedCaster) {
+        buildString {
+            append("Base $basePreparedLimit")
+            if (activePreparedBonus != 0) {
+                append(" (${CharacterRules.formatModifier(activePreparedBonus)})")
+            }
+            if (alwaysPreparedCount > 0) {
+                append(" · +$alwaysPreparedCount sempre")
+            }
+        }
+    } else {
+        null
+    }
 
     val visibleLevels = remember(availableLevels, selectedLevels) {
         availableLevels.filter { it in selectedLevels }
@@ -114,59 +157,102 @@ internal fun SpellbookCard(
             if (!isEditingPrepared) {
                 tempCantripLimit = activeCaster.cantripLimit.coerceIn(0, 99)
                 tempPreparedLimit = activeCaster.preparedSpellLimit.coerceIn(0, 99)
-                tempSelectedIndices = activeClassSpellIndices.filter { idx ->
-                    val sp = sheet.spells[idx]
-                    if (sp.level == 0) sp.cantripKnown else sp.prepared
-                }.toSet()
-                isEditingPrepared = true
-            } else if (currentCantripsCount <= tempCantripLimit && currentPreparedCount <= tempPreparedLimit) {
-                val updatedSpells = sheet.spells.mapIndexed { idx, sp ->
-                    if (CharacterRules.effectiveSpellCasterClassId(sheet, sp) != activeCaster.id) {
-                        sp
-                    } else {
-                        val sel = idx in tempSelectedIndices
-                        if (sp.level == 0) sp.copy(cantripKnown = sel, prepared = false)
-                        else sp.copy(prepared = sel, cantripKnown = false)
-                    }
+                tempPreparedBonus = activeCaster.preparedSpellBonus
+                tempSelectedIndices = if (isPreparedCaster) {
+                    activeClassSpellIndices.filter { idx ->
+                        val sp = sheet.spells[idx]
+                        if (sp.level == 0) sp.cantripKnown else (sp.prepared && !sp.alwaysPrepared)
+                    }.toSet()
+                } else {
+                    emptySet()
                 }
-                val sheetWithUpdatedLimits = CharacterRules.updateCasterSpellLimits(
-                    sheet = sheet,
-                    casterClassId = activeCaster.id,
-                    cantripLimit = tempCantripLimit,
-                    preparedSpellLimit = tempPreparedLimit
-                )
+                isEditingPrepared = true
+            } else {
+                val updatedSpells = if (isPreparedCaster) {
+                    sheet.spells.mapIndexed { idx, sp ->
+                        if (CharacterRules.effectiveSpellCasterClassId(sheet, sp) != activeCaster.id) {
+                            sp
+                        } else if (sp.level == 0) {
+                            sp.copy(cantripKnown = idx in tempSelectedIndices, prepared = false, alwaysPrepared = false)
+                        } else if (sp.alwaysPrepared) {
+                            sp.copy(prepared = false, cantripKnown = false)
+                        } else {
+                            sp.copy(prepared = idx in tempSelectedIndices, cantripKnown = false)
+                        }
+                    }
+                } else {
+                    sheet.spells
+                }
+                val sheetWithUpdatedLimits = if (isPreparedCaster) {
+                    CharacterRules.updateCasterSpellLimits(
+                        sheet = sheet,
+                        casterClassId = activeCaster.id,
+                        cantripLimit = tempCantripLimit,
+                        preparedSpellBonus = tempPreparedBonus
+                    )
+                } else {
+                    CharacterRules.updateCasterSpellLimits(
+                        sheet = sheet,
+                        casterClassId = activeCaster.id,
+                        cantripLimit = tempCantripLimit,
+                        preparedSpellLimit = tempPreparedLimit
+                    )
+                }
                 onUpdateSheet(sheetWithUpdatedLimits.copy(spells = updatedSpells))
                 isEditingPrepared = false
             }
         }
     ) {
-        Text(
-            text = "Trucchetti: $currentCantripsCount / $displayCantripLimit  ·  Incantesimi preparati: $currentPreparedCount / $displayPreparedLimit",
-            color = AppColors.Text,
-            fontSize = 14.sp,
-            modifier = Modifier.padding(bottom = 10.dp)
-        )
+        BoxWithConstraints(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = 12.dp)
+        ) {
+            val isCompact = maxWidth < 360.dp
+            val leveledTitle = if (isPreparedCaster) {
+                if (isCompact) "PREPARATI" else "INCANTESIMI PREPARATI"
+            } else {
+                if (isCompact) "CONOSCIUTI" else "INCANTESIMI CONOSCIUTI"
+            }
 
-        if (isEditingPrepared) {
-            Column(
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(bottom = 12.dp)
-                    .background(AppColors.CardLight, RoundedCornerShape(12.dp))
-                    .padding(horizontal = 12.dp, vertical = 10.dp)
+                    .height(IntrinsicSize.Max)
             ) {
-                LimitStepperRow(
-                    label = "Max Trucchetti",
-                    value = tempCantripLimit,
+                SpellLimitCard(
+                    title = "TRUCCHETTI",
+                    currentCount = cantripCardCount,
+                    maxLimit = displayCantripLimit,
                     accent = AppColors.Teal,
-                    onValueChange = { tempCantripLimit = it }
+                    isEditing = isEditingPrepared,
+                    overLimitMessage = { excess -> "Oltre il limite (+$excess)" },
+                    showOverLimitOnlyWhenEditing = false,
+                    onMaxLimitChange = { tempCantripLimit = it },
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
                 )
-                LimitStepperRow(
-                    label = "Max Incantesimi preparati",
-                    value = tempPreparedLimit,
+                SpellLimitCard(
+                    title = leveledTitle,
+                    currentCount = leveledCardCount,
+                    maxLimit = displayPreparedLimit,
                     accent = AppColors.Gold,
-                    onValueChange = { tempPreparedLimit = it }
+                    isEditing = isEditingPrepared,
+                    overLimitMessage = { excess -> "Oltre il limite (+$excess)" },
+                    showOverLimitOnlyWhenEditing = false,
+                    onMaxLimitChange = { newLimit ->
+                        if (isPreparedCaster) {
+                            tempPreparedBonus = newLimit - basePreparedLimit
+                        } else {
+                            tempPreparedLimit = newLimit
+                        }
+                    },
+                    subtitle = preparedSubtitle,
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
                 )
             }
         }
@@ -287,7 +373,11 @@ internal fun SpellbookCard(
                                         rowIndices.forEach { idx ->
                                             val spell = sheet.spells[idx]
                                             val isCantrip = spell.level == 0
-                                            val isSelected = if (isEditingPrepared) {
+                                            val isAlwaysPrepared = isPreparedCaster && !isCantrip && spell.alwaysPrepared
+                                            val canTogglePrepared = isPreparedCaster && !isAlwaysPrepared
+                                            val isSelected = if (!canTogglePrepared) {
+                                                false
+                                            } else if (isEditingPrepared) {
                                                 idx in tempSelectedIndices
                                             } else {
                                                 if (isCantrip) spell.cantripKnown else spell.prepared
@@ -302,15 +392,16 @@ internal fun SpellbookCard(
                                                     SpellCardItem(
                                                         spell = spell,
                                                         isSelected = isSelected,
+                                                        isAlwaysPrepared = isAlwaysPrepared,
                                                         isEditingPrepared = isEditingPrepared,
+                                                        canTogglePrepared = canTogglePrepared,
                                                         modifier = Modifier.fillMaxHeight(),
                                                         onToggleChecked = { checked ->
-                                                            val currentCount = if (isCantrip) currentCantripsCount else currentPreparedCount
-                                                            val maxAllowed = if (isCantrip) tempCantripLimit else tempPreparedLimit
-                                                            if (!checked) {
-                                                                tempSelectedIndices = tempSelectedIndices - idx
-                                                            } else if (currentCount < maxAllowed) {
-                                                                tempSelectedIndices = tempSelectedIndices + idx
+                                                            if (!canTogglePrepared) return@SpellCardItem
+                                                            tempSelectedIndices = if (!checked) {
+                                                                tempSelectedIndices - idx
+                                                            } else {
+                                                                tempSelectedIndices + idx
                                                             }
                                                         },
                                                         onEdit = { onEditSpell(idx, spell) },
@@ -350,28 +441,169 @@ internal fun SpellbookCard(
 }
 
 @Composable
-private fun LimitStepperRow(
-    label: String,
-    value: Int,
+private fun SpellLimitCard(
+    title: String,
+    currentCount: Int,
+    maxLimit: Int,
     accent: Color,
-    onValueChange: (Int) -> Unit
+    isEditing: Boolean,
+    overLimitMessage: (Int) -> String,
+    showOverLimitOnlyWhenEditing: Boolean,
+    onMaxLimitChange: (Int) -> Unit,
+    subtitle: String? = null,
+    modifier: Modifier = Modifier
 ) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(label, color = AppColors.Text, fontSize = 13.sp, modifier = Modifier.weight(1f))
-        StepIconButton("−", AppColors.Muted, size = 34.dp, onClick = {
-            if (value > 0) onValueChange(value - 1)
-        })
-        Text(
-            text = value.toString(),
-            color = accent,
-            fontSize = 16.sp,
-            fontWeight = FontWeight.Bold,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.width(44.dp)
-        )
-        StepIconButton("+", accent, size = 34.dp, onClick = {
-            if (value < 99) onValueChange(value + 1)
-        })
+    val isOverLimit = currentCount > maxLimit
+    val effectiveAccent = if (isOverLimit) AppColors.RedAccent else accent
+    val progress = when {
+        maxLimit > 0 -> (currentCount.toFloat() / maxLimit.toFloat()).coerceIn(0f, 1f)
+        currentCount > 0 -> 1f
+        else -> 0f
+    }
+
+    Surface(
+        shape = RoundedCornerShape(14.dp),
+        color = if (isEditing) AppColors.CardEquipped else AppColors.CardLight,
+        border = BorderStroke(
+            width = if (isEditing || isOverLimit) 1.5.dp else 1.dp,
+            color = when {
+                isOverLimit -> AppColors.RedAccent
+                isEditing -> accent.copy(alpha = 0.7f)
+                else -> accent.copy(alpha = 0.25f)
+            }
+        ),
+        modifier = modifier
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 12.dp, vertical = 10.dp)
+        ) {
+            Text(
+                text = title,
+                color = effectiveAccent,
+                fontSize = 10.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 0.6.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+
+            Spacer(Modifier.height(4.dp))
+
+            Row(verticalAlignment = Alignment.Bottom) {
+                Text(
+                    text = currentCount.toString(),
+                    color = effectiveAccent,
+                    fontSize = 26.sp,
+                    lineHeight = 28.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    text = " / $maxLimit",
+                    color = if (isEditing) AppColors.Text else AppColors.Muted,
+                    fontSize = 15.sp,
+                    lineHeight = 18.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.padding(bottom = 3.dp)
+                )
+            }
+
+            Spacer(Modifier.height(8.dp))
+
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(6.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(AppColors.Card)
+            ) {
+                if (progress > 0f) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxHeight()
+                            .fillMaxWidth(progress)
+                            .clip(RoundedCornerShape(50))
+                            .background(effectiveAccent)
+                    )
+                }
+            }
+
+            if (!subtitle.isNullOrBlank()) {
+                Text(
+                    text = subtitle,
+                    color = AppColors.Muted,
+                    fontSize = 11.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(top = 6.dp)
+                )
+            }
+
+            if (isEditing) {
+                Spacer(Modifier.weight(1f))
+                Spacer(Modifier.height(10.dp))
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    LimitStepButton(
+                        symbol = "−",
+                        color = AppColors.Muted,
+                        onClick = { if (maxLimit > 0) onMaxLimitChange(maxLimit - 1) },
+                        modifier = Modifier.weight(1f)
+                    )
+                    LimitStepButton(
+                        symbol = "+",
+                        color = accent,
+                        onClick = { if (maxLimit < 99) onMaxLimitChange(maxLimit + 1) },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            }
+
+            if (isOverLimit && (!showOverLimitOnlyWhenEditing || isEditing)) {
+                Text(
+                    text = overLimitMessage(currentCount - maxLimit),
+                    color = AppColors.RedAccent,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.padding(top = 6.dp)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun LimitStepButton(
+    symbol: String,
+    color: Color,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(8.dp),
+        color = AppColors.Card,
+        border = BorderStroke(1.dp, color.copy(alpha = 0.35f)),
+        modifier = modifier.height(32.dp)
+    ) {
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier.fillMaxSize()
+        ) {
+            Text(
+                text = symbol,
+                color = color,
+                fontSize = 16.sp,
+                lineHeight = 16.sp,
+                fontWeight = FontWeight.Bold,
+                textAlign = TextAlign.Center,
+                style = CenteredTagTextStyle
+            )
+        }
     }
 }
 
@@ -379,7 +611,9 @@ private fun LimitStepperRow(
 private fun SpellCardItem(
     spell: SpellItem,
     isSelected: Boolean,
+    isAlwaysPrepared: Boolean,
     isEditingPrepared: Boolean,
+    canTogglePrepared: Boolean,
     modifier: Modifier = Modifier,
     onToggleChecked: (Boolean) -> Unit,
     onEdit: () -> Unit,
@@ -387,17 +621,18 @@ private fun SpellCardItem(
     onInspect: () -> Unit
 ) {
     val isCantrip = spell.level == 0
-    val highlighted = !isEditingPrepared && isSelected
+    val highlighted = isAlwaysPrepared || (canTogglePrepared && !isEditingPrepared && isSelected)
+    val highlightColor = if (isAlwaysPrepared) AppColors.Gold else AppColors.Teal
 
     Surface(
         shape = RoundedCornerShape(14.dp),
         color = if (highlighted) AppColors.CardEquipped else AppColors.CardLight,
-        border = if (highlighted) BorderStroke(1.dp, AppColors.Teal) else null,
+        border = if (highlighted) BorderStroke(1.dp, highlightColor) else null,
         modifier = modifier.fillMaxWidth()
     ) {
         Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                if (isEditingPrepared) {
+                if (isEditingPrepared && canTogglePrepared) {
                     Checkbox(
                         checked = isSelected,
                         onCheckedChange = onToggleChecked,
@@ -411,7 +646,7 @@ private fun SpellCardItem(
 
                 Text(
                     text = spell.name,
-                    color = if (highlighted) AppColors.Teal else AppColors.Text,
+                    color = if (highlighted) highlightColor else AppColors.Text,
                     fontSize = 16.sp,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.weight(1f)
@@ -442,8 +677,12 @@ private fun SpellCardItem(
 
             if (highlighted) {
                 Text(
-                    text = if (isCantrip) "★ CONOSCIUTO" else "★ PREPARATO",
-                    color = AppColors.Teal,
+                    text = when {
+                        isAlwaysPrepared -> "★ SEMPRE PREPARATO"
+                        isCantrip -> "★ CONOSCIUTO"
+                        else -> "★ PREPARATO"
+                    },
+                    color = highlightColor,
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.padding(top = 4.dp)
