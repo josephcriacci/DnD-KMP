@@ -106,6 +106,11 @@ compose.desktop {
             packageVersion = System.getenv("APP_VERSION") ?: "1.0.0"
             windows {
                 iconFile.set(project.file("icons/icon.ico"))
+                shortcut = true
+                menu = true
+                menuGroup = "Adventure - 5e Character Sheet"
+                dirChooser = true
+                upgradeUuid = "b8c4e7f2-6d1a-4b9c-8e3f-5a2d1c9e4b7a"
             }
             linux {
                 iconFile.set(project.file("icons/icon.png"))
